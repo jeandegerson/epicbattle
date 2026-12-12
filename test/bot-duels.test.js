@@ -104,3 +104,30 @@ test('bots exchange damaging hits across roles, terrain and different random see
  assert(results.some(x=>x.shotCount>0&&x.walkBackFrames>0));
  assert(new Set(results.flatMap(r=>r.plans)).size>=9);
 });
+
+test('terrain lookup preserves slope interpolation at the 1-unit cliff steps',()=>{
+ const a=arena(5);
+ const terrain=vm.runInNewContext(script.match(/const terrain=(\[\[.*?\]\])/)[1]);
+ const oldFloor=x=>{
+  for(let j=1;j<terrain.length;j++){
+   const [l,y]=terrain[j-1],[r,z]=terrain[j];
+   if(x<=r)return y+(z-y)*Math.max(0,(x-l)/(r-l));
+  }
+  return 0;
+ };
+ for(let x=-1;x<=4801;x+=.23)assert.equal(a.floorAt(x),oldFloor(x));
+ for(const [x] of terrain)assert.equal(a.floorAt(x),oldFloor(x));
+});
+
+test('crowded-arena snapshots omit bookkeeping and keep the combat presentation data',()=>{
+ const {a,bots,viewer}=rig(91,Array(10).fill(['knight','archer','spearman']).flat().slice(0,10),1000);
+ let maximum=0;
+ for(let i=0;i<210;i++){
+  a.tick();const packet=viewer.s.at(-1);maximum=Math.max(maximum,Buffer.byteLength(JSON.stringify(packet)));
+  assert.equal(packet.players.length,bots.length+1);
+  assert(packet.players.every(p=>p.id&&p.name&&Number.isFinite(p.x)&&Number.isFinite(p.hp)));
+  assert(packet.players.every(p=>!('lastCombat' in p)&&!('hitIds' in p)&&!('input' in p)));
+  assert(Array.isArray(packet.wounds)&&Array.isArray(packet.arrows));
+ }
+ assert(maximum<9500,'snapshot budget exceeded');
+});
