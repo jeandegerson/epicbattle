@@ -84,6 +84,7 @@ function addBot(owner){
  players.set(p,p);minds.set(p.id,createMind(Math.random,profileIndex));
 }
 function tickBots(){
+ if(![...players.values()].some(p=>p.chosen&&!p.bot)){for(const [key,p] of players)if(p.bot){players.delete(key);minds.delete(p.id)}return;}
  if(!minds.size)return;
  const contenders=[...players.values()].filter(p=>p.chosen);
  if(!contenders.some(p=>!p.bot)){
