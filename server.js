@@ -1,5 +1,21 @@
 const http=require('node:http'),fs=require('node:fs'),{WebSocketServer}=require('ws'),{randomUUID}=require('node:crypto');
-const server=http.createServer((req,res)=>{if(req.url.split('?')[0]!=='/'){res.writeHead(404);return res.end()}res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fs.readFileSync(__dirname+'/index.html'))});
+const artwork = new Map(['keep','gate','tree','oak','rock','sprig','initial','parchment'].map(name => [
+  '/art/'+name+'.webp', [__dirname+'/art/'+name+'.webp', 'image/webp']
+]));
+artwork.set('/art/credits.html', [__dirname+'/art/credits.html', 'text/html; charset=utf-8']);
+const server=http.createServer((req,res)=>{
+  const route=req.url.split('?')[0];
+  const file=route==='/' ? [__dirname+'/index.html','text/html; charset=utf-8'] : artwork.get(route);
+  if(!file){res.writeHead(404);return res.end();}
+  if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}
+  fs.readFile(file[0],(err,body)=>{
+    if(err){res.writeHead(500);return res.end();}
+    res.setHeader('Content-Type',file[1]);
+    res.setHeader('Cache-Control',file[1]==='image/webp'?'public, max-age=3600':'no-cache');
+    res.setHeader('Content-Length',body.length);
+    res.end(req.method==='HEAD'?undefined:body);
+  });
+});
 const wss=new WebSocketServer({server,maxPayload:2048});const players=new Map(), arrows=[], W=4800;const terrain=[[0,52],[100,52],[210,60],[330,49],[450,58],[540,85],[650,123],[760,142],[870,130],[980,88],[1090,48],[1200,20],[1320,12],[1440,28],[1550,64],[1660,118],[1750,152],[1830,152],[1831,202],[1940,206],[2060,190],[2170,144],[2280,96],[2400,80],[2520,88],[2640,58],[2760,22],[2870,5],[2990,12],[3100,52],[3210,95],[3330,155],[3450,185],[3540,185],[3541,245],[3670,252],[3790,228],[3910,170],[4030,105],[4150,70],[4270,82],[4380,120],[4490,131],[4600,100],[4710,62],[4800,62]];function floorAt(x){for(let j=1;j<terrain.length;j++){const [a,y]=terrain[j-1],[b,z]=terrain[j];if(x<=b)return y+(z-y)*Math.max(0,(x-a)/(b-a))}return 0}
 const horses=Array.from({length:0},(_,i)=>{const x=900+i*2600;return {id:'horse-'+i,x,y:floorAt(x),vx:0,face:1,hp:100,rider:null}});function hurtHorse(h,damage,dir){if(!h.hp)return;h.hp=Math.max(0,h.hp-damage);h.hit=.25;if(!h.hp){h.dead=12;h.vx=0;const rider=[...players.values()].find(p=>p.id===h.rider);if(rider){rider.mounted=false;rider.horse=null;rider.vy=170;rider.knock=dir*180;rider.impact=.45;rider.impactDir=dir;rider.impactBounce=1}h.rider=null}}function spawn(p){if(p.horse)p.horse.rider=null;Object.assign(p,{x:100+Math.random()*(W-200),y:0,vy:0,vx:0,knock:0,impact:0,stagger:0,staggerDir:0,down:0,downDir:0,crouch:false,impactDir:0,impactGuard:false,jumpHeld:false,land:0,grounded:true,phase:0,hp:p.role==='archer'?75:p.role==='spearman'?90:100,st:100,face:1,shieldAngle:0,guardHeld:false,guardFace:1,retreatAim:false,guardExhausted:false,attack:0,attackTotal:0,windup:0,swing:0,power:0,charge:0,charging:false,struck:false,block:false,dead:0,inv:1.5,input:{}});p.y=floorAt(p.x);p.mounted=false;p.mountHeld=false;p.horse=null}
 wss.on('connection',ws=>{if(players.size>=34)return ws.close(1013,'Arena full');const p={id:randomUUID(),name:'Knight',role:'knight',chosen:false,kills:0};spawn(p);players.set(ws,p);ws.send(JSON.stringify({you:p.id}));ws.on('message',raw=>{try{const m=JSON.parse(raw);if(!m||typeof m!=='object')return;if(typeof m.name==='string'&&!p.chosen){p.role=['archer','spearman'].includes(m.role)?m.role:'knight';p.name=m.name.trim().slice(0,20)||(p.role==='archer'?'Archer':p.role==='spearman'?'Spearman':'Knight');p.chosen=true;spawn(p);const other=[...players.values()].find(q=>q!==p&&q.chosen&&!q.dead);if(other){p.x=Math.max(100,Math.min(W-100,other.x+(other.x<W/2?180:-180)));p.y=floorAt(p.x);p.face=p.x<other.x?1:-1}}p.input={aimY:typeof m.aimY==='number'&&Number.isFinite(m.aimY)?Math.max(-1,Math.min(1,m.aimY)):0,axis:typeof m.axis==='number'&&Number.isFinite(m.axis)?Math.max(-1,Math.min(1,m.axis)):Number(m.right===true)-Number(m.left===true),left:m.left===true,right:m.right===true,jump:m.jump===true,hit:m.hit===true,block:m.block===true,mount:m.mount===true,crouch:m.crouch===true};p.last=Date.now()}catch{}});ws.on('close',()=>players.delete(ws));ws.on('error',()=>players.delete(ws))});
