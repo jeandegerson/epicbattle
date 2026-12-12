@@ -1,9 +1,10 @@
 {
   "name": "epicbattle",
-  "version": "0.1.93",
+  "version": "0.1.95",
   "private": true,
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "dependencies": {
     "ws": "^8.18.0"
