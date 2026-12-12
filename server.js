@@ -1,5 +1,5 @@
 const http=require('node:http'),fs=require('node:fs'),{WebSocketServer}=require('ws'),{randomUUID}=require('node:crypto');
-const artwork = new Map(['keep','gate','tree','oak','rock','sprig','initial','parchment'].map(name => [
+const artwork = new Map(['melun','gatehouse','ruling','tree','oak','sprig','initial','parchment'].map(name => [
   '/art/'+name+'.webp', [__dirname+'/art/'+name+'.webp', 'image/webp']
 ]));
 artwork.set('/art/credits.html', [__dirname+'/art/credits.html', 'text/html; charset=utf-8']);
