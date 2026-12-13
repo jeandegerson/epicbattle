@@ -731,6 +731,35 @@ function knightRankStep(p,m,target,speed,forward){
  return {axis,aimY:backstep?-.55:0,
   jump:!backstep&&p.grounded&&floorAt(p.x+step*24)>p.y+20};
 }
+// Wounded infantry under dragon pressure hand the front rank to one
+// healthy ally. Ordinary engagements keep their existing morale rules.
+function woundedRankOrder(p,allies,nearest,dragon,m){
+ if(p.role==='archer'||p.unit==='dragon'||p.mounted||p.burn>0||p.down||p.attack||p.charging)return null;
+ const dragonClose=dragon&&Math.abs(dragon.x-p.x)<335;
+ const hp=p.role==='axeman'?110:p.role==='spearman'?90:100;
+ let rally=m.woundedRally;
+ if(rally&&(rally.until<=battleTick||rally.cover.dead||rally.cover.burn>0||Math.abs(rally.cover.x-p.x)>240)){
+  m.woundedRally=rally=null;p.woundedRallyUntil=0;
+ }
+ if(!rally){
+  if(!dragonClose||p.hp>hp*.43||battleTick<(m.woundedReady||0)||allies.some(a=>a!==p&&a.woundedRallyUntil>battleTick&&Math.abs(a.x-p.x)<165))return null;
+  const side=Math.sign(dragon.x-p.x)||p.face;
+  let cover=null,gap=Infinity;
+  for(const a of allies){
+   const behind=(p.x-a.x)*side;
+   if(a===p||a.dead||a.down||a.burn>0||a.role==='archer'||a.unit==='dragon'||a.hp<58||behind<28||behind>205||behind>=gap)continue;
+   cover=a;gap=behind;
+  }
+  if(!cover)return null;
+  m.woundedRally=rally={cover,side,until:battleTick+49};m.woundedReady=battleTick+108;
+  p.woundedRallyUntil=rally.until;
+ }
+ const {cover,side}=rally,target=cover.x-side*56,dx=target-p.x;
+ const axis=dx*side< -12?-side*.82:0;
+ const backstep=p.face===side&&axis!==0;
+ return {axis,aimY:backstep?-.55:0,
+  block:backstep&&p.role==='knight'&&p.unit!=='axeman'&&!p.shieldBroken&&p.st>18&&!!nearest&&nearest.unit!=='dragon'&&(nearest.x-p.x)*side>0&&Math.abs(nearest.x-p.x)<99};
+}
 function armyDecision(p,allies,enemies,shots,m,squad){
  if(p.dead||!m||commanders.size<2||victory!==null)return {};
  if(p.role==='axeman'&&tryAxeParry(p,shots))return {};
@@ -740,6 +769,10 @@ function armyDecision(p,allies,enemies,shots,m,squad){
  const tactical=()=>{const action=decide(p.unit==='cavalry'&&!p.mounted?{...p,role:'spearman'}:p,enemies,shots,m,dt,floorAt,W,order?.target);if(p.role==='axeman'&&action.block){action.block=false;action.hit=false;action.axis=-p.face*.45;}return action;};
  const march=(target,speed=.46)=>{const dx=target-p.x,axis=archer?archerMarchAxis(p,m,target,speed):Math.abs(dx)<18?0:Math.sign(dx)*Math.min(speed,Math.max(.19,Math.abs(dx)/110));return {axis,jump:!!axis&&p.grounded&&floorAt(p.x+Math.sign(axis)*24)>p.y+20}};
  const depth=dir*(p.x-castle.door),siege=depth>-220&&depth<330;const dragon=enemies.filter(q=>q.unit==='dragon'&&Math.abs(q.x-p.x)<600).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];if(archer&&dragon&&Math.abs(dragon.x-p.x)<550){const dx=dragon.x-p.x,dist=Math.abs(dx),d=dist<36||p.charging?p.face:Math.sign(dx)||p.face;if(!p.charging&&p.face!==d)return {axis:d*.4,lookDir:d};const v=650+Math.min(1,Math.max(.65,p.charge)/1.2)*650;let t=dist/v;for(let j=0;j<4;j++)t=Math.max(.03,Math.hypot(dx+dragon.vx*t,dragon.y+45-p.y-45+dragon.vy*t+190*t*t)/v);const angle=Math.atan2(dragon.y-p.y+dragon.vy*t+190*t*t,Math.max(15,Math.abs(dx+dragon.vx*t)));return {axis:d*Math.cos(angle),aimY:Math.sin(angle),hit:!p.attack&&p.charge<.85}}if(dragon&&dragon.fire>0&&Math.abs(dragon.x-p.x)<245&&!p.attack&&!p.charging){const courage=m.profile.pressure;if(p.mounted||courage<.75)return march(p.x+(Math.sign(p.x-dragon.x)||-dir)*150,.95);}
+ if((dragon||m.woundedRally)&&!(siege&&castle.gate<=0)){
+  const wounded=woundedRankOrder(p,allies,nearest,dragon,m);
+  if(wounded)return wounded;
+ }
  // Spearmen plant the spear against a mounted charge, not a slow rider or
  // a flanker coming from behind. Give them time to bring the point around.
  if(p.role==='spearman'&&p.grounded&&!p.attack&&!p.charging&&!p.down&&p.st>16){

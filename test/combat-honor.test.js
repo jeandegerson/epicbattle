@@ -12,7 +12,7 @@ function game(){
    if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
    return require(mod.startsWith('./')?path.join(root,mod):mod);
   }});
- vm.runInContext(read('server.js')+'\ncriticalRoll=takeRoll;globalThis.api={players,commanders,wounds,spawn,applyDamage,resolveBracedCharges,recruit,floorAt,setTick:n=>battleTick=n,weaponDamage,awardDefeat,resolveArrowImpact,wirePlayer,resetConquest,outposts};',ctx);
+ vm.runInContext(read('server.js')+'\ncriticalRoll=takeRoll;globalThis.api={players,commanders,wounds,spawn,woundedRankOrder,applyDamage,resolveBracedCharges,recruit,floorAt,setTick:n=>battleTick=n,weaponDamage,awardDefeat,resolveArrowImpact,wirePlayer,resetConquest,outposts};',ctx);
  return {...ctx.api,setRoll(v){roll=v},rollCount:()=>rolls};
 }
 test('only clean contacts may crit, with six percent odds and a capped damage bonus',()=>{
@@ -161,4 +161,21 @@ test('stopping a real mounted charge can earn a half-point even without hurting 
  assert.equal(spear.honorAssists,2);
  assert.equal(spear.honor,1);
  assert.equal(spear.kills,0);
+});
+
+test('a wounded foot fighter yields to a healthy ally under dragon pressure, not in an ordinary duel',()=>{
+ const a=game(),p={...soldier('front','knight'),x:1200,hp:38,face:1};
+ const cover={...soldier('cover','spearman'),x:1110},healthy={...soldier('healthy','knight'),x:1230};
+ const dragon={...soldier('dragon','dragon',1),unit:'dragon',x:1410};
+ const enemy={...soldier('foe','knight',1),x:1275};
+ const m={},all=[p,cover,healthy];
+ assert.equal(a.woundedRankOrder(p,all,enemy,null,m),null);
+ assert.equal(a.woundedRankOrder(healthy,all,enemy,dragon,{}),null);
+ assert.equal(a.woundedRankOrder(p,[p,healthy],enemy,dragon,{}),null);
+ const fall=a.woundedRankOrder(p,all,enemy,dragon,m);
+ assert.ok(fall.axis<0&&fall.aimY<0&&fall.block);
+ assert.equal(a.woundedRankOrder({...p,id:'other'},all,enemy,dragon,{}),null,'the whole rank does not retreat together');
+ a.setTick(50);
+ assert.equal(a.woundedRankOrder(p,all,enemy,dragon,m),null);
+ assert.equal(p.hp,38);
 });
