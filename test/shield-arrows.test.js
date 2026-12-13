@@ -151,3 +151,16 @@ test('an axe cannot substitute for a held shield or protect against an off-line 
  assert.ok(a.resolveArrowImpact({x:p.x,y:y+19,owner:'bow',damage:24},p.x+55,y+19));
  assert.equal(p.hp,86);
 });
+
+test('a broken shield uses a shieldless torso fragment without losing the knight’s helmet or team',()=>{
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ const code=html.slice(html.indexOf('function paintedPerson('),html.indexOf('function paintedDragon('));
+ const pieces=[];
+ const paint=vm.runInNewContext(code+'\npaintedPerson',{
+  cutAtlas:{naturalWidth:800},cutHinge:(...args)=>pieces.push(args)
+ });
+ paint({role:'knight',team:1});assert.deepEqual(pieces.map(a=>a[0]),['knight-body','knight-head']);
+ pieces.length=0;
+ paint({role:'knight',team:1,shieldBroken:true});assert.deepEqual(pieces.map(a=>a[0]),['archer-body','knight-head']);
+ assert.equal(pieces[0].at(-1),1);
+});
