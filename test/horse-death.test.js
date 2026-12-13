@@ -2,10 +2,10 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const client=fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8');
-const src=client.slice(client.indexOf('const horseRags='),client.indexOf(' function corpse('));
+const src=client.slice(client.indexOf('const horseRags='),client.indexOf(' function corpse('))+'\n'+client.slice(client.indexOf('function riderHorseHead('),client.indexOf('function lancerShieldPose('));
 function scene(floorAt=()=>55){
- const stamps=[],g={globalAlpha:1,save(){},restore(){},translate(){},scale(){},rotate(){}};
- const globals={floorAt,g,cutAtlas:{naturalWidth:1024},
+ const stamps=[],g={globalAlpha:1,save(){},restore(){},translate(){},scale(){},rotate(){},drawImage(){stamps.push(['horse-head']);}};
+ const globals={floorAt,g,cutAtlas:{naturalWidth:1024},lancerAtlas:{naturalWidth:266},
   cutHinge:(id,...p)=>{stamps.push([id,...p]);return true;},
   cutSegment:(id,...p)=>{stamps.push([id,...p]);return true;},
   paintedLivery:(id,...p)=>{stamps.push([id,...p]);return true;}};

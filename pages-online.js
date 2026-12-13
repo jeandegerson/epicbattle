@@ -238,7 +238,7 @@
   queueMicrotask(()=>{
    try{
     if(!isGuest){
-     worker=new Worker('./pages-battle-worker.js?v=0.3.8');
+     worker=new Worker('./pages-battle-worker.js?v=0.3.9');
      worker.onmessage=({data:m})=>{
       if(m?.type==='ready'){
        worker.postMessage({type:'open',seat:'local'});workerReady=true;opened();return;

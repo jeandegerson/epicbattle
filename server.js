@@ -4,7 +4,7 @@ const {planSquad,chooseRecruit,mountedFormation,RECRUIT_COSTS:costs,ARMY_CAP}=re
 const squadPlans=[null,null];
 let nextSquadTick=0;
 const http=require('node:http'),fs=require('node:fs'),{WebSocketServer}=require('ws'),{randomUUID}=require('node:crypto');
-const artwork = new Map(['melun','gatehouse','ruling','tree','oak','sprig','initial','parchment','cuttings','outdoors','stone-cuttings','wizard-cuttings'].map(name => [
+const artwork = new Map(['melun','gatehouse','ruling','tree','oak','sprig','initial','parchment','cuttings','outdoors','stone-cuttings','wizard-cuttings','lancer-cuttings'].map(name => [
   '/art/'+name+'.webp', [__dirname+'/art/'+name+'.webp', 'image/webp']
 ]));
 artwork.set('/art/credits.html', [__dirname+'/art/credits.html', 'text/html; charset=utf-8']);

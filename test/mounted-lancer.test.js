@@ -46,3 +46,18 @@ test('only one mounted shield, carried low and raised by a bent arm when guardin
  assert.equal((mounted.match(/lodgedShield\(p\)/g)||[]).length,1);
  assert.ok(!mounted.includes('g.translate(-5,-20)'));
 });
+
+test('head-on horses tuck into separate readable silhouettes without changing combat positions',()=>{
+ const code=html.slice(html.indexOf('function lancerOutline('),html.indexOf('function lancerShieldPose('));
+ const pieces=[];
+ const {lancerOutline,riderHorseHead}=vm.runInNewContext(code+'\n({lancerOutline,riderHorseHead})',{lancerAtlas:{naturalWidth:0},cutHinge:(...pieces_)=>pieces.push(pieces_)});
+ const free=lancerOutline(Infinity,0,false,0),near=lancerOutline(84,0,false,0),strike=lancerOutline(84,0,true,0);
+ assert.equal(free.setback,0);
+ assert.ok(near.setback>18&&near.headReach<free.headReach);
+ assert.ok(strike.setback<near.setback*.5);
+ assert.ok(near.lanceRest< -1.6);
+ riderHorseHead(30,-61,near.headNod,near.headReach,0);
+ assert.deepEqual(pieces[0].slice(0,2),['horse-head',30]);
+ assert.equal(pieces[0][4],-1);
+ assert.equal(pieces[0].at(-1),0);
+});
