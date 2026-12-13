@@ -76,3 +76,22 @@ test('suspending the host pauses an existing battle until the same guest returns
  assert.equal(s.connected,true);assert.equal(w.sent.at(-1).paused,false);
  assert.equal(w.sent.filter(x=>x.type==='open'&&x.seat==='guest').length,1);
 });
+
+test('Host instead leaves the guest session, clears the guest hash, and enters as host',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ const chosen=html.slice(html.indexOf('function hostFromGuest('),html.indexOf('hostFromInvite.onclick'));
+ const trace=[],env={
+  URL,location:{href:'https://example.com/thearmedman/?v=0.2.85#conquest='+'a'.repeat(48)},
+  history:{replaceState(_state,_title,href){trace.push('clear');env.location.href=href;}},
+  pageInvite:{mode:'conquest'},war:{ready:false},active:true,showInviteOnHostOpen:false,
+  ws:{close(){trace.push('leave')}},
+  setConquestInviteLabels(){trace.push('labels')},menuPage(p){trace.push(p)},
+  requireCommanderName(){return 'Red'},friendCard:{click(){assert.equal(new URL(env.location.href).hash,'');trace.push('host');}},
+ };
+ const switchRole=vm.runInNewContext(chosen+'\nhostFromGuest',env);
+ env.war.ready=true;switchRole();assert.deepEqual(trace,[]);
+ env.war.ready=false;switchRole();
+ assert.deepEqual(trace,['clear','leave','labels','conquest','host']);
+ assert.equal(env.showInviteOnHostOpen,true);
+ assert.equal(env.pageInvite,null);
+});
