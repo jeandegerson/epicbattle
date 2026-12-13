@@ -61,7 +61,7 @@ test('a melee swing damages the hostile tower once, and its own archer cannot da
  assert.ok(t.hp<hp);
 });
 test('deployed melee AI marches up to a hostile checkpoint and can raze it',()=>{
- const a=game(),t=a.outposts[0];a.watchHit(t,87);
+ const a=game(),t=a.outposts[0];a.watchHit(t,t.max-21);
  a.deploy(1,'knight',t.x+160);
  a.tick(450);
  assert.equal(t.hp,0);
@@ -72,4 +72,20 @@ test('tower and castle foundations are level in both views and shared simulation
  assert.deepEqual(extract(html),extract(script));
  for(const [x,radius] of [[1490,65],[3310,65],[360,100],[4440,100]])
   for(let v=x-radius;v<=x+radius;v+=10)assert.equal(a.floorAt(v),a.floorAt(x),'level at '+v);
+});
+
+test('a full checkpoint can absorb seven heavy blows before collapsing',()=>{
+ const a=game(),t=a.outposts[0],p=a.deploy(1,'knight',t.x+53);
+ assert.equal(t.max,180);
+ p.face=-1;p.attack=1;p.attackTotal=1.27;p.windup=.24;p.swing=.2;p.power=2;
+ for(let i=0;i<7;i++){p.watchHit=false;a.resolveWatchStrikes(t,[p]);}
+ assert.equal(t.hp,12);
+ p.watchHit=false;a.resolveWatchStrikes(t,[p]);
+ assert.equal(t.hp,0);
+});
+test('arrows chip a stone checkpoint rather than doing full impact',()=>{
+ const a=game(),t=a.outposts[1];
+ const shot={team:0,x:t.x,y:a.floorAt(t.x)+100,damage:29};
+ assert.ok(a.arrowWatchHit(shot,t.x-48,shot.y));
+ assert.equal(t.hp,t.max-5);
 });
