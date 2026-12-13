@@ -85,3 +85,52 @@ test('a unit underneath the dragon triggers a breakaway instead of endless point
  assert.ok(a.p.x>1135&&a.p.y>164);
  assert.equal(foe.hp,100);
 });
+function visualRig(){
+ const source=client.slice(client.indexOf('const dragonClip='),client.indexOf('function paintIlluminatedDragon'));
+ return vm.runInNewContext(source+'\n({pose:dragonPose,turn:dragonTurn,project:dragonProject})',{floorAt:()=>0});
+}
+test('flight never advances the walking cycle, even at full horizontal speed',()=>{
+ const {pose}=visualRig();
+ const d={x:0,y:115,vx:250,vy:0,grounded:false,dragonGait:.4};
+ let min=Infinity,max=-Infinity;
+ for(let f=0;f<180;f++){d.x+=d.vx/60;const a=pose(d,1/60,f/60);min=Math.min(min,a[13][1]-a[0][1]);max=Math.max(max,a[13][1]-a[0][1]);}
+ assert.equal(d.dragonGait,.4);
+ assert.ok(max-min<3);
+});
+test('airborne turn leads with the head while the hips and tail follow, with a broad wing fan through the turn',()=>{
+ const {pose,turn,project}=visualRig();
+ const d={x:0,y:120,vx:120,vy:0,face:1},base=pose(d,0,0);
+ turn(d,1/60,1);d.face=-1;
+ for(let i=0;i<16;i++)turn(d,1/60,1);
+ const v=turn(d,1/60,1),a=project(base,v);
+ assert.ok(v.head<0&&v.body>v.head+.35&&v.tail>v.hips);
+ assert.ok(Math.abs(a[16][0]-a[22][0])>140);
+ assert.ok(Math.abs(a[16][1]-a[22][1])>20);
+ for(let i=0;i<200;i++)turn(d,1/60,1);
+ assert.ok(d.dragonTailYaw<-.99&&d.dragonBodyYaw<-.99);
+});
+test('landing extends the feet before contact and delays walking until the dragon settles',()=>{
+ const {pose}=visualRig();
+ const d={x:0,y:98,vx:60,vy:-50,dragonMode:'land',dragonGait:.17};
+ const high=pose(d,1/60,0);
+ for(let i=1;i<=56;i++){d.y=98-i*1.6;d.x++;pose(d,1/60,i/60)}
+ const low=pose(d,1/60,1);
+ assert.ok(low[13][1]>high[13][1]+13);
+ assert.equal(d.dragonGait,.17);
+ d.y=0;d.grounded=true;d.vy=0;
+ for(let i=0;i<8;i++){d.x++;pose(d,1/60,1+i/60)}
+ assert.equal(d.dragonGait,.17);
+ for(let i=0;i<24;i++){d.x++;pose(d,1/60,1.15+i/60)}
+ assert.ok(d.dragonGait>.17);
+});
+test('landing bleeds downward speed before contact without hovering above the ground',()=>{
+ const a=arena();
+ Object.assign(a.p,{x:4565,y:160,vx:0,vy:-100,dragonMode:'land'});
+ let speed;
+ for(let i=0;i<165;i++){
+  a.step();
+  if(a.p.y<69&&speed===undefined)speed=a.p.vy;
+ }
+ assert.ok(speed<0&&speed>-40);
+ assert.ok(a.p.grounded);
+});

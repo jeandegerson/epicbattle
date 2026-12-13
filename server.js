@@ -232,11 +232,13 @@ function dragonTick(p){
  p.dragonBeat=(p.dragonBeat||0)+dt*beatRate;
  // Wing elevation is sin(beat). Only the falling half of that stroke produces a power pulse.
  const power=Math.max(0,-Math.cos(p.dragonBeat));
- const open=mode==='glide'?.20:mode==='land'&&height<25?.35:groundedAttack?.25:mode==='swoop'?.72:1;
+ const open=mode==='glide'?.20:mode==='land'?dragonClamp(.23+height/94,.23,.88):groundedAttack?.25:mode==='swoop'?.72:1;
  p.dragonOpen=(p.dragonOpen??.5)+(open-(p.dragonOpen??.5))*Math.min(1,dt*6);
  const airborne=height>2||targetHeight>0;
  if(airborne){
+  const settle=mode==='land'?dragonClamp(height/78,.08,1):1;
   const lift=mode==='glide'?dragonClamp(-44+(Math.abs(p.vx)-155)*.37,-65,6):
+   mode==='land'&&height<56?(-dragonClamp(13+height*1.23,13,77)-p.vy)*6+p.dragonOpen*(power*220-70)*settle:
    dragonClamp((targetY-p.y)*8-(p.vy||0)*3.9,-330,470)+p.dragonOpen*(power*370-118);
   p.vy=dragonClamp((p.vy||0)+lift*dt,-245,217);
   const thrust=mode==='glide'?0:Math.sign(goal)*power*68*p.dragonOpen;
