@@ -61,3 +61,24 @@ test('head-on horses tuck into separate readable silhouettes without changing co
  assert.equal(pieces[0][4],-1);
  assert.equal(pieces[0].at(-1),0);
 });
+
+test('stacked allies visibly fan out without offsetting opposing or unmounted units',()=>{
+ const fn=vm.runInNewContext(html.slice(html.indexOf('function mountedLancerRanks('),html.indexOf('function lancerOutline('))+'\nmountedLancerRanks');
+ const make=(id,x,team,mounted=true)=>({id,x,y:70,team,mounted,unit:'cavalry',horse:{hp:100}});
+ const a=make('a',2400,0),b=make('b',2400,0),c=make('c',2400,1),d=make('d',2400,0,false);
+ fn([a,b,c,d],1/60);
+ assert.equal(a.x,2400);assert.equal(b.x,2400);
+ assert.ok(b.lancerRankX-a.lancerRankX>=54);assert.notEqual(a.lancerRankY,b.lancerRankY);
+ assert.equal(c.lancerRankX,0);assert.equal(d.lancerRankX,undefined);
+ b.x=2480;for(let i=0;i<45;i++)fn([a,b,c,d],1/60);
+ assert.ok(Math.abs(a.lancerRankX)+Math.abs(b.lancerRankX)<.1);
+});
+
+test('forward gallop couches the lance; idle and stalled face-to-face riders stay upright',()=>{
+ const prep=vm.runInNewContext(html.slice(html.indexOf('function lancerCouched('),html.indexOf('function lancerOutline('))+'\nlancerCouched');
+ assert.ok(prep(280,600,false,0,Infinity)>.96);
+ assert.ok(prep(332,1200,false,0,Infinity)>.70);
+ assert.equal(prep(30,114,false,0,84),0);
+ assert.equal(prep(-320,400,false,0,Infinity),0);
+ assert.equal(prep(10,60,true,0,84),1);
+});
