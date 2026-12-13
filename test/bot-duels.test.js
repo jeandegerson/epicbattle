@@ -20,6 +20,7 @@ function arena(seed){
    if(mod==='ws')return {WebSocketServer:EventEmitter};
    if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
    if(mod==='./squad-ai')return require('../squad-ai');
+   if(mod==='./name-policy')return require('../name-policy');
    if(mod==='./bot-ai')return {createMind:(_,profile)=>createMind(M.random,profile),decide,PROFILES:require('../bot-ai').PROFILES};
    return require(mod);
   }});

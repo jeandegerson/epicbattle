@@ -110,7 +110,7 @@
   queueMicrotask(()=>{
    try{
     if(!isGuest){
-     worker=new Worker('./pages-battle-worker.js?v=0.2.65');
+     worker=new Worker('./pages-battle-worker.js?v=0.2.67');
      worker.onmessage=({data:m})=>{
       if(m?.type==='ready'){
        worker.postMessage({type:'open',seat:'local'});workerReady=true;opened();return;
@@ -120,7 +120,7 @@
       if(m.seat==='local'){emit(m.data);return;}
       if(!peer)return;
       const data=JSON.parse(m.data);
-      if(data.you||data.conquest){welcome.push(m.data);send('frame',{to:peer,data:m.data});return;}
+      if(data.you||data.conquest||data.error){welcome.push(m.data);send('frame',{to:peer,data:m.data});return;}
       // 15 updates/s, while the engine and the host view still run at 30 Hz.
       if(++frames%2===0)send('frame',{to:peer,data:m.data});
      };

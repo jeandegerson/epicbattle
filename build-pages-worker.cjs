@@ -7,8 +7,8 @@ const end=server.lastIndexOf('server.listen(');
 if(!(imports>0&&start>imports&&end>start))throw new Error('Unexpected v0.2.57 server layout');
 const mod=name=>`(()=>{const module={exports:{}};\n${fs.readFileSync(name+'.js','utf8')}\nreturn module.exports})()`;
 const bridge=`
-const botModule=${mod('bot-ai')}, squadModule=${mod('squad-ai')};
-const require=n=>n==='./bot-ai'?botModule:n==='./squad-ai'?squadModule:undefined;
+const botModule=${mod('bot-ai')}, squadModule=${mod('squad-ai')}, nameModule=${mod('name-policy')};
+const require=n=>n==='./bot-ai'?botModule:n==='./squad-ai'?squadModule:n==='./name-policy'?nameModule:undefined;
 const randomUUID=()=>crypto.randomUUID();
 let join;
 const wss={on(name,f){if(name==='connection')join=f}};
