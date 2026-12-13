@@ -69,13 +69,14 @@
   ws.onclose=ws.onerror=failed;
   return {send(payload){if(isJoined&&ws.bufferedAmount<32000)wire(topic,'broadcast',{type:'broadcast',event:'battle',payload})},close};
  }
- function socketFor(mode,{practice=false}={}){
+ function socketFor(mode,{practice=false,assignment}={}){
+  const match=mode==='conquest'&&validToken(assignment?.room)&&(assignment.seat===0||assignment.seat===1)?assignment:null;
   const incoming=readInvite(),online=mode==='conquest'||(mode==='arena'&&!practice);
-  const isGuest=online&&incoming?.mode===mode;
-  const saved=mode==='conquest'&&!isGuest?readLobby():null;
-  const room=online?(isGuest?incoming.room:saved?.room||token()):null;
-  const identity=online?(isGuest&&mode==='conquest'?guestIdentity(room):saved?.identity||token()):null;
-  const sock={readyState:0,invite:online&&!isGuest?inviteAddress(mode,room):null,error:'',online,
+  const isGuest=online&&(match?match.seat===1:incoming?.mode===mode);
+  const saved=mode==='conquest'&&!isGuest&&!match?readLobby():null;
+  const room=online?(match?.room||(isGuest?incoming.room:saved?.room||token())):null;
+  const identity=online?(isGuest&&mode==='conquest'&&!match?guestIdentity(room):saved?.identity||token()):null;
+  const sock={readyState:0,invite:online&&!isGuest&&!match?inviteAddress(mode,room):null,error:'',online,
    connected:!online,status:''};
   let worker,channel,channelReady=!online,workerReady=isGuest,heartbeat,retry,attempt=0,epoch=0;
   let peer=null,peerClosing=false,host=null,welcome=[],confirmed=false,gotYou=false,gotMode=mode==='arena',frames=0;
@@ -108,7 +109,7 @@
    if(sock.readyState===3)return;
    if(explicit){
     if(isGuest){send('bye');if(mode==='conquest')try{sessionStorage.removeItem(guestKey)}catch{}}
-    else{if(peer)send('host-left',{to:peer});if(mode==='conquest')clearLobby(room)}
+    else{if(peer)send('host-left',{to:peer});if(sock.invite&&mode==='conquest')clearLobby(room)}
    }
    sock.readyState=3;sock.error=reason;clearInterval(heartbeat);stopChannel();
    if(online){
@@ -219,7 +220,7 @@
    if(!isGuest){
     if(online&&!handshake){
      handshake=data;
-     if(mode==='conquest'){
+     if(sock.invite&&mode==='conquest'){
       try{const name=JSON.parse(data).name;storeLobby({room,identity,name,expires:Date.now()+4*3600e3})}catch{}
      }
     }else if(online&&!sock.connected&&mode==='conquest')return;

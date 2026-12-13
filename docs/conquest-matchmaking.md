@@ -1,0 +1,6 @@
+# Online Conquest queue
+The single, unranked queue is backed by The Armed Man's Supabase project. The CPU mode and explicit friend invites do not call the queue. Once paired, the existing Realtime transport connects the two browsers; the host's browser remains responsible for the live battle.
+
+Install the additive SQL in `supabase/sql/armed_conquest_queue_v1.sql` as a Supabase migration, then deploy `supabase/functions/conquest-queue/index.ts` in that same project before publishing Pages. The function checks the project's publishable key itself; the browser does not use a user JWT. Supabase-provided secret keys are only read inside the Edge Function. Never expose the private ticket table or grant browser roles access to the queue RPC.
+
+Each tab uses a random ticket which is hashed at rest. Transaction-scoped locking prevents competing requests from assigning the same user twice. A ready message must refer to the current offer. Cancellation or expiry before launch returns the opponent to the queue at their original timestamp. The room credential is only released after both players are ready and the four-second countdown has elapsed. The queue cleans stale rows as requests arrive. The user can cancel, pause searching by switching away, or explicitly play the CPU instead.
