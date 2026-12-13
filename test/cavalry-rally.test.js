@@ -3,7 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {mountedFormation}=require('../squad-ai');
 const s=fs.readFileSync(path.resolve(__dirname,'../server.js'),'utf-8');
-const source=s.slice(s.indexOf('function armyDecision('),s.indexOf('const dragonClamp='));
+const source=s.slice(s.indexOf('const INFANTRY_HP_BONUS'),s.indexOf('const horses='))+s.slice(s.indexOf('function armyDecision('),s.indexOf('const dragonClamp='));
 const castle=[{door:360,gate:360},{door:4440,gate:360}],unit=(id,x,extra={})=>({id,x,team:0,y:50,hp:100,face:1,grounded:true,st:100,kills:0,role:'knight',deployedAt:0,...extra});
 const rider=(x,extra)=>unit('rider',x,{...extra,unit:'cavalry',mounted:true});
 const mind=()=>({profile:{pressure:.9},random:()=>.5,lastAllies:[]});

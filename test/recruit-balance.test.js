@@ -16,7 +16,7 @@ function game(){
    if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
    return require(mod.startsWith('./')?path.join(root,mod):mod);
   }});
- vm.runInContext(script+'\n globalThis.api={players,castles,outposts,commanders,recruit,arrows,resetConquest,floorAt,fireTower,watchHit,resolveWatchStrikes,arrowWatchHit,ARMY_CAP,costs};',ctx);
+ vm.runInContext(script+'\n globalThis.api={players,castles,outposts,commanders,recruit,arrows,resetConquest,floorAt,fireTower,watchHit,resolveWatchStrikes,arrowWatchHit,ARMY_CAP,costs,spawn,maxFighterHealth};',ctx);
  const a=ctx.api,command=[{team:0,gold:900},{team:1,gold:900}];
  command.forEach(c=>a.commanders.set({},c));
  return {...a,command,tick(n=1){while(n--){clock+=1000/30;step()}},deploy(t,role,x){
@@ -53,4 +53,29 @@ test('eighteen cheap arrows cannot take a fortified watchtower without a siege',
  const arrow={id:'flight',owner:p.id,team:0,x:t.x,y:a.floorAt(t.x)+100,damage:29};
  for(let i=0;i<18;i++)assert.ok(a.arrowWatchHit(arrow,t.x-55,arrow.y));
  assert.ok(t.hp>=220);
+});
+
+test('Conquest front-line infantry gain twelve HP; ranged, mounted, support and Arena do not',()=>{
+ const a=game(),wanted={knight:112,spearman:102,axeman:122,archer:75,standard:100,cavalry:100,dragon:285};
+ for(const [unit,hp] of Object.entries(wanted)){
+  const p=a.deploy(0,unit,1200);
+  assert.equal(p.hp,hp,unit);
+  assert.equal(a.maxFighterHealth(p),hp,unit);
+  if(unit==='cavalry'){
+   assert.equal(p.horse.hp,100);
+   p.mounted=false;assert.equal(a.maxFighterHealth(p),100);
+  }
+ }
+ for(const [role,hp] of Object.entries({knight:100,spearman:90,archer:75})){
+  const p={role};a.spawn(p);assert.equal(p.hp,hp);
+ }
+});
+
+test('the infantry health cap remains above the old maximum after idle recovery begins',()=>{
+ const a=game();
+ a.outposts.forEach(t=>t.hp=0);a.castles.forEach(c=>{c.towers=[];});
+ const p=a.deploy(0,'knight',1200);
+ Object.assign(p,{hp:111,bot:false,lastCombat:0});
+ a.tick(45);
+ assert.equal(p.hp,112);
 });
