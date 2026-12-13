@@ -1690,6 +1690,13 @@ function tickWizardSpells(){
     q.wizardCaught=false;q.wizardSpin=0;q.windImmune=battleTick+142;
     q.down=Math.max(q.down,1.5);q.downDir=dir;q.knock=dir*112;q.vy=-102;
     q.stagger=.53;q.impactDir=dir;q.lastCombatTick=battleTick;
+    if(victory===null){
+     const height=Math.max(0,q.y-floorAt(q.x));
+     const damage=Math.round(wizardClamp(25+height/8,25,35));
+     applyDamage(q,damage,q.x,floorAt(q.x)+18,dir,false,false,s.owner);
+     q.impact=Math.max(q.impact||0,.32);
+     if(q.hp<=0)awardDefeat(q,s.owner,s.owner.team);
+    }
     continue;
    }
    // Curl around one shared column, with staggered entry and a coherent spin.
