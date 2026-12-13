@@ -833,7 +833,7 @@ function moraleTick(field){
 function armyDecision(p,allies,enemies,shots,m,squad){
  if(p.dead||!m||commanders.size<2||victory!==null)return {};
  if(p.role==='axeman'&&tryAxeParry(p,shots))return {};
- const dir=p.team===0?1:-1,castle=castles[1-p.team],home=castles[p.team],melee=allies.filter(q=>q.role!=='archer'&&q.unit!=='dragon'),archer=p.role==='archer',progress=q=>dir*q.x;
+ const dir=p.team===0?1:-1,castle=castles[1-p.team],home=castles[p.team],melee=allies.filter(q=>['knight','spearman','axeman','cavalry','giant'].includes(q.unit)&&!q.moraleRetreat&&!q.down),archer=p.role==='archer',progress=q=>dir*q.x;
  const order=squad?.orders.get(p.id);
  const nearest=enemies.reduce((best,q)=>q.unit==='dragon'&&q.y-p.y>80&&!archer?best:!best||Math.abs(q.x-p.x)<Math.abs(best.x-p.x)?q:best,null),gap=nearest?Math.abs(nearest.x-p.x):Infinity;
  if(shots.length||m.missileReaction){
@@ -991,7 +991,7 @@ function armyDecision(p,allies,enemies,shots,m,squad){
  const front=melee.length?Math.max(...melee.map(progress)):Math.max(...allies.map(progress)),rear=melee.length?Math.min(...melee.map(progress)):Math.min(...allies.map(progress));
  const support=allies.filter(q=>q!==p&&Math.abs(q.x-p.x)<220),age=battleTick-(p.deployedAt||0),threat=gap<230;
  const localMelee=melee.filter(q=>Math.abs(q.x-p.x)<(m.covering?240:190)&&Math.abs(q.y-p.y)<100);m.covering=archer&&localMelee.length>0;if(archer&&localMelee.length){const cover=Math.max(...localMelee.map(progress))-105,delta=cover-progress(p);if(gap<440&&delta>-45&&delta<115){const action=tactical();if(action.axis*dir>0&&delta<35)action.axis=0;return action}return march(dir*cover,delta>140?.72:.46)}
- if(archer&&gap<440)return tactical();if(archer){if(age<65&&Math.abs(p.x-home.door)<180)return {};return march(castle.gate>0?castle.door-dir*35:castle.door+dir*160,.48)}
+ if(archer&&gap<440)return tactical();if(archer){if(age<65&&Math.abs(p.x-home.door)<180)return {};return march(castle.gate>0?castle.door-dir*245:castle.door+dir*160,.58)}
  if(!archer&&gap<230&&support.length){const action=tactical();if(action.axis*dir>0&&gap>150)action.axis*=.6;return action}
  if(age<65&&!threat&&Math.abs(p.x-home.door)<180)return {};
  if(!support.length&&!threat&&allies.length>1&&age<360){const closest=allies.filter(q=>q!==p).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];if(progress(closest)<progress(p))return {};return march(closest.x-dir*70,.72)}
@@ -1641,7 +1641,8 @@ function wizardStation(p,allies,foes){
  const melee=allies.filter(q=>!q.down&&['knight','spearman','axeman','cavalry','giant'].includes(q.unit)).map(Z).sort((a,b)=>b-a);
  // Use the supported rank, not a lone lancer racing half a map ahead.
  const front=melee.length>=3?melee[1]:melee[0],rear=archers[0];
- let slot=front===undefined?(rear??home)+24:front-145;
+ const goal=castles[1-p.team].door*dir;
+ let slot=front===undefined?(rear===undefined?goal-210:rear+24):front-145;
  if(front!==undefined&&rear!==undefined&&front-rear>56)
   slot=Math.min(front-63,Math.max(rear+27,front-145));
  else if(front!==undefined&&rear!==undefined)slot=Math.min(front-57,rear-12);
