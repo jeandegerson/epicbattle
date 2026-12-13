@@ -74,12 +74,12 @@ test('tower and castle foundations are level in both views and shared simulation
   for(let v=x-radius;v<=x+radius;v+=10)assert.equal(a.floorAt(v),a.floorAt(x),'level at '+v);
 });
 
-test('a full checkpoint can absorb seven heavy blows before collapsing',()=>{
+test('a fortified checkpoint survives sixteen heavy blows',()=>{
  const a=game(),t=a.outposts[0],p=a.deploy(1,'knight',t.x+53);
- assert.equal(t.max,180);
+ assert.equal(t.max,280);
  p.face=-1;p.attack=1;p.attackTotal=1.27;p.windup=.24;p.swing=.2;p.power=2;
- for(let i=0;i<7;i++){p.watchHit=false;a.resolveWatchStrikes(t,[p]);}
- assert.equal(t.hp,12);
+ for(let i=0;i<16;i++){p.watchHit=false;a.resolveWatchStrikes(t,[p]);}
+ assert.equal(t.hp,8);
  p.watchHit=false;a.resolveWatchStrikes(t,[p]);
  assert.equal(t.hp,0);
 });
@@ -87,5 +87,5 @@ test('arrows chip a stone checkpoint rather than doing full impact',()=>{
  const a=game(),t=a.outposts[1];
  const shot={team:0,x:t.x,y:a.floorAt(t.x)+100,damage:29};
  assert.ok(a.arrowWatchHit(shot,t.x-48,shot.y));
- assert.equal(t.hp,t.max-5);
+ assert.equal(t.hp,t.max-3);
 });

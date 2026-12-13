@@ -1,5 +1,8 @@
 'use strict';
 
+const ARMY_CAP=14;
+const RECRUIT_COSTS=Object.freeze({knight:35,archer:20,spearman:25,standard:45,cavalry:80,dragon:230});
+
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const fieldUnit=p=>p.unit!=='dragon';
 const foot=p=>fieldUnit(p)&&!p.mounted&&p.role!=='archer'&&p.role!=='standard';
@@ -113,30 +116,32 @@ function mountedFormation(p,allies,nearest,dir,m,tick){
  return {position:line.x+dir*95,speed:ahead>195?.63:.46};
 }
 function chooseRecruit(own,enemies,home,gold,profile,tick){
+ if(own.length>=ARMY_CAP)return null;
+ const afford=role=>gold>=RECRUIT_COSTS[role];
  const dir=home.door<1000?1:-1,count=(kind,field='unit')=>own.filter(p=>p[field]===kind).length;
  const local=enemies.filter(p=>Math.abs(p.x-home.door)<580);
  const archers=count('archer'),spears=count('spearman'),knights=count('knight'),horse=count('cavalry'),dragon=count('dragon');
  if(local.length){
-  if(local.some(p=>p.unit==='dragon')&&archers<2&&gold>=25)return 'archer';
-  if(local.some(p=>p.mounted)&&spears<3&&gold>=30)return 'spearman';
-  if(knights<2&&gold>=40)return 'knight';
-  if(gold>=30&&spears<archers+2)return 'spearman';
-  return gold>=25?'archer':null;
+  if(local.some(p=>p.unit==='dragon')&&archers<2&&afford('archer'))return 'archer';
+  if(local.some(p=>p.mounted)&&spears<3&&afford('spearman'))return 'spearman';
+  if(knights<2&&afford('knight'))return 'knight';
+  if(afford('spearman')&&spears<archers+2)return 'spearman';
+  return afford('archer')?'archer':null;
  }
  const line=knights+spears;
- if(line<2&&gold>=40)return knights>spears?'spearman':'knight';
- if(archers<Math.min(3,Math.max(1,Math.ceil(line/2)))&&gold>=25)return 'archer';
- if(line>=3&&!count('standard')&&gold>=50)return 'standard';
- if(own.length>=4&&!dragon&&own.length<10&&(home.gate>120||own.length>=7)){
-  if(gold>=250)return 'dragon';
+ if(line<2&&afford('knight'))return knights>spears?'spearman':'knight';
+ if(archers<Math.min(3,Math.max(1,Math.ceil(line/2)))&&afford('archer'))return 'archer';
+ if(line>=3&&!count('standard')&&afford('standard'))return 'standard';
+ if(own.length>=4&&!dragon&&own.length<ARMY_CAP&&(home.gate>120||own.length>=7)){
+  if(afford('dragon'))return 'dragon';
   // A healthy line can afford to save, but an empty treasury is not a
   // reason to stop reinforcing a broken line.
   const active=own.filter(p=>p.x*dir>home.door*dir+260&&p.hp>35).length;
   if(line>=4&&active>=3&&tick>480)return null;
  }
- if(line>=3&&gold>=90&&!horse&&enemies.filter(q=>q.role==='spearman').length<3)return 'cavalry';
- if(gold>=40&&knights<=spears+Math.round((profile??.6)*.7))return 'knight';
- if(gold>=30)return 'spearman';
- return gold>=25&&archers<3?'archer':null;
+ if(line>=3&&afford('cavalry')&&!horse&&enemies.filter(q=>q.role==='spearman').length<3)return 'cavalry';
+ if(afford('knight')&&knights<=spears+Math.round((profile??.6)*.7))return 'knight';
+ if(afford('spearman'))return 'spearman';
+ return afford('archer')&&archers<3?'archer':null;
 }
-module.exports={planSquad,chooseRecruit,mountedFormation};
+module.exports={planSquad,chooseRecruit,mountedFormation,RECRUIT_COSTS,ARMY_CAP};
