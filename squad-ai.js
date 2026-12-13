@@ -77,7 +77,7 @@ function planSquad(team,allies,enemies,home,goal,tick,previous){
  }else if(stage==='press'&&guards.length>1){
   for(const [i,p] of guards.entries()){
    if(i===0&&guards.some(q=>D(p)-D(q)>260)&&line.length)put(p,{position:to(forward-25),rally:true});
-   else if(i>0&&forward-D(p)>105)put(p,{position:to(forward-38*i),follow:true});
+   else if(i>0&&forward-D(p)>105)put(p,{position:to(Math.max(homeLine+55,forward-38*i)),follow:true});
   }
  }
  for(const p of exposed){
