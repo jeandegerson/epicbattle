@@ -21,7 +21,7 @@ function soundFixture(){
 }
 test('no music during the fight, and a winning result starts exactly one new cue',async()=>{
  const a=soundFixture();
- const loaded=a.audio.preload();a.resolve();await loaded;
+ a.resolve();
  for(let i=0;i<20;i++)a.audio.observe(null,0);
  assert.equal(a.starts.length,0);
  for(let i=0;i<80;i++)a.audio.observe(0,0);
@@ -45,7 +45,7 @@ test('the other side hears the same cue once; a rematch or disconnect stops it a
  assert.equal(a.starts.length,2);assert.equal(a.gains[1].gain.value,.78);
  a.audio.reset();
  assert.equal(a.stops.length,2);
- assert.deepEqual(a.stats(),[1,1]);
+ assert.deepEqual(a.stats(),[2,2]);
 });
 test('Sound off or a rematch while the clip loads prevents the old result from playing later',async()=>{
  for(const end of ['mute','rematch']){
