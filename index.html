@@ -49,7 +49,7 @@ input{touch-action:manipulation;-webkit-user-select:text;user-select:text}
 #warCamera{display:block;width:91%;height:23px;margin:2px auto 0;padding:0;accent-color:#445e78;touch-action:auto;background:none;border:0;box-shadow:none}
 @media(max-width:465px){#war{left:12px;right:12px;font-size:12px}#war button{padding:3px 6px;min-height:35px}#controls{left:14px;right:14px}}
 @media(max-height:455px){#join{padding:12px;gap:5px}#join h1{font-size:1.8rem}#join h1 img{width:31px}#join input,#join select,#enter{min-height:31px;padding:4px 7px}#join p{font-size:13px}#war{padding-top:3px}#war button{min-height:30px;padding-top:3px;padding-bottom:3px}#warCamera{height:18px}#stick{width:89px;height:89px}#knob{width:39px;height:39px}}
-</style></head><body><canvas id="c"></canvas><div id="version">v0.2.36</div><button id="soundToggle" style="position:absolute;top:32px;right:10px;padding:5px 8px;font:12px Georgia;z-index:2">Sound on</button><button id="musicToggle" style="position:absolute;top:32px;right:90px;padding:5px 8px;font:12px Georgia;z-index:2">Music off</button><div id="status"></div><button id="addAI" style="display:none;position:absolute;top:62px;right:10px;padding:6px 9px;font:12px Georgia;z-index:2">Add AI character</button><div id="war" style="display:none"><div id="warInfo"></div><div class="recruits"><button data-recruit="knight">Knight 40</button> <button data-recruit="archer">Archer 25</button> <button data-recruit="spearman">Spear 30</button> <button data-recruit="standard">Banner 50</button> <button data-recruit="cavalry">Lancer 90</button> <button data-recruit="dragon">Dragon 250</button></div><div><button id="restartWar" style="display:none">Rematch</button></div><input id="warCamera" type="range" min="0" max="4800" value="0" aria-label="Scroll across the battlefield"></div><div id="controls"><div id="stick" aria-label="Movement joystick"><span id="knob"></span></div><div><button data-k="block">Shield</button><button data-k="hit">Sword</button></div></div><div id="join"><span class="rubric">✦ &nbsp; A playable illumination &nbsp; ✦</span><h1 aria-label="EpicBattle"><img src="/art/initial.webp" alt="E" width="49" height="65"><span>PICBATTLE</span></h1><p>Choose a warrior and enter the painted field.</p><input id="name" aria-label="Your name" maxlength="20" placeholder="Your name"><select id="role" aria-label="Warrior class"><option value="knight">Knight — sword and shield</option><option value="archer">Archer — bow and arrows</option><option value="spearman">Spearman — long spear</option></select><select id="mode" aria-label="Game mode"><option value="arena">Arena</option><option value="conquest-cpu">Conquest — vs CPU</option><option value="conquest">Conquest — online</option></select><button id="enter">Enter the arena</button><small> A/D or arrows · Space · S/↓ crouch · J sword · K shield</small><a class="credits" href="/art/credits.html" target="_blank" rel="noopener">Manuscript sources</a></div><button id="mount" style="display:none;position:absolute;right:18px;bottom:100px;z-index:6;touch-action:none">Mount / Dismount</button><script>
+</style></head><body><canvas id="c"></canvas><div id="version">v0.2.37</div><button id="soundToggle" style="position:absolute;top:32px;right:10px;padding:5px 8px;font:12px Georgia;z-index:2">Sound on</button><button id="musicToggle" style="position:absolute;top:32px;right:90px;padding:5px 8px;font:12px Georgia;z-index:2">Music off</button><div id="status"></div><button id="addAI" style="display:none;position:absolute;top:62px;right:10px;padding:6px 9px;font:12px Georgia;z-index:2">Add AI character</button><div id="war" style="display:none"><div id="warInfo"></div><div class="recruits"><button data-recruit="knight">Knight 40</button> <button data-recruit="archer">Archer 25</button> <button data-recruit="spearman">Spear 30</button> <button data-recruit="standard">Banner 50</button> <button data-recruit="cavalry">Lancer 90</button> <button data-recruit="dragon">Dragon 250</button></div><div><button id="restartWar" style="display:none">Rematch</button></div><input id="warCamera" type="range" min="0" max="4800" value="0" aria-label="Scroll across the battlefield"></div><div id="controls"><div id="stick" aria-label="Movement joystick"><span id="knob"></span></div><div><button data-k="block">Shield</button><button data-k="hit">Sword</button></div></div><div id="join"><span class="rubric">✦ &nbsp; A playable illumination &nbsp; ✦</span><h1 aria-label="EpicBattle"><img src="/art/initial.webp" alt="E" width="49" height="65"><span>PICBATTLE</span></h1><p>Choose a warrior and enter the painted field.</p><input id="name" aria-label="Your name" maxlength="20" placeholder="Your name"><select id="role" aria-label="Warrior class"><option value="knight">Knight — sword and shield</option><option value="archer">Archer — bow and arrows</option><option value="spearman">Spearman — long spear</option></select><select id="mode" aria-label="Game mode"><option value="arena">Arena</option><option value="conquest-cpu">Conquest — vs CPU</option><option value="conquest">Conquest — online</option></select><button id="enter">Enter the arena</button><small> A/D or arrows · Space · S/↓ crouch · J sword · K shield</small><a class="credits" href="/art/credits.html" target="_blank" rel="noopener">Manuscript sources</a></div><button id="mount" style="display:none;position:absolute;right:18px;bottom:100px;z-index:6;touch-action:none">Mount / Dismount</button><script>
 for(const event of ['gesturestart','gesturechange','gestureend'])document.addEventListener(event,e=>e.preventDefault(),{passive:false});document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});document.addEventListener('dblclick',e=>{if(!e.target.closest('input,select'))e.preventDefault()},{passive:false});
 
 const c=document.querySelector('#c'),g=c.getContext('2d'),keys={},status=document.querySelector('#status'),join=document.querySelector('#join');let conquest=false,war=null,ws,you,ps=[],horses=[],arrows=[],camera=0,active=false;const visual=new Map();let lastFrame=performance.now();let localShield=null,localRetreat=false;
@@ -363,27 +363,106 @@ function folioTuft(x,y,size,kind){
   g.moveTo(2,0);g.quadraticCurveTo(1,-6,2,-10);
   g.moveTo(5,0);g.quadraticCurveTo(5,-4,9,-6);g.stroke();g.restore();
 }
-function folioField(w,h,ground,camera){
-  // Recompose the miniature as a broad illustrated register, like Melun f. 174r.
+// Hand-masked cuttings from the Vienna and Casanatense Tacuinum manuscripts.
+// Keep distant earth and sky independent of the playable collision terrain.
+const outdoorAtlas=new Image();
+const OUTDOOR={"blue":[2,2,40,114],"cloud":[45,2,422,59],"edge-cloud":[470,2,238,58],"ridge":[2,119,362,104],"bank":[367,119,241,191],"slope":[611,119,157,160],"tree":[2,313,333,302],"dove-a":[338,313,77,77],"dove-b":[418,313,72,63],"dove-c":[493,313,58,62]};
+outdoorAtlas.src='/art/outdoors.webp';
+let outdoorGrain=null;
+function landscapeCut(id,x,y,w,h,flip=false){
+  const t=OUTDOOR[id];
+  if(!outdoorAtlas.naturalWidth||!t||w<=0||h<=0)return;
+  if(flip){g.save();g.translate(x+w,y);g.scale(-1,1);g.drawImage(outdoorAtlas,...t,0,0,w,h);g.restore();}
+  else g.drawImage(outdoorAtlas,...t,x,y,w,h);
+}
+function skyPigment(){
+  if(outdoorGrain||!outdoorAtlas.naturalWidth)return outdoorGrain;
+  const c=document.createElement('canvas');c.width=140;c.height=224;
+  const q=c.getContext('2d'),t=OUTDOOR.blue;
+  for(let j=0;j<2;j++)for(let i=0;i<2;i++){
+    q.save();q.translate(i?140:0,j?224:0);q.scale(i?-1:1,j?-1:1);
+    q.drawImage(outdoorAtlas,t[0]+2,t[1]+2,t[2]-4,t[3]-4,0,0,70,112);q.restore();
+  }
+  outdoorGrain=g.createPattern(c,'repeat');return outdoorGrain;
+}
+const folioSkyStart=performance.now();
+const cloudPlan=[
+ {x:140,y:.18,w:390,h:65,speed:2.3,art:'cloud'},
+ {x:865,y:.37,w:263,h:42,speed:2.7,art:'edge-cloud'},
+ {x:1480,y:.12,w:412,h:60,speed:1.9,art:'cloud'},
+ {x:2010,y:.30,w:280,h:42,speed:2.2,art:'edge-cloud'},
+ {x:2510,y:.22,w:380,h:63,speed:2.4,art:'cloud'}
+];
+function paintedOutdoors(left,top,right,base,ground,camera,now){
+ const width=right-left,height=base-top;
+ const seconds=Math.max(0,(now-folioSkyStart)*.001);
+ const sky=g.createLinearGradient(0,top,0,top+height*.69);
+ sky.addColorStop(0,'#779eaf');sky.addColorStop(.52,'#b1cad0');sky.addColorStop(.85,'#d5dfd4');sky.addColorStop(1,'#e4e1c9');
+ g.fillStyle=sky;g.fillRect(left,top,width,height);
+ const grain=skyPigment();
+ if(grain){g.save();g.globalAlpha=.53;g.globalCompositeOperation='multiply';g.fillStyle=grain;
+  g.fillRect(left,top,width,height);g.restore();}
+ const skyShift=camera*.16,loop=3070;
+ if(outdoorAtlas.naturalWidth){
+  for(const [i,p] of cloudPlan.entries()){
+    const x=((p.x+seconds*p.speed-skyShift)%loop+loop)%loop-270;
+    const y=top+height*p.y+Math.sin(seconds*.036+i)*5;
+    const density=.34+(i%3)*.048;
+    g.save();g.globalAlpha=density;
+    for(const q of [x-loop,x,x+loop])if(q+p.w>left&&q<right)landscapeCut(p.art,q,y,p.w,p.h,i%2!==0);
+    g.restore();
+  }
+ }
+ const horizon=top+height*.535+(ground-(base+30)*.72)*.22;
+ const farShift=camera*.27, nearShift=camera*.46;
+ function earth(shift,offset,amplitude,step,baseColor,ink){
+   const L=Math.floor((left+shift)/step)-1,R=Math.ceil((right+shift)/step)+1;
+   const y=i=>horizon+offset+Math.sin(i*.87)*amplitude+folioHash(i+678)*amplitude*.62;
+   g.beginPath();g.moveTo(L*step-shift,y(L));
+   for(let i=L;i<R;i++){
+     const x=i*step-shift,here=y(i),there=y(i+1);
+     g.bezierCurveTo(x+step*.35,here,x+step*.59,there,x+step,there);
+   }
+   if(ink){g.strokeStyle=ink;g.lineWidth=1.12;g.stroke()}
+   g.lineTo(R*step-shift,base+120);g.lineTo(L*step-shift,base+120);g.closePath();g.fillStyle=baseColor;g.fill();
+ }
+ // A hazy ridge and nearer banks are cut from two different pages. The
+ // painted land fills extend the pieces down behind the playable surface.
+ earth(farShift,14,22,423,'#b6b799','#879385');
+ for(let i=Math.floor((left+farShift)/690)-2;i<Math.ceil((right+farShift)/690)+1;i++){
+    const z=folioHash(i+951),x=i*690-farShift-106+(z-.5)*137,y=horizon-107+z*46;
+    const span=646+z*196;
+    if(x+span<left||x>right)continue;
+    g.save();g.globalAlpha=.46+z*.20;
+    landscapeCut('ridge',x,y,span,154-z*31,z>.5);g.restore();
+ }
+ earth(nearShift,32,21,384,'#9da176','#798060');
+ for(let i=Math.floor((left+nearShift)/615)-2;i<Math.ceil((right+nearShift)/615)+1;i++){
+    const z=folioHash(i+1455),x=i*615-nearShift+z*93;
+    const y=horizon+4+z*28;
+    if(x+270<left||x>right)continue;
+    g.save();g.globalAlpha=.74+z*.12;
+    landscapeCut(z>.45?'bank':'slope',x+15,y,195+z*61,91+z*24,z>.65);
+    if(z>.3)landscapeCut('tree',x+63,y-33,80+z*33,74+z*26,z<.5);
+    g.restore();
+ }
+ // Wide passes stay out of the foreground and use three poses cut from the
+ // same tree-and-doves folio, instead of drawing modern bird silhouettes.
+ if(outdoorAtlas.naturalWidth){
+   for(let j=0;j<4;j++){
+     const x=right+64-(((seconds*(14+j*.7)+skyShift*.56+j*63)% (width+350))+(width+350))%(width+350);
+     const y=top+height*.29+j*13+Math.sin(seconds*1.45+j*.82)*6;
+     const f=(seconds*4.3+j*.91)%3,s=.86+Math.sin(seconds*13+j)*.10;
+     if(x>=left-50&&x<=right+20){g.save();g.globalAlpha=.73;landscapeCut(['dove-a','dove-b','dove-c'][Math.floor(f)],x,y,25-j*1.5,20*s);g.restore();}
+   }
+ }
+}
+function folioField(w,h,ground,camera,now=performance.now()){
   g.fillStyle=folioPattern('vellum');g.fillRect(0,0,w,h);
   const top=83,left=25,right=w-25,base=h-30;
   if(base-top<8||right-left<8)return;
   g.save();folioPanelPath(left,top,right,base);g.clip();
-  g.save();g.translate(left,top);g.fillStyle=folioPattern(conquest?'diaper':'gilding');
-  g.fillRect(0,0,right-left,base-top);g.restore();
-  // Distant hills have their own parallax plane and fixed elevations; they
-  // never sample collision terrain at a shifted coordinate.
-  for(const [speed,fill,lineColour,height,step] of [[.24,'#a49b70','#6c664a',66,530],[.38,'#939462','#626546',41,380]]){
-    g.beginPath();g.moveTo(left,ground+110);
-    const shift=camera*speed,start=Math.floor(shift/step)-1;
-    const elevation=j=>ground-45-folioHash(j+400)*28;
-    g.lineTo(start*step-shift,elevation(start));
-    for(let j=start;j<start+w/step+4;j++){
-      const x=j*step-shift,y=elevation(j),next=elevation(j+1);
-      g.bezierCurveTo(x+step*.30,y-height,x+step*.70,next-height,x+step,next);
-    }
-    g.lineTo(w+step,ground+110);g.closePath();g.fillStyle=fill;g.fill();g.strokeStyle=lineColour;g.lineWidth=1.7;g.stroke();
-  }
+  paintedOutdoors(left,top,right,base,ground,camera,now);
   for(const landmark of folioLandmarks){
     const {x,y}=folioFoot(landmark.x,ground,camera,5);
     if(x<-230||x>w+230)continue;
@@ -835,7 +914,7 @@ function drawBurn(p,ground,camera,now){if(!(p.burn>0))return;const x=p.x-camera,
 const renderBlendFields=['x','y','vx','phase','land'];
 const dragonBlendFields=['dragonBeat','dragonAge','dragonOpen'];
 const renderBlendKeys=new Set([...renderBlendFields,...dragonBlendFields]);
-function frame(){requestAnimationFrame(frame);const zoom=.58,sw=c.clientWidth,sh=c.clientHeight,w=sw/zoom,h=sh/zoom,d=Math.min(devicePixelRatio,2);if(c.width!==Math.round(sw*d)||c.height!==Math.round(sh*d)){c.width=Math.round(sw*d);c.height=Math.round(sh*d)}g.setTransform(d*zoom,0,0,d*zoom,0,0);const now=performance.now(),dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;for(const [id,state] of dragonBodies)if(now-state.last>5000)dragonBodies.delete(id);const blend=1-Math.exp(-dt*20);const rendered=ps.map(p=>{let v=visual.get(p.id);if(!v||(!p.dead&&v.dead)||Math.abs(v.x-p.x)>180){v={...p};visual.set(p.id,v)}else{for(const k of renderBlendFields)v[k]=(v[k]||0)+((p[k]||0)-(v[k]||0))*blend;if(p.unit==='dragon'){if(v.dragonMode!==p.dragonMode)v.dragonAge=p.dragonAge||0;for(const k of dragonBlendFields)v[k]=(v[k]||0)+((p[k]||0)-(v[k]||0))*blend;}for(const k of Object.keys(p))if(!renderBlendKeys.has(k))v[k]=p[k]}return v});for(const id of visual.keys())if(!ps.some(p=>p.id===id))visual.delete(id);audioViewWidth=w;const me=rendered.find(p=>p.id===you);const ground=h*.72+Math.max(0,(me?.y||0)-100)*.65;if(conquest)camera+=(Math.max(0,Math.min(4800-w,Number(document.querySelector('#warCamera').value)-w/2))-camera)*(1-Math.exp(-dt*12));else if(me)camera+=(Math.max(0,Math.min(Math.max(0,4800-w),me.x-w/2+(me.vx||0)*.32))-camera)*(1-Math.exp(-dt*9));folioField(w,h,ground,camera);if(conquest&&war){drawFramedCastles(w,h,ground,false);drawFramedCastles(w,h,ground,true,true);}
+function frame(){requestAnimationFrame(frame);const zoom=.58,sw=c.clientWidth,sh=c.clientHeight,w=sw/zoom,h=sh/zoom,d=Math.min(devicePixelRatio,2);if(c.width!==Math.round(sw*d)||c.height!==Math.round(sh*d)){c.width=Math.round(sw*d);c.height=Math.round(sh*d)}g.setTransform(d*zoom,0,0,d*zoom,0,0);const now=performance.now(),dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;for(const [id,state] of dragonBodies)if(now-state.last>5000)dragonBodies.delete(id);const blend=1-Math.exp(-dt*20);const rendered=ps.map(p=>{let v=visual.get(p.id);if(!v||(!p.dead&&v.dead)||Math.abs(v.x-p.x)>180){v={...p};visual.set(p.id,v)}else{for(const k of renderBlendFields)v[k]=(v[k]||0)+((p[k]||0)-(v[k]||0))*blend;if(p.unit==='dragon'){if(v.dragonMode!==p.dragonMode)v.dragonAge=p.dragonAge||0;for(const k of dragonBlendFields)v[k]=(v[k]||0)+((p[k]||0)-(v[k]||0))*blend;}for(const k of Object.keys(p))if(!renderBlendKeys.has(k))v[k]=p[k]}return v});for(const id of visual.keys())if(!ps.some(p=>p.id===id))visual.delete(id);audioViewWidth=w;const me=rendered.find(p=>p.id===you);const ground=h*.72+Math.max(0,(me?.y||0)-100)*.65;if(conquest)camera+=(Math.max(0,Math.min(4800-w,Number(document.querySelector('#warCamera').value)-w/2))-camera)*(1-Math.exp(-dt*12));else if(me)camera+=(Math.max(0,Math.min(Math.max(0,4800-w),me.x-w/2+(me.vx||0)*.32))-camera)*(1-Math.exp(-dt*9));folioField(w,h,ground,camera,now);if(conquest&&war){drawFramedCastles(w,h,ground,false);drawFramedCastles(w,h,ground,true,true);}
 drawWoundInk(dt,ground,camera,w);
 for(const a of arrows){const age=Math.max(0,Math.min(.075,(now-(a.receivedAt||now))/1000)),px=a.x+a.vx*age,py=a.y+a.vy*age-190*age*age;const x=px-camera,y=ground-py,ang=Math.atan2(-(a.vy-380*age),a.vx);line(x-Math.cos(ang)*24,y-Math.sin(ang)*24,x,y,'#cbb18a',2);line(x-Math.cos(ang)*5,y-Math.sin(ang)*5,x,y,'#e4d9b9',3)}drawDust(dt,ground,camera);for(const id of horseRags.keys())if(!horses.some(h=>h.id===id&&!h.hp))horseRags.delete(id);for(const p of [...horses.filter(h=>!h.rider).map(h=>({id:h.id,x:h.x,y:h.y,horse:h,horseOnly:true})),...rendered]){if(p.unit==='dragon'){drawDragon(p,dt,ground,camera,now,w);continue}if(p.horse){if(!p.horse.hp){horseCorpse(p.horse,dt,ground,camera);if(p.horseOnly)continue}const horse=p.horse,hx=(p.mounted?p.x:horse.x)-camera,hy=ground-(p.mounted?p.y:horse.y),speed=horse.hp?Math.min(1,Math.abs(horse.vx||0)/560):0;p.horsePhase=(p.horsePhase||0)+dt*(speed<.03?0:3+speed*10);const phase=p.horsePhase,bob=(Math.sin(phase-.7)*5+Math.sin(phase*2)*1.5)*speed,dir=horse.face||1;const fall=horse.hp?0:easeHorse(Math.max(0,Math.min(1,(12-horse.dead)/.85)));g.save();g.translate(hx,hy);g.scale(dir,1);if(!horse.hp){g.translate((horse.fallV||0)*.12*fall*dir,-49+35*fall);g.rotate(.22*Math.sin(fall*Math.PI)-.22*fall);g.scale(1,1-.58*fall);g.translate(0,49);}else if(horse.hit)g.translate(-Math.sin(horse.hit*30)*3,0);const poly=(pts,fill)=>{g.fillStyle=fill;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};function leg(x,front,far,offset){const a=((phase+offset)%(2*Math.PI)+2*Math.PI)%(2*Math.PI),u=a/(2*Math.PI),stance=.48,sw=Math.max(0,(u-stance)/(1-stance)),step=(u<stance?1-2*u/stance:-Math.cos(sw*Math.PI))*speed*29,lift=u<stance?0:Math.sin(sw*Math.PI)*speed*27,hip=-49+bob,kx=x+(front?10:-13)+step*.38+(front?-1:1)*lift*.42+fall*(front?-22:19),ky=-25+bob-lift*.48+fall*12,fx=x+step+fall*(front?-34:32),fy=-lift-fall*17;if(cutAtlas.naturalWidth){g.save();g.globalAlpha*=far?.70:1;cutSegment('horse-leg',[x,hip],[kx,ky],far?12:15,4);cutSegment('horse-leg',[kx,ky],[fx,fy],far?9:10,4);g.restore();return;}line(x,hip,kx,ky,far?'#44352e':'#79543d',far?9:12);line(kx,ky,fx,fy-5,far?'#3d3029':'#654631',7);line(fx-3,fy-3,fx+4,fy-3,'#302b28',6)}leg(-29,false,true,0);leg(27,true,true,Math.PI*1.02);g.save();g.translate(0,bob);if(cutAtlas.naturalWidth){
  cutHinge('horse-tail',-43,-57,.22+Math.sin(phase-.5)*speed*.28,1,1,21,49,.50,.08);
