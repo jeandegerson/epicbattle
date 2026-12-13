@@ -6,6 +6,9 @@ const PROFILES = [
   { name:'Bold', pressure:.78, defence:.55, patience:.78, range:.92 },
   { name:'Patient', pressure:.49, defence:.78, patience:1.24, range:1.07 },
   { name:'Unruly', pressure:.65, defence:.49, patience:1.04, range:1.02 },
+  { name:'Impulsive', pressure:.92, defence:.32, patience:.67, range:.85 },
+  { name:'Cunning', pressure:.61, defence:.82, patience:.91, range:1.12 },
+  { name:'Resolute', pressure:.74, defence:.68, patience:1.12, range:.98 },
 ];
 const BAND = { knight:[40,79], spearman:[83,139], archer:[180,430] };
 const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
@@ -158,20 +161,21 @@ function decide(p,contenders,arrows,m,dt,floorAt,width){
       set(nearWall?'observe':'regroup',duration(r,.23,.48));
     }else if(canAct&&!q.inv&&nextGap<=high+18&&(recover||q.down>.2||r()<profile.pressure)){
       const poke=recover||atRisk||q.down>.2||spear&&gap<low;
-      const charge=poke?duration(r,.08,.18):m.guardRead>.37&&p.st>45?
+      const charge=poke?duration(r,.08,.18):r()<.18&&p.st>42?duration(r,.82,1.03):m.guardRead>.37&&p.st>45?
         (r()<.6?duration(r,.82,.94):duration(r,.08,.18)):duration(r,.24,.51);
       set('commit',charge+.18,{chargeTo:charge});
       hit=gap<high+28;
     }else if(gap>low+4&&r()<.48){
       // Brief pressure without a swing, followed by a short withdrawal.
       set('bait',duration(r,.11,.23));
-    }else set(r()<.63?'probe':'observe',duration(r,.13,.31));
+    }else if(canAct&&gap<high+15&&r()<.22){set('feint',duration(r,.12,.25));}else set(r()<.63?'probe':'observe',duration(r,.13,.31));
   }
 
   switch(m.mode){
     case 'turn': axis=dir*.63;break;
     case 'advance': axis=dir*(gap>high+80?.98:.77);break;
-    case 'bait': axis=dir*.54;break;
+    case 'bait': axis=dir*.84;if(atRisk&&profile.defence>.6)block=true;break;
+    case 'feint': axis=m.now-m.started<.10?dir*.9:-dir*.65;aimY=axis*dir<0?-.6:0;break;
     case 'probe':
       axis=gap>high-2?dir*.40:nearWall?0:-dir*.48;
       break;
@@ -193,7 +197,7 @@ function decide(p,contenders,arrows,m,dt,floorAt,width){
   }
   if(backedOff(m.mode)&&axis*dir<0)aimY=-.56;
   if(m.mode==='commit'&&archer&&hit){
-    const estimatedSpeed=650+Math.min(1,m.chargeTo/1.2)*650;
+    const estimatedSpeed=p.unit==='crossbow'?1500:650+Math.min(1,m.chargeTo/1.2)*650;
     const flight=clamp(gap/estimatedSpeed,.04,.58);
     const lead=Math.max(29,gap+(q.vx||0)*dir*flight*.52);
     const aim=clamp(Math.atan2(dy+(q.vy||0)*flight*.30+190*flight*flight,lead)+m.aimError,-.95,.95);
