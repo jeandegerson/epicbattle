@@ -825,9 +825,9 @@ function paintedDragon(p,a,fire,jaw,view){
  cutting('d-head',-26,-39,68,113);
  cutHinge('d-jaw',11,22,jaw*.48,1,1,31,19,.08,.45);
  if(fire>.025){
-  g.save();g.translate(28,11);g.rotate(throat*.47);g.translate(-28,-11);g.globalAlpha=Math.min(1,fire*1.6);
+  g.save();g.translate(28,11);g.rotate(throat*.47);g.translate(-28,-11);g.globalAlpha=Math.min(1,fire*2.5);
   // The orange marks from the dragon's own page, carried forward on the rig.
-  g.translate(34,12);g.rotate(Math.PI/2);manuscriptFlame(0,0,17+22*fire,40+95*fire,performance.now());g.restore();
+  g.translate(34,12);g.rotate(Math.PI/2);manuscriptFlame(0,0,28+38*fire,65+155*fire,performance.now());g.restore();
  }
  g.restore();
  return true;
@@ -2156,7 +2156,7 @@ function manuscriptFlame(x,y,w,h,clock,phase=0){
  g.save();g.translate(x,y);g.rotate(Math.sin(clock*.005+phase)*.09);
  cutting('d-flame',-w*.5,-h,w,h);g.restore();
 }
-function drawBurn(p,ground,camera,now){if(!(p.burn>0))return;const x=p.x-camera,y=ground-p.y-(p.mounted?58:0);g.save();g.globalAlpha=Math.min(1,p.burn*2);for(let i=0;i<3;i++)manuscriptFlame(x+(i-1)*12,y-8-i*9,15,43+8*Math.sin(i+now*.004),now,i*2);g.restore()}
+function drawBurn(p,ground,camera,now){if(!(p.burn>0))return;const x=p.x-camera,y=ground-p.y-(p.mounted?58:0);g.save();g.globalAlpha=Math.min(1,p.burn*4);for(let i=0;i<5;i++)manuscriptFlame(x+(i-2)*12,y-5-(i%3)*12,25,77+13*Math.sin(i+now*.004),now,i*2);g.restore()}
 const renderBlendFields=['x','y','vx','phase','land','wizardSpin'];
 const dragonBlendFields=['dragonBeat','dragonAge','dragonOpen','dragonBreathPitch'];
 const wizardAtlas=new Image();
@@ -2376,7 +2376,7 @@ function frame(){requestAnimationFrame(frame);const now=performance.now(),dt=Mat
  }
  const zoom=conquest?warZoom:DEFAULT_ZOOM;zoomInMotion=conquest&&Math.abs(zoom-lastFrameZoom)>.0001;lastFrameZoom=zoom;const sw=viewW,sh=viewH,w=sw/zoom,h=sh/zoom,d=Math.min(devicePixelRatio,2);if(c.width!==Math.round(sw*d)||c.height!==Math.round(sh*d)){c.width=Math.round(sw*d);c.height=Math.round(sh*d)}g.setTransform(d*zoom,0,0,d*zoom,0,0);for(const [id,state] of dragonBodies)if(now-state.last>5000)dragonBodies.delete(id);const blend=1-Math.exp(-dt*20);const rendered=ps.map(p=>{let v=visual.get(p.id);if(!v||(!p.dead&&v.dead)||Math.abs(v.x-p.x)>180){v={...p};visual.set(p.id,v)}else{for(const k of renderBlendFields)v[k]=(v[k]||0)+((p[k]||0)-(v[k]||0))*blend;if(p.unit==='dragon'){if(v.dragonMode!==p.dragonMode)v.dragonAge=p.dragonAge||0;for(const k of dragonBlendFields)v[k]=(v[k]||0)+((p[k]||0)-(v[k]||0))*blend;}if(p.unit==='giant'&&Number.isFinite(p.giantStride))
  v.giantStride=v.face!==p.face||p.giantStride<(v.giantStride??0)?p.giantStride:(v.giantStride??p.giantStride)+(p.giantStride-(v.giantStride??p.giantStride))*blend;
- v.grabbedBy=p.grabbedBy;v.hurled=p.hurled;v.giantCarry=p.giantCarry;v.giantReach=p.giantReach;v.giantLine=p.giantLine;v.giantPropHeld=p.giantPropHeld;if(p.role==='axeman')v.axeParry=p.axeParry||0;if(p.role==='knight'){v.shieldBroken=p.shieldBroken;v.shieldHealth=p.shieldHealth;}for(const k of Object.keys(p))if(!renderBlendKeys.has(k))v[k]=p[k]}return v});for(const id of visual.keys())if(!ps.some(p=>p.id===id))visual.delete(id);audioViewWidth=w;const me=rendered.find(p=>p.id===you);let ground=h*.72+Math.max(0,(me?.y||0)-100)*.65;const base=conquest?conquestFrameBottom(h,zoom,warPanelTop):h-30;if(conquest){
+ v.grabbedBy=p.grabbedBy;v.hurled=p.hurled;v.giantCarry=p.giantCarry;v.giantReach=p.giantReach;v.giantLine=p.giantLine;v.giantPropHeld=p.giantPropHeld;if(p.role==='axeman'||p.role==='spearman')v.axeParry=p.axeParry||0;if(p.role==='knight'){v.shieldBroken=p.shieldBroken;v.shieldHealth=p.shieldHealth;}for(const k of Object.keys(p))if(!renderBlendKeys.has(k))v[k]=p[k]}return v});for(const id of visual.keys())if(!ps.some(p=>p.id===id))visual.delete(id);audioViewWidth=w;const me=rendered.find(p=>p.id===you);let ground=h*.72+Math.max(0,(me?.y||0)-100)*.65;const base=conquest?conquestFrameBottom(h,zoom,warPanelTop):h-30;if(conquest){
  const pan=Number(held('panRight'))-Number(held('panLeft'));
  if(pan)warCamera.value=Math.max(0,Math.min(4800,Number(warCamera.value)+pan*1450*dt));
  camera+=(Math.max(0,Math.min(4800-w,Number(warCamera.value)-w/2))-camera)*(1-Math.exp(-dt*12));
@@ -2465,7 +2465,7 @@ const hitPose=Math.min(1,recoil*2)*strength,hipY=-29+21*p.poseCrouch+hipBob+4*p.
   else if(t<wind+swing)extension=spearReach((t-wind)/swing);
   else extension=16*(1-Math.min(1,(t-wind-swing)/Math.max(.04,total-wind-swing)))**2;
  }
- g.save();g.translate(20*p.poseGuard,-43);g.rotate(p.braced?-.08+weaponLag:aim*(1-p.poseGuard)+(-Math.PI/2-Math.atan2(Math.sin(p.shieldAngle||0),Math.abs(Math.cos(p.shieldAngle||0))))*p.poseGuard+weaponLag);p.spearExtension=(p.spearExtension??extension)+(extension-(p.spearExtension??extension))*(1-Math.exp(-dt*(p.attack?38:15)));const hand=12+p.spearExtension-armShock*12;limb(-10,-8,hand-18,2,1,'#526b85','#929a9b');limb(9,-8,hand+10,0,-1,'#526b85','#c9c1a8');line(hand-65,0,hand+(p.unit==='cavalry'?145:92),0,'#a58b60',p.unit==='cavalry'?2:4);g.fillStyle='#d6dce0';g.beginPath();g.moveTo(hand+(p.unit==='cavalry'?143:90),p.unit==='cavalry'?-3:-5);g.lineTo(hand+(p.unit==='cavalry'?165:112),0);g.lineTo(hand+(p.unit==='cavalry'?143:90),p.unit==='cavalry'?3:5);g.closePath();g.fill();g.restore();
+ g.save();g.translate(p.axeParry?37:20*p.poseGuard,p.axeParry?-(p.axeParryHeight||44):-43);g.rotate(p.axeParry?-Math.PI/2+.18:p.braced?-.08+weaponLag:aim*(1-p.poseGuard)+(-Math.PI/2-Math.atan2(Math.sin(p.shieldAngle||0),Math.abs(Math.cos(p.shieldAngle||0))))*p.poseGuard+weaponLag);p.spearExtension=(p.spearExtension??extension)+(extension-(p.spearExtension??extension))*(1-Math.exp(-dt*(p.attack?38:15)));const hand=12+p.spearExtension-armShock*12;limb(-10,-8,hand-18,2,1,'#526b85','#929a9b');limb(9,-8,hand+10,0,-1,'#526b85','#c9c1a8');line(hand-65,0,hand+(p.unit==='cavalry'?145:92),0,'#a58b60',p.unit==='cavalry'?2:4);g.fillStyle='#d6dce0';g.beginPath();g.moveTo(hand+(p.unit==='cavalry'?143:90),p.unit==='cavalry'?-3:-5);g.lineTo(hand+(p.unit==='cavalry'?165:112),0);g.lineTo(hand+(p.unit==='cavalry'?143:90),p.unit==='cavalry'?3:5);g.closePath();g.fill();g.restore();
  if(p.unit==='cavalry'&&!p.shieldBroken){
   const tilt=-Math.atan2(Math.sin(p.shieldAngle||0),Math.abs(Math.cos(p.shieldAngle||0)));
   const sx=-12+(12+Math.cos(tilt)*29)*p.poseGuard,sy=-24+(-15+Math.sin(tilt)*29)*p.poseGuard;
