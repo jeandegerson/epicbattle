@@ -89,6 +89,17 @@ function armyDecision(p,roster,shots,m){
  const dir=p.team===0?1:-1,castle=castles[1-p.team],home=castles[p.team],allies=roster.filter(q=>q.team===p.team&&!q.dead),enemies=roster.filter(q=>q.team===1-p.team&&!q.dead),melee=allies.filter(q=>q.role!=='archer'),archer=p.role==='archer',progress=q=>dir*q.x,nearest=enemies.reduce((best,q)=>!best||Math.abs(q.x-p.x)<Math.abs(best.x-p.x)?q:best,null),gap=nearest?Math.abs(nearest.x-p.x):Infinity;
  const tactical=()=>decide(p,enemies,shots.filter(a=>a.team===1-p.team),m,dt,floorAt,W);
  const march=(target,speed=.46)=>{const dx=target-p.x,axis=Math.abs(dx)<18?0:Math.sign(dx)*Math.min(speed,Math.max(.19,Math.abs(dx)/110));return {axis,jump:!!axis&&p.grounded&&floorAt(p.x+Math.sign(axis)*24)>p.y+20}};
+ const nearby=allies.filter(q=>q!==p&&Math.abs(q.x-p.x)<250),foes=enemies.filter(q=>Math.abs(q.x-p.x)<250),maxHP=archer?75:p.role==='spearman'?90:100;
+ if(m.courage===undefined){m.courage=.85+Math.random()*.3;m.morale=.85;m.lastHP=p.hp;m.lastAllies=nearby.map(q=>q.id);m.retreating=false}
+ const losses=m.lastAllies.filter(id=>!allies.some(q=>q.id===id)).length;m.lastAllies=nearby.map(q=>q.id);
+ const shock=Math.max(0,m.lastHP-p.hp)/maxHP*.65+losses*.16;m.lastHP=p.hp;
+ const homeBonus=Math.abs(p.x-home.door)<350?.2:0,advantage=Math.max(-.32,Math.min(.22,(nearby.length+1-foes.length)*.075));
+ const desired=Math.max(.12,Math.min(1,.55*m.courage+.30*p.hp/maxHP+advantage+homeBonus));
+ m.morale=Math.max(0,Math.min(1,m.morale+(desired-m.morale)*dt*.65-shock));p.morale=m.morale;
+ if(!m.retreating&&gap<300&&m.morale<.32&&Math.abs(p.x-home.door)>100)m.retreating=true;
+ if(m.retreating&&(m.morale>.62||Math.abs(p.x-home.door)<85))m.retreating=false;
+ if(m.retreating&&!p.attack){const refuge=nearby.filter(q=>progress(q)<progress(p)-65&&q.hp>45).sort((a,b)=>progress(b)-progress(a))[0];const target=refuge?refuge.x-dir*85:home.door+dir*35;const action=march(target,.78);if(gap<100&&p.role==='knight'&&p.face===dir){action.block=true}return action}
+ if(!archer&&!p.attack&&!p.charging&&gap>155&&gap<330){const vulnerable=nearby.filter(q=>q.role==='archer'&&enemies.some(e=>Math.abs(e.x-q.x)<150)&&progress(q)>progress(p)-100).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];if(vulnerable&&Math.abs(vulnerable.x-p.x)>45)return march(vulnerable.x+dir*45,.72)}
  const atGate=castle.gate>0&&Math.abs(p.x-castle.door)<75,inside=castle.gate<=0&&dir*(p.x-castle.door)>-90;
  if(p.attack||p.charging&&!atGate||gap<(archer?115:155))return tactical();
  if(atGate&&!archer){return {axis:p.face!==dir?dir*.35:0,hit:!p.attack&&(!p.charging||p.charge<.45)}}
