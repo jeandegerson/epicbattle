@@ -91,15 +91,16 @@ function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
       m.readyAt=Math.max(m.readyAt,m.now+duration(r,.06,.17));m.until=m.now;
     }
     m.seen={x:q.x,y:q.y,vx:q.vx,vy:q.vy,face:q.face,role:q.role,charging:q.charging,
-      attack:q.attack,total:q.attackTotal,wind:q.windup,swing:q.swing,struck:q.struck,block:q.block,crouch:q.crouch,down:q.down,inv:q.inv};
+      attack:q.attack,total:q.attackTotal,wind:q.windup,swing:q.swing,struck:q.struck,block:q.block,crouch:q.crouch,down:q.down,inv:q.inv,honor:q.honor||0};
     m.guardRead=.86*m.guardRead+.14*Number(q.block);
     m.chargeRead=.86*m.chargeRead+.14*Number(q.charging);
     incoming=incomingArrow(p,arrows,m.now);
   }
   const q=m.seen;if(!q)return {};
   const dx=q.x-p.x,gap=Math.abs(dx),dir=p.role==='archer'&&gap<31?p.face:Math.sign(dx)||p.face;
-  const low=clamp(min*m.desired,min*.85,min*1.20);
-  const high=clamp(max*m.desired,max*.86,max*1.12);
+  const wariness=Math.max(0,(q.honor||0)-(p.honor||0));
+  const low=clamp(min*m.desired,min*.85,min*1.20)+wariness*(archer?8:3);
+  const high=clamp(max*m.desired,max*.86,max*1.12)+wariness*(archer?8:2.5);
   const nextGap=gap-clamp((p.vx-q.vx)*dir*.15,-35,42);
   const dy=q.y-p.y,nearWall=(dir>0?p.x<115:p.x>width-115);
   const crossing=gap<32&&p.face!==dir;
@@ -132,12 +133,12 @@ function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
     set('recover',duration(r,.09,.24));
   }
   if(refreshed&&!p.charging&&m.now>=m.counterAt&&p.face===dir&&p.st>18){
-    const guardChance=profile.defence+(m.chargeRead>.35?.13:0);
+    const guardChance=profile.defence+(m.chargeRead>.35?.13:0)+wariness*.10;
     if(incoming&&incoming.dir===p.face&&r()<guardChance){
       set(archer?'duck':'catch',incoming.t+.11,{intercept:incoming});
       m.counterAt=m.now+.32;
     }else if(atRisk&&r()<guardChance&&m.mode!=='catch'){
-      set(archer?'give ground':r()<.73?'brace':'give ground',duration(r,.14,.31));
+      set(archer?'give ground':r()<.73-wariness*.07?'brace':'give ground',duration(r,.14,.31));
       m.counterAt=m.now+duration(r,.27,.42);
     }
   }

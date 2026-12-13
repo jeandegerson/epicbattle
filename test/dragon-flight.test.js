@@ -13,7 +13,7 @@ function arena({gate=0,enemy=null}={}){
  const castles=[{door:360,gate:360},{door:4440,gate}];
  const c={dt:1/30,W:4800,battleTick:85,castles,arrows:[],players:new Map(enemy?[[enemy.id,enemy]]:[]),
   floorAt:()=>60,gateLimit:(p,x)=>castles[1].gate?Math.min(x,4422):x,
-  applyDamage:(foe,damage)=>{foe.hp-=damage},reward:()=>{}};
+  applyDamage:(foe,damage)=>{foe.hp-=damage},honoredDamage:(n,rank=0)=>Math.round(n*(1+.06*rank)),awardDefeat:foe=>{foe.dead=3}};
  vm.createContext(c);
  const run=vm.runInContext(flight+'\ndragonTick',c);
  return {p,c,step(actor=p){run(actor);c.battleTick++;return actor}};
