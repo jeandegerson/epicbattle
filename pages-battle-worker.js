@@ -893,6 +893,15 @@ function armyDecision(p,allies,enemies,shots,m,squad){
   return {axis:Math.abs(error)<10?0:Math.sign(error)*Math.min(p.mounted?.42:.58,Math.max(.12,Math.abs(error)/105)),pass:true};
  }
  if(order?.recall&&!p.attack&&!p.charging&&gap>145&&Math.abs(order.position-p.x)>26)return march(order.position,p.mounted?1:.86);
+ if(archer&&castle.gate>0&&depth<0&&depth>=-440&&!enemies.some(q=>!q.dead&&(q.x-castle.door)*dir<0&&Math.abs(q.x-p.x)<440)){
+  const dist=-depth;
+  if(p.attack)return {};
+  if(!p.charging&&dist>310)return march(castle.door-dir*245,.56);
+  if(!p.charging&&dist<125)return {axis:-dir*.65,aimY:-.55};
+  if(!p.charging&&p.face!==dir)return {axis:dir*.32,lookDir:dir};
+  const flight=Math.max(.03,(dist-26)/1050),angle=Math.atan2(floorAt(castle.door)+55-p.y-45+190*flight*flight,Math.max(15,dist));
+  return {axis:0,aimX:Math.cos(angle),aimY:Math.sin(angle),hit:!p.charging||p.charge<.76};
+ }
  if(siege&&castle.gate>0&&!archer&&depth<0){
   const reach=gateStrikeReach(p),dist=-depth;
   if(gateScreened(p,castle,enemies,dir)){m.rideMode=null;return tactical();}
@@ -2016,7 +2025,18 @@ function resolveArrowImpact(a,ox,oy){
   const axe=arrowAxeEntry(q,ox,oy,dx,dy),t=Math.min(body,shield,axe);
   if(t<best){best=t;target=q;kind=axe<=Math.min(shield,body)?'axe':shield<=body?'shield':'body'}
  }
+ // Closed gates intercept arrows before targets behind the timber.
+ if(a.team!==undefined)for(let team=0;team<castles.length;team++){
+  const c=castles[team];if(c.gate<=0)continue;
+  const floor=floorAt(c.door);
+  const t=segmentBoxEntry(ox,oy,dx,dy,c.door-8,c.door+8,floor,floor+110);
+  if(t<best){best=t;target=c;kind='gate';}
+ }
  if(!target)return false;
+ if(kind==='gate'){
+  if(target===castles[1-a.team])target.gate=Math.max(0,target.gate-Math.max(2,Math.round(a.damage*.23)));
+  return true;
+ }
  if(kind==='axe'){
   target.axeParryUsed=true;
   target.clashSeq=(target.clashSeq||0)+1;target.axeDeflectSeq=target.clashSeq;
