@@ -17,7 +17,7 @@ function game(){
    if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
    return require(mod.startsWith('./')?path.join(root,mod):mod);
   }});
- vm.runInContext(source+'\n globalThis.api={players,commanders,castles,outposts,arrows,wounds,minds,horses,spawn,floorAt,armyDecision,resolveArrowImpact};',ctx);
+ vm.runInContext(source+'\n globalThis.api={players,commanders,castles,outposts,arrows,wounds,minds,horses,spawn,floorAt,armyDecision,resolveArrowImpact,tryAxeParry,axeBatterShield,wirePlayer};',ctx);
  const api=ctx.api;
  api.outposts.forEach(t=>t.hp=0);
  for(const c of api.castles)c.towers=[];
@@ -105,4 +105,49 @@ test('Conquest knights raise their shield for an imminent arrow while marching',
  assert.equal(p.hp,100);
  assert.equal(p.hitZone,'shield');
  assert.equal(a.wounds.length,0);
+});
+
+test('blocked axe blows wear only knights’ shields, and three heavy chops can break one',()=>{
+ const a=game(),knight=a.unit(),axe={role:'axeman',power:2},spear={role:'spearman',power:2};
+ assert.equal(a.axeBatterShield(axe,knight,false),0);
+ assert.equal(a.axeBatterShield(spear,knight,true),0);
+ assert.equal(a.axeBatterShield(axe,{role:'spearman'},true),0);
+ assert.equal(knight.shieldHealth,undefined);
+ knight.block=true;
+ for(const hp of [56,12,0]){
+  assert.equal(a.axeBatterShield(axe,knight,true),2);
+  assert.equal(knight.shieldHealth,hp);
+ }
+ assert.ok(knight.shieldBroken&&!knight.block);
+ a.tick();assert.equal(knight.block,false,'holding guard cannot recreate a broken shield');
+ a.fire(knight);a.tick(4);
+ assert.equal(knight.hp,76,'frontal arrows pass through where the shield was');
+ a.spawn(knight);assert.equal(knight.shieldBroken,undefined);
+});
+
+for(const face of [1,-1])test('an axeman can intercept one aimed arrow per brief effort, facing '+face,()=>{
+ const a=game(),p=a.unit({x:2400,face,role:'axeman',block:false});
+ const y=p.y+44;
+ const threat={x:p.x+90*face,y,vx:-950*face,vy:0};
+ assert.equal(a.tryAxeParry(p,[threat]),true);
+ assert.equal(p.st,84);
+ assert.ok(a.wirePlayer(p).axeParry>0);
+ const shot={x:p.x+23*face,y,owner:'bow',damage:24};
+ assert.ok(a.resolveArrowImpact(shot,p.x+57*face,y));
+ assert.equal(p.hp,110);assert.equal(a.wounds.length,0);
+ assert.equal(p.axeDeflectSeq,1);
+ assert.ok(a.resolveArrowImpact({...shot,x:p.x},p.x+57*face,y));
+ assert.equal(p.hp,86,'a second arrow is not covered');
+ a.tick(5);assert.equal(a.wirePlayer(p).axeParry,undefined);
+ assert.equal(a.tryAxeParry(p,[threat]),false,'immediate repeat is disallowed');
+ a.tick(45);assert.equal(a.tryAxeParry(p,[threat]),true,'cooldown expires');
+});
+test('an axe cannot substitute for a held shield or protect against an off-line arrow',()=>{
+ const a=game(),p=a.unit({role:'axeman'}),y=p.y+42;
+ a.tick();assert.equal(p.block,false);
+ assert.equal(a.tryAxeParry(p,[{x:p.x-90,y,vx:950,vy:0}]),false);
+ assert.equal(a.tryAxeParry(p,[{x:p.x+90,y:y+70,vx:-950,vy:0}]),false);
+ a.tryAxeParry(p,[{x:p.x+90,y,vx:-950,vy:0}]);
+ assert.ok(a.resolveArrowImpact({x:p.x,y:y+19,owner:'bow',damage:24},p.x+55,y+19));
+ assert.equal(p.hp,86);
 });

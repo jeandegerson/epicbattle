@@ -76,7 +76,7 @@ function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
     m.until=m.now;m.readyAt=Math.max(m.readyAt,m.now+.13);
     return {};
   }
-  const archer=p.role==='archer',spear=p.role==='spearman';
+  const archer=p.role==='archer',spear=p.role==='spearman',unshielded=!!p.shieldBroken;
   const [min,max]=BAND[p.role]||BAND.knight;
   const set=(mode,seconds,args={})=>{
     m.mode=mode;m.until=m.now+seconds;m.started=m.now;Object.assign(m,args);
@@ -135,10 +135,10 @@ function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
   if(refreshed&&!p.charging&&m.now>=m.counterAt&&p.face===dir&&p.st>18){
     const guardChance=profile.defence+(m.chargeRead>.35?.13:0)+wariness*.10;
     if(incoming&&incoming.dir===p.face&&r()<guardChance){
-      set(archer?'duck':'catch',incoming.t+.11,{intercept:incoming});
+      set(archer||unshielded?'duck':'catch',incoming.t+.11,{intercept:incoming});
       m.counterAt=m.now+.32;
     }else if(atRisk&&r()<guardChance&&m.mode!=='catch'){
-      set(archer?'give ground':r()<.73-wariness*.07?'brace':'give ground',duration(r,.14,.31));
+      set(archer||unshielded?'give ground':r()<.73-wariness*.07?'brace':'give ground',duration(r,.14,.31));
       m.counterAt=m.now+duration(r,.27,.42);
     }
   }
@@ -192,7 +192,7 @@ function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
   switch(m.mode){
     case 'turn': axis=dir*.63;break;
     case 'advance': axis=dir*(gap>high+80?.98:.77);break;
-    case 'bait': axis=dir*.84;if(atRisk&&profile.defence>.6)block=true;break;
+    case 'bait': axis=dir*.84;if(!unshielded&&atRisk&&profile.defence>.6)block=true;break;
     case 'feint': axis=m.now-m.started<.10?dir*.9:-dir*.65;aimY=axis*dir<0?-.6:0;break;
     case 'probe':
       axis=gap>high-2?dir*.40:nearWall?0:-dir*.48;
@@ -230,7 +230,7 @@ function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
      floorAt(clamp(p.x+Math.sign(axis)*24,25,width-25))>p.y+21){
     jump=true;m.edgeJumpAt=m.now+duration(r,.62,.93);
   }
-  const action={axis,aimY,aimX,hit,block,jump};
+  const action={axis,aimY,aimX,hit,block:block&&!unshielded,jump};
   if(archer&&m.mode==='turn')action.lookDir=dir;
   return action;
 }
