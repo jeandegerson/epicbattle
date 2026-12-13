@@ -999,7 +999,7 @@ function moraleTick(field){
 }
 function armyDecision(p,allies,enemies,shots,m,squad){
  if(p.dead||!m||commanders.size<2||victory!==null)return {};
- if(p.role==='axeman'&&tryAxeParry(p,shots))return {};
+ if((p.role==='axeman'||p.role==='spearman')&&tryAxeParry(p,shots))return {};
  const dir=p.team===0?1:-1,castle=castles[1-p.team],home=castles[p.team],melee=allies.filter(q=>['knight','spearman','axeman','cavalry','giant'].includes(q.unit)&&!q.moraleRetreat&&!q.down),archer=p.role==='archer',progress=q=>dir*q.x;
  const order=squad?.orders.get(p.id);
  const nearest=enemies.reduce((best,q)=>q.unit==='dragon'&&q.y-p.y>80&&!archer?best:!best||Math.abs(q.x-p.x)<Math.abs(best.x-p.x)?q:best,null),gap=nearest?Math.abs(nearest.x-p.x):Infinity;
@@ -2108,15 +2108,15 @@ function tryAxeParry(p,shots){
   soon=t;height=Math.max(25,Math.min(73,bladeY));
  }
  if(height===undefined)return false;
- p.axeParryHeight=height;p.axeParryUntil=battleTick+4;p.axeParryReady=battleTick+42;p.axeParryUsed=false;
+ p.axeParryHeight=height;p.axeParryUntil=battleTick+4;p.axeParryReady=battleTick+(p.role==='spearman'?34:42);p.axeParryUsed=false;
  p.st-=16;
  return true;
 }
 function arrowAxeEntry(q,x,y,dx,dy){
  const face=q.face||1;
- if(q.wizardCaught||q.role!=='axeman'||q.axeParryUsed||!(q.axeParryUntil>battleTick)||q.attack||q.down||q.burn>0||q.stagger>.12||dx*face>=0)return Infinity;
+ if(q.wizardCaught||(q.role!=='axeman'&&q.role!=='spearman')||q.axeParryUsed||!(q.axeParryUntil>battleTick)||q.attack||q.down||q.burn>0||q.stagger>.12||dx*face>=0)return Infinity;
  const forward=(x-q.x)*face,h=q.axeParryHeight;
- if(forward<30)return Infinity;
+ if(forward<18)return Infinity;
  return segmentBoxEntry(forward,y-q.y,dx*face,dy,30,45,h-11,h+11);
 }
 // Read actual incoming arrows, not the archer's input. Don't duck at
