@@ -229,7 +229,9 @@ function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
      floorAt(clamp(p.x+Math.sign(axis)*24,25,width-25))>p.y+21){
     jump=true;m.edgeJumpAt=m.now+duration(r,.62,.93);
   }
-  return {axis,aimY,aimX,hit,block,jump};
+  const action={axis,aimY,aimX,hit,block,jump};
+  if(archer&&m.mode==='turn')action.lookDir=dir;
+  return action;
 }
 
 module.exports={PROFILES,createMind,decide,incomingArrow,arrowGuardAim};
