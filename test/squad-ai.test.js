@@ -43,7 +43,7 @@ test('the CPU recruits counters and reserves funds only behind a healthy line',(
  assert.equal(chooseRecruit([], [unit('d','dragon',4075)],goal,48,.7,120),'archer');
  assert.equal(chooseRecruit([], [unit('h','cavalry',4040,{mounted:true})],goal,48,.7,120),'spearman');
  const own=['knight','knight','spearman','spearman','archer','archer','standard'].map((k,i)=>unit('f'+i,k,3900+i));
- assert.equal(chooseRecruit(own,[],goal,220,.7,900),null);
+ assert.equal(chooseRecruit(own,[],goal,199,.7,900),null);
  assert.equal(chooseRecruit(own,[],goal,250,.7,900),'dragon');
 });
 test('an immediate nearby threat overrides a distant squad target, but not a committed attack',()=>{

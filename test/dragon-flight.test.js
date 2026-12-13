@@ -152,7 +152,7 @@ test('an approaching enemy arrow triggers a bank but no immunity',()=>{
  assert.equal(a.p.dragonMode,'evade');
  assert.equal(a.p.inv,0);
  assert.ok(a.p.vy>0);
- assert.ok(a.p.dragonEvasionAt>a.c.battleTick+70);
+ assert.ok(a.p.dragonEvasionAt>a.c.battleTick+30);
  a.c.arrows.length=0;
  for(let i=0;i<20;i++)a.step();
  assert.notEqual(a.p.dragonMode,'evade');

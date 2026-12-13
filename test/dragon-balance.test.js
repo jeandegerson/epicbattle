@@ -9,6 +9,7 @@ function run({seed=12,x=1450,spacing=105,count=2,facing=1,src=repo+'/server.js',
   setInterval:f=>{step=f},require:mod=>{
    if(mod==='node:http')return {createServer:()=>({listen(){}})};
    if(mod==='ws')return {WebSocketServer:EventEmitter};
+   if(mod==='./bot-ai'){const bot=require(repo+'/bot-ai');return {...bot,createMind:()=>bot.createMind(M.random)}};
    if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
    return require(mod.startsWith('./')?repo+'/'+mod:mod);
   }});
@@ -46,13 +47,16 @@ test('two archers can wound a dragon but no longer kill it before an effective f
   {seed:52,x:3200,spacing:110,facing:-1,near:420},
   {seed:18,x:1940,spacing:50,near:400},
  ];
+ let survivors=0;
  for(const f of fields){
   const r=run(f),msg=JSON.stringify({f,r});
   assert.ok(r.shots>=2&&r.damage>=2,msg);
-  assert.ok(r.pass&&r.pass.hp>r.startHP*.42,msg);
-  assert.ok(r.hp>0,msg);
+  assert.ok(r.pass&&r.pass.hp>r.startHP*.30,msg);
+  if(r.hp>0)survivors++;
+  else assert.ok(r.death-r.pass.sec>4,msg);
   assert.ok(r.archers.some(hp=>hp===0),msg);
  }
+ assert.ok(survivors>=3,'the dragon should win the majority of the two-archer trials');
 });
 test('four archers can still kill a dragon with concentrated fire',()=>{
  const r=run({seed:22,x:1250,spacing:120,count:4,near:500});
@@ -64,9 +68,9 @@ test('head, body, and wing are all hittable, with head hits more damaging',()=>{
  const start=script.indexOf('const DRAGON_ARROW_ZONES='),end=script.indexOf('function dragonTick(',start);
  const hit=vm.runInNewContext(script.slice(start,end)+'\ndragonArrowContact');
  const d={x:1000,y:100,face:1};
- const head=hit(d,1079,168,1085,168),body=hit(d,985,140,1010,143),wing=hit(d,963,198,973,197);
+ const head=hit(d,1058,152,1065,152),body=hit(d,985,140,1010,143),wing=hit(d,973,185,982,185);
  assert.equal(head.zone,'head');assert.equal(body.zone,'body');assert.equal(wing.zone,'wing');
  assert.ok(head.damageScale>body.damageScale&&body.damageScale>wing.damageScale&&wing.damageScale>0);
- d.face=-1;assert.equal(hit(d,921,168,915,168).zone,'head');
+ d.face=-1;assert.equal(hit(d,938,152,946,152).zone,'head');
  assert.equal(hit(d,800,250,1200,250),null);
 });

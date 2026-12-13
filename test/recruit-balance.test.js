@@ -24,8 +24,8 @@ function game(){
  }};
 }
 
-test('the lower market prices are enforced for every unit tier',()=>{
- const a=game(),wanted={knight:35,archer:20,spearman:25,standard:45,cavalry:80,dragon:230};
+test('the listed market prices are enforced for every unit tier',()=>{
+ const a=game(),wanted={knight:30,archer:25,spearman:30,standard:40,cavalry:90,dragon:200};
  assert.deepEqual({...a.costs},wanted);
  for(const [unit,cost] of Object.entries(wanted)){
   const c=a.command[0],n=a.players.size;
