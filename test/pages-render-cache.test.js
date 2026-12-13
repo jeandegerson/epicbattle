@@ -31,3 +31,31 @@ test('gate art and collapse remain, but no floating gate-health text is painted'
  assert.match(html,/originalGate\(x,y,team,castle.gate,gatePresentation.pose/);
  assert.doesNotMatch(html,/paintGateHealth|Gate 360 \/ 360/);
 });
+test('a growing command panel invalidates the cached background without resizing the full canvas',()=>{
+ const f=fixture();
+ for(let i=0;i<5;i++)f.view(673,1455,1048,1540,i*16,1.16,1150);
+ const before=f.calls.scene;
+ f.view(673,1455,1048,1540,85,1.16,1000);
+ assert.equal(f.calls.scene,before+1);
+ assert.equal(f.calls.created,1);
+});
+test('Conquest reserves the full measured HUD and keeps even the lowest nearby terrain in frame',()=>{
+ const terrain=[[0,60],[200,133],[330,45],[700,75],[1100,120]];
+ const floorAt=x=>{
+  for(let i=1;i<terrain.length;i++){
+   const [a,y]=terrain[i-1],[b,z]=terrain[i];
+   if(x<=b)return y+(z-y)*(x-a)/(b-a);
+  }
+  return 120;
+ };
+ const ctx=vm.createContext({terrain,floorAt});
+ const a=vm.runInContext(block('function conquestFrameBottom','function frame()')+'\n({base:conquestFrameBottom,line:conquestGroundLine})',ctx);
+ for(const [height,top,zoom] of [[695,483,.58],[844,590,.58],[380,218,1.05]]){
+  const base=a.base(height/zoom,zoom,top),span=base-83;
+  assert.ok(base*zoom<=top-11.9);
+  assert.ok(a.line(base,0,700)-45<=83+span*.86+1e-9);
+  assert.ok(a.line(base,0,700)-75>83);
+ }
+ assert.match(html,/observe\(warPanel\)/);
+ assert.match(html,/folioPanelPath\(25,83,w-25,base\);g.clip\(\)/);
+});

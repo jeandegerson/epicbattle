@@ -1,7 +1,7 @@
 'use strict';
 
 const ARMY_CAP=14;
-const RECRUIT_COSTS=Object.freeze({knight:30,archer:25,spearman:30,standard:40,cavalry:90,dragon:200});
+const RECRUIT_COSTS=Object.freeze({knight:30,archer:25,spearman:30,standard:40,cavalry:90,dragon:200,axeman:45});
 
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const fieldUnit=p=>p.unit!=='dragon';
@@ -128,7 +128,8 @@ function chooseRecruit(own,enemies,home,gold,profile,tick){
   if(afford('spearman')&&spears<archers+2)return 'spearman';
   return afford('archer')?'archer':null;
  }
- const line=knights+spears;
+ const line=knights+spears+count('axeman');
+ if(line>=2&&count('axeman')<2&&afford('axeman')&&(enemies.filter(p=>p.role==='knight').length>=2||own.length>=4))return 'axeman';
  if(line<2&&afford('knight'))return knights>spears?'spearman':'knight';
  if(archers<Math.min(3,Math.max(1,Math.ceil(line/2)))&&afford('archer'))return 'archer';
  if(line>=3&&!count('standard')&&afford('standard'))return 'standard';

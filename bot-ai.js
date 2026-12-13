@@ -10,7 +10,7 @@ const PROFILES = [
   { name:'Cunning', pressure:.61, defence:.82, patience:.91, range:1.12 },
   { name:'Resolute', pressure:.74, defence:.68, patience:1.12, range:.98 },
 ];
-const BAND = { knight:[40,79], spearman:[83,139], archer:[180,430] };
+const BAND = { axeman:[45,85], knight:[40,79], spearman:[83,139], archer:[180,430] };
 const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
 const duration = (r,a,b) => a+(b-a)*r();
 const busy = q => !!(q.charging || q.attack > 0);

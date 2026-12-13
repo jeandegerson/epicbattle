@@ -76,7 +76,7 @@ body[data-game] #arenaKeys,body[data-game] #warKeys{pointer-events:none}
 #treasuryCoins{display:block;width:51px;height:32px;flex:none;margin-left:-2px}
 #treasuryCoins [hidden]{display:none}.treasury-income{display:block;white-space:nowrap;color:#6d4b30;font:10px/1.05 Georgia}
 @media(max-height:455px){#treasuryCoins{height:25px;width:43px}.treasury-value{font-size:14px}#war .war-summary{margin-bottom:3px}}
-#pagePerf{position:absolute;top:103px;left:max(15px,env(safe-area-inset-left));z-index:5;max-width:calc(100% - 30px);white-space:pre-line;padding:5px 8px;background:#efdbb8;color:#432f23;border:1px solid #94693d;font:12px/1.32 monospace;pointer-events:none}#pagePerf[hidden]{display:none}</style><script src="./name-policy.js?v=0.2.67"></script><script src="./pages-config.js"></script><script src="./pages-online.js?v=0.2.76"></script></head><body><canvas id="c" tabindex="-1" aria-label="The Armed Man battlefield"></canvas><div id="arenaKeys" class="desktop-help">A/D or ←/→ move · Space jump · S crouch · Shift pass<br>J / left click attack · K / right click guard · W/S or mouse aim · M mount if available</div><output id="pagePerf" hidden></output><div id="version">v0.2.77 · Pages</div><button inert id="soundToggle" style="position:absolute;top:32px;right:10px;padding:5px 8px;font:12px Georgia;z-index:2">Sound on</button><button inert id="musicToggle" style="position:absolute;top:32px;right:90px;padding:5px 8px;font:12px Georgia;z-index:2">Music off</button><div id="status"></div><button id="pagesInvite" type="button" hidden>Match invite</button><dialog id="inviteDialog"><p>Send this link to a friend. Keep this tab open to host the match.</p><input id="inviteUrl" readonly aria-label="Match invitation link"><button id="copyInvite" type="button">Copy link</button> <button id="closeInvite" type="button">Back to match</button></dialog><button id="addAI" style="display:none;position:absolute;top:62px;right:10px;padding:6px 9px;font:12px Georgia;z-index:2">Add AI character</button><div id="siegeResult" role="status" aria-live="polite" hidden><span id="siegeOutcome"></span><strong id="siegeHeadline"></strong></div><div id="fieldLedger" aria-label="Conquest army size" hidden>
+#pagePerf{position:absolute;top:103px;left:max(15px,env(safe-area-inset-left));z-index:5;max-width:calc(100% - 30px);white-space:pre-line;padding:5px 8px;background:#efdbb8;color:#432f23;border:1px solid #94693d;font:12px/1.32 monospace;pointer-events:none}#pagePerf[hidden]{display:none}</style><script src="./name-policy.js?v=0.2.67"></script><script src="./pages-config.js"></script><script src="./pages-online.js?v=0.2.76"></script></head><body><canvas id="c" tabindex="-1" aria-label="The Armed Man battlefield"></canvas><div id="arenaKeys" class="desktop-help">A/D or ←/→ move · Space jump · S crouch · Shift pass<br>J / left click attack · K / right click guard · W/S or mouse aim · M mount if available</div><output id="pagePerf" hidden></output><div id="version">v0.2.78 · Pages</div><button inert id="soundToggle" style="position:absolute;top:32px;right:10px;padding:5px 8px;font:12px Georgia;z-index:2">Sound on</button><button inert id="musicToggle" style="position:absolute;top:32px;right:90px;padding:5px 8px;font:12px Georgia;z-index:2">Music off</button><div id="status"></div><button id="pagesInvite" type="button" hidden>Match invite</button><dialog id="inviteDialog"><p>Send this link to a friend. Keep this tab open to host the match.</p><input id="inviteUrl" readonly aria-label="Match invitation link"><button id="copyInvite" type="button">Copy link</button> <button id="closeInvite" type="button">Back to match</button></dialog><button id="addAI" style="display:none;position:absolute;top:62px;right:10px;padding:6px 9px;font:12px Georgia;z-index:2">Add AI character</button><div id="siegeResult" role="status" aria-live="polite" hidden><span id="siegeOutcome"></span><strong id="siegeHeadline"></strong></div><div id="fieldLedger" aria-label="Conquest army size" hidden>
  <div class="ledger-tallies">
   <span id="armyLabel" role="group" aria-label="Army size"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l6-1.5L16 4l-.7 7c-.5 2.7-2.5 4.8-5.3 6.5-2.8-1.7-4.8-3.8-5.3-6.5z" fill="#456087" stroke="#6a4933" stroke-width="1.1"/><path d="M10 4.5v10M6.7 8.3h6.6" fill="none" stroke="#e7c885" stroke-width="1.3"/></svg><span id="fieldArmy">0/14</span></span>
  </div>
@@ -114,10 +114,14 @@ body[data-game] #arenaKeys,body[data-game] #warKeys{pointer-events:none}
 for(const event of ['gesturestart','gesturechange','gestureend'])document.addEventListener(event,e=>e.preventDefault(),{passive:false});document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});document.addEventListener('dblclick',e=>{if(!e.target.closest('input,select'))e.preventDefault()},{passive:false});
 
 const c=document.querySelector('#c'),keys={},status=document.querySelector('#status'),join=document.querySelector('#join');let conquest=false,war=null,ws,you,ps=[],horses=[],arrows=[],camera=0,active=false;const visual=new Map();let lastFrame=performance.now();
-let g=c.getContext('2d',{alpha:false}),artRevision=0,zoomInMotion=false,lastFrameZoom=NaN,viewW=0,viewH=0,viewportDirty=true;
+const warPanel=document.querySelector('#war');
+let g=c.getContext('2d',{alpha:false}),artRevision=0,zoomInMotion=false,lastFrameZoom=NaN,viewW=0,viewH=0,warPanelTop=Infinity,viewportDirty=true;
 const markViewportDirty=()=>{viewportDirty=true};
 window.addEventListener('resize',markViewportDirty);
-if(typeof ResizeObserver==='function')new ResizeObserver(markViewportDirty).observe(c);
+if(typeof ResizeObserver==='function'){
+ const observer=new ResizeObserver(markViewportDirty);
+ observer.observe(c);observer.observe(warPanel);
+}
 let localShield=null,localRetreat=false;
 // Opt-in local diagnostics only; never send measurements to the game relay.
 const pagePerfEnabled=new URLSearchParams(location.search).get('perf')==='1',pagePerf=document.querySelector('#pagePerf');
@@ -287,6 +291,7 @@ function syncRecruitButtons(war,roster){
  }
 }
 function gameFocus(mode){
+ markViewportDirty();
  if(mode)document.body.dataset.game=mode;else delete document.body.dataset.game;
  controls.inert=mode!=='arena';
  for(const id of ['soundToggle','musicToggle'])document.getElementById(id).inert=!mode;
@@ -713,6 +718,49 @@ function drawWoundInk(dt,ground,camera,width){
  }
  g.restore();
 }
+function drawAxeman(p,dt,breath,lag,shock){
+ const clamp=u=>Math.max(0,Math.min(1,u));
+ const ease=u=>{u=clamp(u);return u*u*(3-2*u)};
+ const mix=(a,b,u)=>a+(b-a)*u;
+ const blend=(a,b,u)=>({x:mix(a.x,b.x,u),y:mix(a.y,b.y,u),a:mix(a.a,b.a,u),length:mix(a.length,b.length,u)});
+ const ready={x:15,y:-39+breath*.42,a:.82+breath*.023,length:39};
+ const cocked={x:-14,y:-62,a:-2.36,length:39};
+ p.axeLoad=(p.axeLoad||0)+((p.charging?ease((p.charge||0)/.54):0)-(p.axeLoad||0))*(1-Math.exp(-dt*19));
+ const carry=blend(ready,cocked,p.axeLoad);
+ let pose=carry;
+ if(p.attack){
+  // The cutting edge, not the end of the haft, follows the simulated contact arc.
+  const active=u=>{const f=swordPose(p.power,u);return {x:f.x,y:f.y,a:f.a,length:f.length*1.18-9}};
+  const t=p.attackClock||0,w=p.windup||.055,h=p.swing||.12;
+  if(!p.axeStart)p.axeStart=p.axeLast||carry;
+  if(t<w)pose=blend(p.axeStart,active(0),ease(t/w));
+  else if(t<w+h)pose=active((t-w)/h);
+  else{
+   const finish=active(1),u=clamp((t-w-h)/Math.max(.015,p.attackTotal-w-h));
+   const settle={x:finish.x+4,y:finish.y+5,a:Math.min(finish.a+.23,1.68),length:finish.length-3};
+   pose=u<.24?blend(finish,settle,1-(1-u/.24)**2):blend(settle,ready,ease((u-.24)/.76));
+  }
+ }else{
+  if(p.axeStart){p.axeCatch=p.axeLast;p.axeCatchAge=0;p.axeStart=null;}
+  if(p.axeCatch){p.axeCatchAge+=dt;const u=ease(p.axeCatchAge/.16);pose=blend(p.axeCatch,carry,u);if(u>=1)p.axeCatch=null;}
+ }
+ p.axeLast=pose;
+ const a=pose.a+lag*.3,x=pose.x-shock*5,y=pose.y+Math.abs(shock)*3,len=pose.length;
+ const ux=Math.cos(a),uy=Math.sin(a),rearX=x-ux*16,rearY=y-uy*16;
+ limb(8,-50,rearX,rearY,-1,'#a7a395','#c9c1a8');
+ limb(-7,-49,x,y,1,'#a7a395','#c9c1a8');
+ g.save();g.translate(x,y);g.rotate(a);
+ line(-21,0,len-2,0,'#493125',3.5);line(-20,-.6,len-2,-.6,'#ad8455',1.3);
+ g.fillStyle='#727b7c';g.strokeStyle='#40372f';g.lineWidth=1.1;
+ g.beginPath();g.moveTo(len-8,-3);g.quadraticCurveTo(len-1,-4,len+2,-13);
+ g.quadraticCurveTo(len+11,-8,len+9,1);g.quadraticCurveTo(len+9,8,len+3,12);
+ g.quadraticCurveTo(len-1,5,len-8,3);g.closePath();g.fill();g.stroke();
+ g.strokeStyle='#dedfce';g.lineWidth=1.25;g.beginPath();g.moveTo(len+2,-12);
+ g.quadraticCurveTo(len+12,-3,len+8,5);g.quadraticCurveTo(len+6,9,len+3,11);g.stroke();
+ g.fillStyle='#56534c';g.fillRect(len-10,-3.3,5,6.6);
+ for(const grip of [-16,0]){g.fillStyle='#bfa98d';g.strokeStyle='#574737';g.lineWidth=.8;g.beginPath();g.ellipse(grip,0,3.8,3,0,0,Math.PI*2);g.fill();g.stroke();}
+ g.restore();
+}
 function spearReach(t){
  t=Math.max(0,Math.min(1,t));
  return t<.43 ? -10+40*Math.sin(t/.43*Math.PI/2) : 30-14*((t-.43)/.57)**2;
@@ -946,9 +994,9 @@ function paintedOutdoors(left,top,right,base,ground,camera,now){
  }
 
 }
-function folioField(w,h,ground,camera,now=performance.now()){
+function folioField(w,h,ground,camera,now=performance.now(),base=h-30){
   g.fillStyle=folioPattern('vellum');g.fillRect(0,0,w,h);
-  const top=83,left=25,right=w-25,base=h-30;
+  const top=83,left=25,right=w-25;
   if(base-top<8||right-left<8)return;
   g.save();folioPanelPath(left,top,right,base);g.clip();
   paintedOutdoors(left,top,right,base,ground,camera,now);
@@ -1012,21 +1060,21 @@ function folioField(w,h,ground,camera,now=performance.now()){
  // Cache it at full backing resolution while the camera rests; keep drawing
  // the live artwork directly when scrolling, with no tiles or seams.
 const restingScene={canvas:null,key:'',lastX:NaN,lastY:NaN,x:0,y:0,frames:0,at:0};
-function drawBattlefield(w,h,ground,view,now,scale){
+function drawBattlefield(w,h,ground,view,now,scale,base=h-30){
  const f=restingScene,tolerance=.42/scale;
- if(zoomInMotion||c.width*c.height>4800000){f.key='';f.frames=0;folioField(w,h,ground,view,now);return;}
+ if(zoomInMotion||c.width*c.height>4800000){f.key='';f.frames=0;folioField(w,h,ground,view,now,base);return;}
  const moving=Math.abs(view-f.lastX)>tolerance||Math.abs(ground-f.lastY)>tolerance;
  f.lastX=view;f.lastY=ground;
  f.frames=moving?0:f.frames+1;
- if(f.frames<3){f.key='';folioField(w,h,ground,view,now);return}
- const key=[c.width,c.height,w,h,scale,artRevision,conquest].join(':');
+ if(f.frames<3){f.key='';folioField(w,h,ground,view,now,base);return}
+ const key=[c.width,c.height,w,h,base,scale,artRevision,conquest].join(':');
  if(key!==f.key||now-f.at>155||Math.abs(view-f.x)>tolerance||Math.abs(ground-f.y)>tolerance){
   const tile=f.canvas||(f.canvas=document.createElement('canvas'));
   if(tile.width!==c.width||tile.height!==c.height){tile.width=c.width;tile.height=c.height}
   const screen=g;
   try{
    g=tile.getContext('2d',{alpha:false});g.setTransform(scale,0,0,scale,0,0);
-   folioField(w,h,ground,view,now);
+   folioField(w,h,ground,view,now,base);
   }finally{g=screen}
   f.key=key;f.at=now;f.x=view;f.y=ground;
  }
@@ -1168,9 +1216,9 @@ function fallenWatch(x,y,team){
  }
  g.restore();
 }
-function drawFortifications(w,h,ground,now){
- if(h<121||w<58||!war)return;
- g.save();folioPanelPath(25,83,w-25,h-30);g.clip();
+function drawFortifications(w,h,ground,now,base=h-30){
+ if(base<91||w<58||!war)return;
+ g.save();folioPanelPath(25,83,w-25,base);g.clip();
  for(const [team,castle] of war.castles.entries()){
   const x=castle.door-camera,y=ground-floorAt(castle.door);
   if(x<-400||x>w+400)continue;
@@ -1585,22 +1633,45 @@ const renderBlendKeys=new Set([...renderBlendFields,...dragonBlendFields]);
 function spriteInView(x,y,w,h,pad){
  return x>=-pad&&x<=w+pad&&y>=-pad&&y<=h+pad;
 }
+// Reserve the measured command pane instead of treating its taller mobile
+// layout as an overlay. Use the same bounds for scenery, sprites and their FX.
+function conquestFrameBottom(h,zoom,panelTop){
+ return Math.max(0,Math.min(h-30,(panelTop-12)/zoom));
+}
+function conquestGroundLine(base,left,width){
+ const span=Math.max(0,base-83),right=left+width;
+ let low=Math.min(floorAt(left),floorAt(right));
+ for(const [x,y] of terrain)if(x>left&&x<right)low=Math.min(low,y);
+ const middle=floorAt(left+width*.5);
+ return 83+span*.76+Math.min(middle,low+span*.10);
+}
 function frame(){requestAnimationFrame(frame);const now=performance.now(),dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;
  if(document.hidden||join.style.display!=='none'){resetPagePerf();return;}
  samplePageFrame(now);
- if(viewportDirty){viewW=c.clientWidth;viewH=c.clientHeight;viewportDirty=false;}
+ if(viewportDirty){
+  viewW=c.clientWidth;viewH=c.clientHeight;
+  const box=warPanel.getBoundingClientRect();
+  warPanelTop=box.height?box.top-c.getBoundingClientRect().top:Infinity;
+  viewportDirty=false;
+ }
  if(!viewW||!viewH)return;
  if(conquest){
   const zoomDirection=Number(held('zoomIn'))-Number(held('zoomOut'));
   if(zoomDirection)warZoomTarget=clampWarZoom(warZoomTarget*Math.exp(zoomDirection*dt*.9));
   warZoom+=(warZoomTarget-warZoom)*(1-Math.exp(-dt*16));if(Math.abs(warZoomTarget-warZoom)<.0005)warZoom=warZoomTarget;
  }
- const zoom=conquest?warZoom:DEFAULT_ZOOM;zoomInMotion=conquest&&Math.abs(zoom-lastFrameZoom)>.0001;lastFrameZoom=zoom;const sw=viewW,sh=viewH,w=sw/zoom,h=sh/zoom,d=Math.min(devicePixelRatio,2);if(c.width!==Math.round(sw*d)||c.height!==Math.round(sh*d)){c.width=Math.round(sw*d);c.height=Math.round(sh*d)}g.setTransform(d*zoom,0,0,d*zoom,0,0);for(const [id,state] of dragonBodies)if(now-state.last>5000)dragonBodies.delete(id);const blend=1-Math.exp(-dt*20);const rendered=ps.map(p=>{let v=visual.get(p.id);if(!v||(!p.dead&&v.dead)||Math.abs(v.x-p.x)>180){v={...p};visual.set(p.id,v)}else{for(const k of renderBlendFields)v[k]=(v[k]||0)+((p[k]||0)-(v[k]||0))*blend;if(p.unit==='dragon'){if(v.dragonMode!==p.dragonMode)v.dragonAge=p.dragonAge||0;for(const k of dragonBlendFields)v[k]=(v[k]||0)+((p[k]||0)-(v[k]||0))*blend;}for(const k of Object.keys(p))if(!renderBlendKeys.has(k))v[k]=p[k]}return v});for(const id of visual.keys())if(!ps.some(p=>p.id===id))visual.delete(id);audioViewWidth=w;const me=rendered.find(p=>p.id===you);const ground=h*.72+Math.max(0,(me?.y||0)-100)*.65;if(conquest){
+ const zoom=conquest?warZoom:DEFAULT_ZOOM;zoomInMotion=conquest&&Math.abs(zoom-lastFrameZoom)>.0001;lastFrameZoom=zoom;const sw=viewW,sh=viewH,w=sw/zoom,h=sh/zoom,d=Math.min(devicePixelRatio,2);if(c.width!==Math.round(sw*d)||c.height!==Math.round(sh*d)){c.width=Math.round(sw*d);c.height=Math.round(sh*d)}g.setTransform(d*zoom,0,0,d*zoom,0,0);for(const [id,state] of dragonBodies)if(now-state.last>5000)dragonBodies.delete(id);const blend=1-Math.exp(-dt*20);const rendered=ps.map(p=>{let v=visual.get(p.id);if(!v||(!p.dead&&v.dead)||Math.abs(v.x-p.x)>180){v={...p};visual.set(p.id,v)}else{for(const k of renderBlendFields)v[k]=(v[k]||0)+((p[k]||0)-(v[k]||0))*blend;if(p.unit==='dragon'){if(v.dragonMode!==p.dragonMode)v.dragonAge=p.dragonAge||0;for(const k of dragonBlendFields)v[k]=(v[k]||0)+((p[k]||0)-(v[k]||0))*blend;}for(const k of Object.keys(p))if(!renderBlendKeys.has(k))v[k]=p[k]}return v});for(const id of visual.keys())if(!ps.some(p=>p.id===id))visual.delete(id);audioViewWidth=w;const me=rendered.find(p=>p.id===you);let ground=h*.72+Math.max(0,(me?.y||0)-100)*.65;const base=conquest?conquestFrameBottom(h,zoom,warPanelTop):h-30;if(conquest){
  const pan=Number(held('panRight'))-Number(held('panLeft'));
  if(pan)warCamera.value=Math.max(0,Math.min(4800,Number(warCamera.value)+pan*1450*dt));
  camera+=(Math.max(0,Math.min(4800-w,Number(warCamera.value)-w/2))-camera)*(1-Math.exp(-dt*12));
+ ground=conquestGroundLine(base,camera,w);
 }else if(me)camera+=(Math.max(0,Math.min(Math.max(0,4800-w),me.x-w/2+(me.vx||0)*.32))-camera)*(1-Math.exp(-dt*9));if(!conquest&&document.body.dataset.game==='arena'){const canMount=me&&!me.dead&&(me.mounted||horses.some(h=>h.hp&&!h.rider&&h.team===me.team&&Math.abs(h.x-me.x)<70&&Math.abs(h.y-me.y)<35));const display=canMount?'':'none';if(mount.style.display!==display)mount.style.display=display}
- aimOrigin=me?{x:(me.x-camera)*zoom,y:(ground-me.y-(me.mounted?103:me.crouch?24:44))*zoom}:null;drawBattlefield(w,h,ground,camera,now,d*zoom);if(conquest&&war)drawFortifications(w,h,ground,now);
+ aimOrigin=me?{x:(me.x-camera)*zoom,y:(ground-me.y-(me.mounted?103:me.crouch?24:44))*zoom}:null;drawBattlefield(w,h,ground,camera,now,d*zoom,base);
+ if(conquest){
+  if(base<91||w<58)return;
+  g.save();folioPanelPath(25,83,w-25,base);g.clip();
+  if(war)drawFortifications(w,h,ground,now,base);
+ }
 drawWoundInk(dt,ground,camera,w);
 for(const a of arrows){const age=Math.max(0,Math.min(.075,(now-(a.receivedAt||now))/1000)),px=a.x+a.vx*age,py=a.y+a.vy*age-190*age*age;const x=px-camera,y=ground-py;if(!spriteInView(x,y,w,h,28))continue;const ang=Math.atan2(-(a.vy-380*age),a.vx);line(x-Math.cos(ang)*24,y-Math.sin(ang)*24,x,y,'#cbb18a',2);line(x-Math.cos(ang)*5,y-Math.sin(ang)*5,x,y,'#e4d9b9',3)}drawDust(dt,ground,camera);drawHorseFalls(horses,dt,ground,camera);for(const p of [...horses.filter(h=>h.hp&&!h.rider).map(h=>({id:h.id,x:h.x,y:h.y,horse:h,horseOnly:true})),...rendered]){if(p.unit==='dragon'){drawDragon(p,dt,ground,camera,now,w);if(!p.dead&&p.honor&&spriteInView(p.x-camera,ground-p.y-106,w,h,70))drawHonorStars(p.honor,p.x-camera,ground-p.y-106);continue}
  // A raised lance can reach about 230 world units from the horse.
@@ -1633,5 +1704,5 @@ const hitPose=Math.min(1,recoil*2)*strength,hipY=-29+21*p.poseCrouch+hipBob+4*p.
   else if(t<wind+swing)extension=spearReach((t-wind)/swing);
   else extension=16*(1-Math.min(1,(t-wind-swing)/Math.max(.04,total-wind-swing)))**2;
  }
- g.save();g.translate(20*p.poseGuard,-43);g.rotate(p.braced?-.08+weaponLag:aim*(1-p.poseGuard)+(-Math.PI/2-Math.atan2(Math.sin(p.shieldAngle||0),Math.abs(Math.cos(p.shieldAngle||0))))*p.poseGuard+weaponLag);p.spearExtension=(p.spearExtension??extension)+(extension-(p.spearExtension??extension))*(1-Math.exp(-dt*(p.attack?38:15)));const hand=12+p.spearExtension-armShock*12;limb(-10,-8,hand-18,2,1,'#526b85','#929a9b');limb(9,-8,hand+10,0,-1,'#526b85','#c9c1a8');line(hand-65,0,hand+(p.unit==='cavalry'?145:92),0,'#a58b60',p.unit==='cavalry'?2:4);g.fillStyle='#d6dce0';g.beginPath();g.moveTo(hand+(p.unit==='cavalry'?143:90),p.unit==='cavalry'?-3:-5);g.lineTo(hand+(p.unit==='cavalry'?165:112),0);g.lineTo(hand+(p.unit==='cavalry'?143:90),p.unit==='cavalry'?3:5);g.closePath();g.fill();g.restore()}else if(p.role==='archer'){let predicted=p.bowAim||0;if(p.id===you&&keys.hit){if(!p.localBowHeld){p.localBowHeld=true;p.localBowRetreat=!!p.bowRetreat;p.localBowAim=predicted}const {axis:ax,aimY:ay,aimX}=arenaInput();if(ax*p.face<-.16)p.localBowRetreat=true;else if(ax*p.face>.16)p.localBowRetreat=false;if(aimX!==undefined||Math.hypot(ax,ay)>.20&&(!p.localBowRetreat||Math.abs(ay)>.16)){const target=Math.atan2(aimX===undefined&&p.localBowRetreat?-ay:ay,aimX??Math.abs(ax));if(Math.abs(target-p.localBowAim)>.035)p.localBowAim=target}predicted=p.localBowAim}else p.localBowHeld=false;const targetAim=-predicted;p.drawBowAim=(p.drawBowAim??targetAim)+(targetAim-(p.drawBowAim??targetAim))*(1-Math.exp(-dt*(p.id===you?75:25)));const aim=p.drawBowAim,draw=p.charging?Math.min(1,p.charge/1.2):0;p.bowDraw=(p.bowDraw||0)+(draw-(p.bowDraw||0))*(p.attack?1-Math.exp(-dt*48):smooth);const stringSnap=p.attack&&p.attackClock<.25?3.6*Math.sin(p.attackClock*74)*Math.exp(-p.attackClock*18):0;g.save();g.translate(8,-46);g.rotate(aim*(1-p.poseGuard)-Math.atan2(Math.sin(p.shieldAngle||0),Math.abs(Math.cos(p.shieldAngle||0)))*p.poseGuard+weaponLag);g.translate(-armShock*8,breath*.35);limb(-8,0,22,0,1,'#526b43','#a99b79');limb(-8,3,18-30*p.bowDraw,0,-1,'#526b43','#a99b79');if(p.unit==='crossbow'){line(-5,0,52,0,'#69452d',7);line(5,-3,50,-3,'#c5a06b',2);g.strokeStyle='#746f65';g.lineWidth=3;g.beginPath();g.moveTo(25,-19);g.quadraticCurveTo(43,0,25,19);g.stroke();line(25,-19,12,0,'#ddd3b5',1);line(12,0,25,19,'#ddd3b5',1);if(p.charging)line(15,-3,58,-3,'#b7a47c',2)}else{g.strokeStyle='#c39a61';g.lineWidth=4;g.beginPath();g.moveTo(15,-29);g.quadraticCurveTo(40,0,15,29);g.stroke();line(15,-29,18-30*p.bowDraw+stringSnap,0,'#ddd3b5',1);line(18-30*p.bowDraw+stringSnap,0,15,29,'#ddd3b5',1);if(p.charging)line(18-30*p.bowDraw,0,49,0,'#cbb18a',2);}g.restore();line(-12,-56,-20,-24,'#785a3c',9)}else{const t=p.attack?p.attackClock:0,ease=x=>x*x*(3-2*x),mix=(a,b,t)=>a+(b-a)*t;const rest=mix(1.15,-1.85,p.poseGuard),wind=p.windup||.055,swing=p.swing||.12,peak=[-1.2,-2.05,-2.8][p.power||0],end=[.8,1.25,1.65][p.power||0];p.poseCharge=(p.poseCharge||0)+((p.charging?Math.min(1,(p.charge||0)/.8):0)-(p.poseCharge||0))*smooth;let angle=mix(rest,-2.8,p.poseCharge)+breath*.025+weight*.018;if(p.attack&&!p.wasAttacking)p.attackStartAngle=p.drawSword??angle;p.wasAttacking=!!p.attack;if(p.attack){if(t<wind)angle=mix(p.attackStartAngle??rest,peak,ease(t/wind));else if(t<wind+swing)angle=mix(peak,end,ease((t-wind)/swing));else angle=mix(end,rest,ease(Math.min(1,(t-wind-swing)/Math.max(.01,p.attackTotal-wind-swing))))}p.drawSword=(p.drawSword??angle)+Math.atan2(Math.sin(angle-(p.drawSword??angle)),Math.cos(angle-(p.drawSword??angle)))*(1-Math.exp(-dt*(p.attack?48:24)));angle=p.drawSword+weaponLag;p.armGuard=(p.armGuard||0)+((p.attack?0:p.poseGuard)-(p.armGuard||0))*(1-Math.exp(-dt*25));const guardBlend=p.armGuard;let shoulderX=mix(-7,-8,guardBlend),bladeLength=55,cutPose=null;let hx=12+Math.cos(angle)*17,hy=-48+Math.sin(angle)*17;if(p.attack){const start=swordPose(p.power,0),finish=swordPose(p.power,1);let pose;if(t<wind){const u=ease(Math.min(1,t/wind));pose={a:mix(p.attackStartAngle??rest,start.a,u),x:mix(15,start.x,u),y:mix(-38,start.y,u)}}else if(t<wind+swing){pose=swordPose(p.power,(t-wind)/swing);cutPose=pose;shoulderX=pose.sx;bladeLength=pose.length;}else{const u=ease(Math.min(1,(t-wind-swing)/Math.max(.01,p.attackTotal-wind-swing)));pose={a:mix(finish.a,rest,u),x:mix(finish.x,15,u),y:mix(finish.y,-38,u)}}angle=pose.a+weaponLag;hx=pose.x;hy=pose.y}const handX=mix(hx,-17,guardBlend)-armShock*8,handY=mix(hy,-35,guardBlend)+Math.abs(armShock)*5;if(cutPose&&cutAtlas.naturalWidth){cutSegment('mail',[shoulderX,-50],[cutPose.ex,cutPose.ey],11,3);cutSegment('mail',[cutPose.ex,cutPose.ey],[handX,handY],8,3)}else if(cutPose){line(shoulderX,-50,cutPose.ex,cutPose.ey,'#30383c',10);line(shoulderX,-50,cutPose.ex,cutPose.ey,'#879195',7);line(cutPose.ex,cutPose.ey,handX,handY,'#343c40',9);line(cutPose.ex,cutPose.ey,handX,handY,'#b4bcbf',6)}else limb(shoulderX,-50,handX,handY,mix(1,-1,guardBlend),'#a7a395','#c9c1a8');if(false){g.save();g.strokeStyle='rgba(225,228,223,.16)';g.lineWidth=4;g.beginPath();g.arc(handX,handY,48,angle-.22,angle);g.stroke();g.restore()}if(p.role==='axeman'){const len=bladeLength*1.18,ux=Math.cos(angle),uy=Math.sin(angle);limb(8,-49,handX-ux*13,handY-uy*13,-1,'#a7a395','#c9c1a8');g.save();g.translate(handX,handY);g.rotate(angle);line(-18,0,len,0,'#4c3426',5);line(-18,0,len,0,'#a47b4e',2.5);g.fillStyle='#727b7c';g.strokeStyle='#40372f';g.lineWidth=1.6;g.beginPath();g.moveTo(len-13,-4);g.lineTo(len-5,-5);g.quadraticCurveTo(len+2,-12,len+5,-22);g.quadraticCurveTo(len+17,-16,len+17,1);g.quadraticCurveTo(len+17,12,len+8,19);g.quadraticCurveTo(len+3,8,len-5,5);g.lineTo(len-13,4);g.closePath();g.fill();g.stroke();g.fillStyle='#aab5b5';g.beginPath();g.moveTo(len-6,-4);g.quadraticCurveTo(len+5,-10,len+7,-19);g.quadraticCurveTo(len+19,-2,len+8,16);g.quadraticCurveTo(len+3,5,len-6,3);g.closePath();g.fill();g.strokeStyle='#e2dfc8';g.lineWidth=1.8;g.beginPath();g.moveTo(len+7,-19);g.quadraticCurveTo(len+22,-2,len+8,16);g.stroke();g.fillStyle='#646969';g.strokeStyle='#40372f';g.lineWidth=1;g.fillRect(len-14,-4.5,9,9);g.strokeRect(len-14,-4.5,9,9);g.restore();}else{line(handX,handY,handX+Math.cos(angle)*bladeLength,handY+Math.sin(angle)*bladeLength,'#493b32',7);line(handX,handY,handX+Math.cos(angle)*bladeLength,handY+Math.sin(angle)*bladeLength,'#b9c3c4',4);line(handX-Math.sin(angle)*7,handY+Math.cos(angle)*7,handX+Math.sin(angle)*7,handY-Math.cos(angle)*7,'#bc9957',4);g.fillStyle='#6e6250';g.strokeStyle='#c6b48d';g.lineWidth=3;g.beginPath();let aim=p.shieldAngle||0;if(p.id===you){if(keys.block&&p.block){if(localShield===null){localShield=aim;localRetreat=!!p.retreatAim;}const {axis:ax,aimY:ay,aimX}=arenaInput();if(ax*p.face<-.15)localRetreat=true;else if(ax*p.face>.15||Math.hypot(ax,ay)<.12)localRetreat=false;if(aimX!==undefined||Math.hypot(ax,ay)>.15&&(!localRetreat||Math.abs(ay)>.12))localShield=Math.atan2(aimX===undefined&&localRetreat?-ay:ay,p.face*(aimX??Math.abs(ax)));aim=localShield}else localShield=null}const targetAngle=Math.atan2(-Math.sin(aim),Math.cos(aim)*p.face);const old=p.drawShield??targetAngle;p.drawShield=old+Math.atan2(Math.sin(targetAngle-old),Math.cos(targetAngle-old))*(1-Math.exp(-dt*35));const a=p.drawShield+weaponLag*.45,sx=mix(p.attack?9:-12,Math.cos(a)*29,p.poseGuard)-Math.abs(armShock)*12*p.poseGuard,sy=mix(p.attack?-34:-23,-39+Math.sin(a)*29,p.poseGuard)+breath*.7;limb(8,-49,sx,sy,-1,'#a7a395','#c9c1a8');g.save();g.translate(sx,sy);g.rotate(mix(-.25,a,p.poseGuard));g.scale(mix(.7,1,p.poseGuard),1);if(!cutting(p.team===0?'red-shield':'shield',-18,-22,36,45)){g.beginPath();g.moveTo(-13,-18);g.lineTo(13,-18);g.quadraticCurveTo(14,5,0,22);g.quadraticCurveTo(-14,5,-13,-18);g.closePath();g.fillStyle=p.team!==undefined?(p.team===0?'#a44236':'#426b96'):p.id===you?'#8e3f35':'#3c5572';g.fill();g.strokeStyle='#b99548';g.lineWidth=2;g.stroke();g.save();g.clip();line(0,-18,0,22,'#e5c56e',4);line(-13,-7,13,-7,'#e5c56e',4);g.strokeStyle='#e7c986a8';g.lineWidth=.9;for(const [x,y] of [[-7,-12],[7,-12],[-6,3],[6,3]]){g.beginPath();g.moveTo(x,y-2);g.lineTo(x+2,y);g.lineTo(x,y+2);g.lineTo(x-2,y);g.closePath();g.stroke()}g.restore();}g.restore();}}g.restore();g.restore();if(p.dead)continue;g.textAlign='center';g.font='14px Georgia';g.strokeStyle='#ecdbb6';g.lineWidth=3;if(!conquest)g.strokeText(p.name,x,y-99);g.fillStyle='#3e2922';if(!conquest)g.fillText(p.name,x,y-99);if(p.honor)drawHonorStars(p.honor,x,y-(conquest?89:115))}g.save();g.globalCompositeOperation='soft-light';g.globalAlpha=.85;g.fillStyle=pigmentPattern;g.translate(-((camera*.25)%256),0);g.fillRect(0,0,w+256,h);g.restore();if(me)status.textContent=me.dead?'Respawning in '+Math.ceil(me.dead)+'…':'Kills '+me.kills+(me.honor?' · Honor '+me.honor:'')+(ws?.invite||pageInvite?.mode==='arena'?' · Players '+ps.filter(p=>!p.bot).length:' · Practice')}
+ g.save();g.translate(20*p.poseGuard,-43);g.rotate(p.braced?-.08+weaponLag:aim*(1-p.poseGuard)+(-Math.PI/2-Math.atan2(Math.sin(p.shieldAngle||0),Math.abs(Math.cos(p.shieldAngle||0))))*p.poseGuard+weaponLag);p.spearExtension=(p.spearExtension??extension)+(extension-(p.spearExtension??extension))*(1-Math.exp(-dt*(p.attack?38:15)));const hand=12+p.spearExtension-armShock*12;limb(-10,-8,hand-18,2,1,'#526b85','#929a9b');limb(9,-8,hand+10,0,-1,'#526b85','#c9c1a8');line(hand-65,0,hand+(p.unit==='cavalry'?145:92),0,'#a58b60',p.unit==='cavalry'?2:4);g.fillStyle='#d6dce0';g.beginPath();g.moveTo(hand+(p.unit==='cavalry'?143:90),p.unit==='cavalry'?-3:-5);g.lineTo(hand+(p.unit==='cavalry'?165:112),0);g.lineTo(hand+(p.unit==='cavalry'?143:90),p.unit==='cavalry'?3:5);g.closePath();g.fill();g.restore()}else if(p.role==='archer'){let predicted=p.bowAim||0;if(p.id===you&&keys.hit){if(!p.localBowHeld){p.localBowHeld=true;p.localBowRetreat=!!p.bowRetreat;p.localBowAim=predicted}const {axis:ax,aimY:ay,aimX}=arenaInput();if(ax*p.face<-.16)p.localBowRetreat=true;else if(ax*p.face>.16)p.localBowRetreat=false;if(aimX!==undefined||Math.hypot(ax,ay)>.20&&(!p.localBowRetreat||Math.abs(ay)>.16)){const target=Math.atan2(aimX===undefined&&p.localBowRetreat?-ay:ay,aimX??Math.abs(ax));if(Math.abs(target-p.localBowAim)>.035)p.localBowAim=target}predicted=p.localBowAim}else p.localBowHeld=false;const targetAim=-predicted;p.drawBowAim=(p.drawBowAim??targetAim)+(targetAim-(p.drawBowAim??targetAim))*(1-Math.exp(-dt*(p.id===you?75:25)));const aim=p.drawBowAim,draw=p.charging?Math.min(1,p.charge/1.2):0;p.bowDraw=(p.bowDraw||0)+(draw-(p.bowDraw||0))*(p.attack?1-Math.exp(-dt*48):smooth);const stringSnap=p.attack&&p.attackClock<.25?3.6*Math.sin(p.attackClock*74)*Math.exp(-p.attackClock*18):0;g.save();g.translate(8,-46);g.rotate(aim*(1-p.poseGuard)-Math.atan2(Math.sin(p.shieldAngle||0),Math.abs(Math.cos(p.shieldAngle||0)))*p.poseGuard+weaponLag);g.translate(-armShock*8,breath*.35);limb(-8,0,22,0,1,'#526b43','#a99b79');limb(-8,3,18-30*p.bowDraw,0,-1,'#526b43','#a99b79');if(p.unit==='crossbow'){line(-5,0,52,0,'#69452d',7);line(5,-3,50,-3,'#c5a06b',2);g.strokeStyle='#746f65';g.lineWidth=3;g.beginPath();g.moveTo(25,-19);g.quadraticCurveTo(43,0,25,19);g.stroke();line(25,-19,12,0,'#ddd3b5',1);line(12,0,25,19,'#ddd3b5',1);if(p.charging)line(15,-3,58,-3,'#b7a47c',2)}else{g.strokeStyle='#c39a61';g.lineWidth=4;g.beginPath();g.moveTo(15,-29);g.quadraticCurveTo(40,0,15,29);g.stroke();line(15,-29,18-30*p.bowDraw+stringSnap,0,'#ddd3b5',1);line(18-30*p.bowDraw+stringSnap,0,15,29,'#ddd3b5',1);if(p.charging)line(18-30*p.bowDraw,0,49,0,'#cbb18a',2);}g.restore();line(-12,-56,-20,-24,'#785a3c',9)}else if(p.role==='axeman'){drawAxeman(p,dt,breath,weaponLag,armShock);}else{const t=p.attack?p.attackClock:0,ease=x=>x*x*(3-2*x),mix=(a,b,t)=>a+(b-a)*t;const rest=mix(1.15,-1.85,p.poseGuard),wind=p.windup||.055,swing=p.swing||.12,peak=[-1.2,-2.05,-2.8][p.power||0],end=[.8,1.25,1.65][p.power||0];p.poseCharge=(p.poseCharge||0)+((p.charging?Math.min(1,(p.charge||0)/.8):0)-(p.poseCharge||0))*smooth;let angle=mix(rest,-2.8,p.poseCharge)+breath*.025+weight*.018;if(p.attack&&!p.wasAttacking)p.attackStartAngle=p.drawSword??angle;p.wasAttacking=!!p.attack;if(p.attack){if(t<wind)angle=mix(p.attackStartAngle??rest,peak,ease(t/wind));else if(t<wind+swing)angle=mix(peak,end,ease((t-wind)/swing));else angle=mix(end,rest,ease(Math.min(1,(t-wind-swing)/Math.max(.01,p.attackTotal-wind-swing))))}p.drawSword=(p.drawSword??angle)+Math.atan2(Math.sin(angle-(p.drawSword??angle)),Math.cos(angle-(p.drawSword??angle)))*(1-Math.exp(-dt*(p.attack?48:24)));angle=p.drawSword+weaponLag;p.armGuard=(p.armGuard||0)+((p.attack?0:p.poseGuard)-(p.armGuard||0))*(1-Math.exp(-dt*25));const guardBlend=p.armGuard;let shoulderX=mix(-7,-8,guardBlend),bladeLength=55,cutPose=null;let hx=12+Math.cos(angle)*17,hy=-48+Math.sin(angle)*17;if(p.attack){const start=swordPose(p.power,0),finish=swordPose(p.power,1);let pose;if(t<wind){const u=ease(Math.min(1,t/wind));pose={a:mix(p.attackStartAngle??rest,start.a,u),x:mix(15,start.x,u),y:mix(-38,start.y,u)}}else if(t<wind+swing){pose=swordPose(p.power,(t-wind)/swing);cutPose=pose;shoulderX=pose.sx;bladeLength=pose.length;}else{const u=ease(Math.min(1,(t-wind-swing)/Math.max(.01,p.attackTotal-wind-swing)));pose={a:mix(finish.a,rest,u),x:mix(finish.x,15,u),y:mix(finish.y,-38,u)}}angle=pose.a+weaponLag;hx=pose.x;hy=pose.y}const handX=mix(hx,-17,guardBlend)-armShock*8,handY=mix(hy,-35,guardBlend)+Math.abs(armShock)*5;if(cutPose&&cutAtlas.naturalWidth){cutSegment('mail',[shoulderX,-50],[cutPose.ex,cutPose.ey],11,3);cutSegment('mail',[cutPose.ex,cutPose.ey],[handX,handY],8,3)}else if(cutPose){line(shoulderX,-50,cutPose.ex,cutPose.ey,'#30383c',10);line(shoulderX,-50,cutPose.ex,cutPose.ey,'#879195',7);line(cutPose.ex,cutPose.ey,handX,handY,'#343c40',9);line(cutPose.ex,cutPose.ey,handX,handY,'#b4bcbf',6)}else limb(shoulderX,-50,handX,handY,mix(1,-1,guardBlend),'#a7a395','#c9c1a8');if(false){g.save();g.strokeStyle='rgba(225,228,223,.16)';g.lineWidth=4;g.beginPath();g.arc(handX,handY,48,angle-.22,angle);g.stroke();g.restore()}{line(handX,handY,handX+Math.cos(angle)*bladeLength,handY+Math.sin(angle)*bladeLength,'#493b32',7);line(handX,handY,handX+Math.cos(angle)*bladeLength,handY+Math.sin(angle)*bladeLength,'#b9c3c4',4);line(handX-Math.sin(angle)*7,handY+Math.cos(angle)*7,handX+Math.sin(angle)*7,handY-Math.cos(angle)*7,'#bc9957',4);g.fillStyle='#6e6250';g.strokeStyle='#c6b48d';g.lineWidth=3;g.beginPath();let aim=p.shieldAngle||0;if(p.id===you){if(keys.block&&p.block){if(localShield===null){localShield=aim;localRetreat=!!p.retreatAim;}const {axis:ax,aimY:ay,aimX}=arenaInput();if(ax*p.face<-.15)localRetreat=true;else if(ax*p.face>.15||Math.hypot(ax,ay)<.12)localRetreat=false;if(aimX!==undefined||Math.hypot(ax,ay)>.15&&(!localRetreat||Math.abs(ay)>.12))localShield=Math.atan2(aimX===undefined&&localRetreat?-ay:ay,p.face*(aimX??Math.abs(ax)));aim=localShield}else localShield=null}const targetAngle=Math.atan2(-Math.sin(aim),Math.cos(aim)*p.face);const old=p.drawShield??targetAngle;p.drawShield=old+Math.atan2(Math.sin(targetAngle-old),Math.cos(targetAngle-old))*(1-Math.exp(-dt*35));const a=p.drawShield+weaponLag*.45,sx=mix(p.attack?9:-12,Math.cos(a)*29,p.poseGuard)-Math.abs(armShock)*12*p.poseGuard,sy=mix(p.attack?-34:-23,-39+Math.sin(a)*29,p.poseGuard)+breath*.7;limb(8,-49,sx,sy,-1,'#a7a395','#c9c1a8');g.save();g.translate(sx,sy);g.rotate(mix(-.25,a,p.poseGuard));g.scale(mix(.7,1,p.poseGuard),1);if(!cutting(p.team===0?'red-shield':'shield',-18,-22,36,45)){g.beginPath();g.moveTo(-13,-18);g.lineTo(13,-18);g.quadraticCurveTo(14,5,0,22);g.quadraticCurveTo(-14,5,-13,-18);g.closePath();g.fillStyle=p.team!==undefined?(p.team===0?'#a44236':'#426b96'):p.id===you?'#8e3f35':'#3c5572';g.fill();g.strokeStyle='#b99548';g.lineWidth=2;g.stroke();g.save();g.clip();line(0,-18,0,22,'#e5c56e',4);line(-13,-7,13,-7,'#e5c56e',4);g.strokeStyle='#e7c986a8';g.lineWidth=.9;for(const [x,y] of [[-7,-12],[7,-12],[-6,3],[6,3]]){g.beginPath();g.moveTo(x,y-2);g.lineTo(x+2,y);g.lineTo(x,y+2);g.lineTo(x-2,y);g.closePath();g.stroke()}g.restore();}g.restore();}}g.restore();g.restore();if(p.dead)continue;g.textAlign='center';g.font='14px Georgia';g.strokeStyle='#ecdbb6';g.lineWidth=3;if(!conquest)g.strokeText(p.name,x,y-99);g.fillStyle='#3e2922';if(!conquest)g.fillText(p.name,x,y-99);if(p.honor)drawHonorStars(p.honor,x,y-(conquest?89:115))}if(conquest)g.restore();g.save();g.globalCompositeOperation='soft-light';g.globalAlpha=.85;g.fillStyle=pigmentPattern;g.translate(-((camera*.25)%256),0);g.fillRect(0,0,w+256,h);g.restore();if(me)status.textContent=me.dead?'Respawning in '+Math.ceil(me.dead)+'…':'Kills '+me.kills+(me.honor?' · Honor '+me.honor:'')+(ws?.invite||pageInvite?.mode==='arena'?' · Players '+ps.filter(p=>!p.bot).length:' · Practice')}
 document.getElementById('addAI').onclick=()=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({addAI:true}))};for(const b of document.querySelectorAll('[data-recruit],[data-order]'))b.onclick=()=>{if(ws?.readyState===1)ws.send(JSON.stringify(b.dataset.recruit?{recruit:b.dataset.recruit}:{order:b.dataset.order}))};document.querySelector('#restartWar').onclick=()=>ws?.send(JSON.stringify({restart:true}));frame();</script></body></html>
