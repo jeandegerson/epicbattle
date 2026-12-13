@@ -2,47 +2,25 @@ const {PROFILES,createMind,decide,incomingArrow,arrowGuardAim}=require('./bot-ai
 const {planSquad,chooseRecruit,mountedFormation,RECRUIT_COSTS:costs,ARMY_CAP}=require('./squad-ai');
 const squadPlans=[null,null];
 let nextSquadTick=0;
-/* END PORTABLE IMPORTS */
 const http=require('node:http'),fs=require('node:fs'),{WebSocketServer}=require('ws'),{randomUUID}=require('node:crypto');
-const artwork = new Map(['melun','gatehouse','ruling','tree','oak','sprig','initial','parchment','cuttings','outdoors','pigment-grain'].map(name => [
+const artwork = new Map(['melun','gatehouse','ruling','tree','oak','sprig','initial','parchment','cuttings','outdoors'].map(name => [
   '/art/'+name+'.webp', [__dirname+'/art/'+name+'.webp', 'image/webp']
 ]));
 artwork.set('/art/credits.html', [__dirname+'/art/credits.html', 'text/html; charset=utf-8']);
-let cpuWorkerBody=null;
-function serveCpuWorker(req,res){
-  if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{Allow:'GET, HEAD'});return res.end()}
-  try{
-    if(!cpuWorkerBody){
-      const {buildCpuBundle}=require('./cpu-web-bundle');
-      const read=name=>fs.readFileSync(__dirname+'/'+name,'utf8');
-      cpuWorkerBody=buildCpuBundle({server:read('server.js'),bots:read('bot-ai.js'),squads:read('squad-ai.js')});
-    }
-    res.setHeader('Content-Type','application/javascript; charset=utf-8');
-    res.setHeader('Cache-Control','no-cache');
-    res.setHeader('Content-Length',Buffer.byteLength(cpuWorkerBody));
-    res.end(req.method==='HEAD'?undefined:cpuWorkerBody);
-  }catch(error){
-    console.error('CPU worker bundle unavailable:',error.message);
-    res.writeHead(500);res.end();
-  }
-}
 const server=http.createServer((req,res)=>{
   const route=req.url.split('?')[0];
-  if(route==='/conquest-cpu-worker.js')return serveCpuWorker(req,res);
   const file=route==='/' ? [__dirname+'/index.html','text/html; charset=utf-8'] : artwork.get(route);
   if(!file){res.writeHead(404);return res.end();}
   if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}
   fs.readFile(file[0],(err,body)=>{
     if(err){res.writeHead(500);return res.end();}
     res.setHeader('Content-Type',file[1]);
-    res.setHeader('Cache-Control',file[1].startsWith('image/')?'public, max-age=3600':'no-cache');
+    res.setHeader('Cache-Control',file[1]==='image/webp'?'public, max-age=3600':'no-cache');
     res.setHeader('Content-Length',body.length);
     res.end(req.method==='HEAD'?undefined:body);
   });
 });
-const wss=new WebSocketServer({server,maxPayload:2048});
-/* BEGIN PORTABLE BATTLE */
-const players=new Map(), arrows=[], W=4800;const terrain=[[0,58],[360,58],[465,58],[535,65],[626,84],[719,120],[795,132],[874,124],[944,97],[1030,65],[1120,46],[1230,44],[1305,57],[1360,82],[1415,99],[1555,99],[1645,129],[1740,155],[1850,179],[1960,181],[2045,161],[2125,127],[2220,84],[2295,62],[2385,58],[2455,64],[2545,62],[2625,85],[2700,112],[2795,146],[2910,178],[3000,164],[3090,135],[3160,108],[3245,99],[3385,99],[3450,81],[3540,54],[3645,46],[3735,62],[3830,96],[3900,126],[3990,137],[4090,120],[4175,92],[4260,62],[4335,58],[4440,58],[4800,58]];const floorIndex=new Uint8Array(W+1);
+const wss=new WebSocketServer({server,maxPayload:2048});const players=new Map(), arrows=[], W=4800;const terrain=[[0,58],[360,58],[465,58],[535,65],[626,84],[719,120],[795,132],[874,124],[944,97],[1030,65],[1120,46],[1230,44],[1305,57],[1360,82],[1415,99],[1555,99],[1645,129],[1740,155],[1850,179],[1960,181],[2045,161],[2125,127],[2220,84],[2295,62],[2385,58],[2455,64],[2545,62],[2625,85],[2700,112],[2795,146],[2910,178],[3000,164],[3090,135],[3160,108],[3245,99],[3385,99],[3450,81],[3540,54],[3645,46],[3735,62],[3830,96],[3900,126],[3990,137],[4090,120],[4175,92],[4260,62],[4335,58],[4440,58],[4800,58]];const floorIndex=new Uint8Array(W+1);
 for(let x=0,j=1;x<=W;x++){
  while(j<terrain.length-1&&x>terrain[j][0])j++;
  floorIndex[x]=j;
@@ -788,16 +766,13 @@ p.stagger=.14;p.staggerDir=-p.face}q.vy=Math.max(q.vy,guard?[0,52,92][p.power]:l
  if(resolveArrowImpact(a,ox,oy)||arrowWatchHit(a,ox,oy)||a.life<=0||a.y<floorAt(a.x)||a.x<0||a.x>W)arrows.splice(j,1);
 }
 const bodies=[...players.values()].filter(p=>!p.dead&&p.chosen);chooseBodyPasses(bodies);function shiftBody(p,dx){const nx=gateLimit(p,Math.max(25,Math.min(W-25,p.x+dx)));if(floorAt(nx)>p.y+5)return 0;const moved=nx-p.x;p.x=nx;return moved}for(let pass=0;pass<3;pass++)for(let a=0;a<bodies.length;a++)for(let b=a+1;b<bodies.length;b++){const p=bodies[a],q=bodies[b],dx=q.x-p.x,dy=q.y-p.y;if(!sharesBodyLayer(p,q)||battleTick<(p.bodyPassUntil||0)||battleTick<(q.bodyPassUntil||0))continue;const hostile=p.team!==q.team||p.team===undefined,span=bodySpacing(p,q);if(Math.abs(dy)>54||Math.abs(dx)>=span||p.down>.35||q.down>.35)continue;const sign=dx>=0?1:-1,overlap=span-Math.abs(dx),pm=p.mounted?.22:p.block?.45:1,qm=q.mounted?.22:q.block?.45:1;const breakthrough=hostile&&p.mounted!==q.mounted&&((p.mounted&&p.team!==undefined)||(q.mounted&&q.team!==undefined));const mp=breakthrough?0:shiftBody(p,-sign*overlap*pm/(pm+qm)),mq=breakthrough?0:shiftBody(q,sign*overlap*qm/(pm+qm));const remaining=Math.max(0,overlap-Math.abs(mp)-Math.abs(mq));if(remaining&&!breakthrough){if(Math.abs(mp)<Math.abs(mq))shiftBody(q,sign*remaining);else shiftBody(p,-sign*remaining)}if(pass===0){const closing=((p.vx+p.knock)-(q.vx+q.knock))*sign;if(closing>0){if(hostile&&closing>170&&!p.mounted&&!q.mounted){for(const [v,d] of [[p,-sign],[q,sign]])if(battleTick-(v.lastBodyShock||-100)>12){v.lastBodyShock=battleTick;v.impactSeq=(v.impactSeq||0)+1;v.impact=.16;v.impactDir=d;v.impactStrength=Math.min(.55,closing/650);v.impactGuard=!!v.block}}const impulse=closing*(breakthrough?.12:.48);p.vx-=sign*impulse*pm;q.vx+=sign*impulse*qm;if(hostile&&p.mounted!==q.mounted&&closing>135){const rider=p.mounted?p:q,foot=p.mounted?q:p,dir=p.mounted?sign:-sign;if(rider.vx*dir>70&&battleTick-(foot.lastHorseImpact||-100)>24){foot.lastHorseImpact=battleTick;foot.knock+=dir*Math.min(240,closing*.65);foot.stagger=Math.max(foot.stagger||0,.32);foot.staggerDir=dir;foot.impactSeq=(foot.impactSeq||0)+1;foot.impact=.32;foot.impactDir=dir;foot.impactStrength=Math.min(1,closing/420);foot.impactGuard=!!foot.block;foot.vy=Math.max(foot.vy,closing*.12);rider.vx*=foot.block?.75:.94;if(foot.role==='spearman'&&foot.face===-dir&&foot.attack&&rider.horse)hurtHorse(rider.horse,18,-dir)}}if(p.knock*sign>0){q.knock+=p.knock*.22;p.knock*=.65}if(q.knock*sign<0){p.knock+=q.knock*.22;q.knock*=.65}}}}for(const p of bodies){const floor=floorAt(p.x);if(p.y<floor){p.y=floor;p.vy=Math.max(0,p.vy)}}for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined&&!horses[j].hp&&horses[j].dead<=0)horses.splice(j,1);for(const h of horses){h.hit=Math.max(0,(h.hit||0)-dt);if(!h.hp){h.dead-=dt;if(h.dead<=0&&h.team!==undefined)continue;if(h.dead<=0){h.x= h.id==='horse-0'?900:3500;h.y=floorAt(h.x);h.hp=100;h.dead=0;h.vx=0}continue}if(h.rider&&![...players.values()].some(p=>p.id===h.rider&&p.mounted&&!p.dead)){h.rider=null}if(!h.rider){const nx=Math.max(25,Math.min(W-25,h.x+h.vx*dt));if(Math.abs(floorAt(nx)-h.y)<20)h.x=nx;h.y=floorAt(h.x);h.vx*=Math.exp(-3*dt)}}const roster=[...players.values()].filter(p=>p.chosen);
- const sentAt=()=>Math.round(typeof performance==='object'?performance.now():Date.now());
  const arenaRoster=roster.filter(p=>p.team===undefined).map(wirePlayer);
- const msg=JSON.stringify({tick:battleTick,sentAt:sentAt(),horses:horses.filter(h=>h.team===undefined),arrows:arrows.filter(a=>a.team===undefined),wounds:wounds.filter(a=>a.team===undefined),players:arenaRoster});
+ const msg=JSON.stringify({horses:horses.filter(h=>h.team===undefined),arrows:arrows.filter(a=>a.team===undefined),wounds:wounds.filter(a=>a.team===undefined),players:arenaRoster});
  for(const ws of players.keys())if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(msg);
  if(commanders.size){
   const count=[0,0],warPlayers=[];
   for(const p of roster)if(p.team!==undefined){if(!p.dead)count[p.team]++;warPlayers.push(wirePlayer(p));}
-  const warFrame={sentAt:sentAt(),horses:horses.filter(h=>h.team!==undefined),players:warPlayers,arrows:arrows.filter(a=>a.team!==undefined),wounds:wounds.filter(a=>a.team!==undefined)};
+  const warFrame={horses:horses.filter(h=>h.team!==undefined),players:warPlayers,arrows:arrows.filter(a=>a.team!==undefined),wounds:wounds.filter(a=>a.team!==undefined)};
   for(const [ws,c] of commanders)if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(JSON.stringify({...warFrame,war:{team:c.team,count:count[c.team],cap:ARMY_CAP,gold:Math.floor(c.gold),order:c.order,castles,outposts,tick:battleTick,victory,cpu:commanders.has(cpuKey),ready:commanders.size===2}}));
  }
-},1000/30);
-/* END PORTABLE BATTLE */
-server.listen(process.env.PORT||3000,'0.0.0.0');
+},1000/30);server.listen(process.env.PORT||3000,'0.0.0.0');
