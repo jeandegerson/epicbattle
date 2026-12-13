@@ -32,7 +32,7 @@ function move(a,p,axis,pass=false){
 test('ordinary contact keeps the fighters ordered, but deliberate passing works against allies and enemies',()=>{
  for(const team of [0,1])for(const roles of [['knight','knight'],['spearman','cavalry'],['archer','archer']]){
   for(const intent of [false,true]){
-   if(!intent&&team===1&&roles[1]==='cavalry')continue; // existing momentum breakthrough
+   if(!intent&&roles[1]==='cavalry')continue; // friendly mounted lane or existing enemy breakthrough
    const a=game();a.outposts.forEach(t=>t.hp=0);
    const p=a.deploy(0,roles[0],2300),q=a.deploy(team,roles[1],2375);
    move(a,p,.76,intent);move(a,q,0);
