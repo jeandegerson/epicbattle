@@ -17,7 +17,7 @@ function game(){
    if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
    return require(mod.startsWith('./')?path.join(root,mod):mod);
   }});
- vm.runInContext(source+'\n globalThis.api={players,commanders,castles,outposts,arrows,wounds,minds,horses,spawn,floorAt,armyDecision,resolveArrowImpact,tryAxeParry,axeBatterShield,wirePlayer};',ctx);
+ vm.runInContext(source+'\n globalThis.api={players,commanders,castles,outposts,arrows,wounds,minds,horses,spawn,floorAt,armyDecision,resolveArrowImpact,tryAxeParry,axeBatterShield,wirePlayer,reactToMissile};',ctx);
  const api=ctx.api;
  api.outposts.forEach(t=>t.hp=0);
  for(const c of api.castles)c.towers=[];
@@ -163,4 +163,80 @@ test('a broken shield uses a shieldless torso fragment without losing the knight
  pieces.length=0;
  paint({role:'knight',team:1,shieldBroken:true});assert.deepEqual(pieces.map(a=>a[0]),['archer-body','knight-head']);
  assert.equal(pieces[0].at(-1),1);
+});
+
+test('server snapshots keep the shield arrow after lowering guard and keep body arrows through death',()=>{
+ const a=game(),p=a.unit();
+ a.fire(p);a.tick(3);
+ const shield=a.wirePlayer(p).shieldArrows;
+ assert.equal(shield.length,1);assert.ok(shield[0].every(Number.isFinite));
+ assert.equal(a.wirePlayer(p).bodyArrows,undefined);
+ p.input.block=false;a.tick();
+ assert.equal(a.wirePlayer(p).shieldArrows,shield);
+ p.hp=18;a.fire(p,{side:-1});a.tick(4);
+ assert.ok(p.dead);assert.equal(a.wirePlayer(p).bodyArrows.length,1);
+ assert.equal(a.wirePlayer(p).shieldArrows.length,1);
+ a.spawn(p);
+ assert.equal(a.wirePlayer(p).shieldArrows,undefined);
+ assert.equal(a.wirePlayer(p).bodyArrows,undefined);
+});
+test('a staggered shield holds several arrows, capped at four, and drops them when broken',()=>{
+ const a=game(),p=a.unit();
+ for(let i=0;i<7;i++){p.st=100;a.fire(p,{height:30+i});a.tick(3);}
+ assert.equal(p.hp,100);
+ assert.equal(a.wirePlayer(p).shieldArrows.length,4);
+ for(let i=0;i<3;i++)a.axeBatterShield({role:'axeman',power:2},p,true);
+ assert.equal(a.wirePlayer(p).shieldArrows,undefined);
+});
+
+for(const face of [1,-1])test('an alert lancer guards the rider while advancing, facing '+face,()=>{
+ const a=game(),p=a.unit({team:0,block:false,face});
+ p.unit='cavalry';const horse={id:'horse',team:0,x:p.x,y:p.y,face,hp:100,vx:0,rider:p.id};
+ a.horses.push(horse);Object.assign(p,{mounted:true,horse,vx:face*140});
+ a.commanders.set({},{});a.commanders.set({},{});
+ a.fire(p,{distance:150,team:1,height:103,vy:-32});
+ const mind=require('../bot-ai').createMind(()=>.18,1);
+ for(let i=0;i<6;i++){
+  p.input=a.armyDecision(p,[p],[],a.arrows,mind);
+  if(!i)assert.ok(p.input.block&&p.input.axis*face>0);
+  a.tick();
+ }
+ assert.equal(p.hitZone,'shield');assert.equal(p.hp,100);
+ assert.equal(a.wirePlayer(p).shieldArrows.length,1);
+ a.fire(p,{distance:130,team:1,height:45});
+ for(let i=0;i<6;i++){p.input=a.armyDecision(p,[p],[],a.arrows,mind);a.tick();}
+ assert.equal(horse.hp,76);assert.equal(horse.bodyArrows.length,1);
+});
+
+test('foot units sometimes duck an overhead arrow, but low shots still hit',()=>{
+ for(const role of ['archer','spearman','axeman','standard']){
+  const a=game(),p=a.unit({role,team:0,block:false});p.unit=role;
+  a.commanders.set({},{});a.commanders.set({},{});
+  const mind=require('../bot-ai').createMind(()=>.12,1),start=p.hp;
+  a.fire(p,{side:-1,distance:145,team:1,height:70,vy:0});
+  for(let i=0;i<7;i++){
+   p.input=a.armyDecision(p,[p],[],a.arrows,mind);
+   assert.ok(p.input.crouch,role);
+   a.tick();
+  }
+  assert.equal(p.hp,start);
+  assert.equal(p.bodyArrows,undefined);
+  mind.missileReady=0;mind.missileReaction=null;
+  a.arrows.length=0;p.crouch=false;
+  a.fire(p,{side:-1,distance:135,team:1,height:38});
+  assert.equal(a.armyDecision(p,[p],[],a.arrows,mind).crouch,undefined);
+  for(let i=0;i<7;i++){p.input={};a.tick();}
+  assert.equal(p.hp,start-24);assert.equal(p.bodyArrows.length,1);
+ }
+});
+test('one missed reaction is not retried every frame and an active attack is not cancelled',()=>{
+ const a=game(),p=a.unit({role:'spearman',team:0,block:false});p.unit='spearman';
+ a.commanders.set({},{});a.commanders.set({},{});
+ let rolls=0;const mind=require('../bot-ai').createMind(()=>{rolls++;return .99},1);
+ a.fire(p,{distance:140,team:1,height:70});
+ rolls=0;
+ p.attack=.2;assert.ok(!a.reactToMissile(p,a.arrows,mind)?.crouch);assert.equal(rolls,0);
+ p.attack=0;
+ for(let i=0;i<3;i++)assert.ok(!a.reactToMissile(p,a.arrows,mind)?.crouch);
+ assert.equal(rolls,1);
 });

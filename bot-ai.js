@@ -134,8 +134,8 @@ function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
   }
   if(refreshed&&!p.charging&&m.now>=m.counterAt&&p.face===dir&&p.st>18){
     const guardChance=profile.defence+(m.chargeRead>.35?.13:0)+wariness*.10;
-    if(incoming&&incoming.dir===p.face&&r()<guardChance){
-      set(archer||unshielded?'duck':'catch',incoming.t+.11,{intercept:incoming});
+    if(incoming&&incoming.dir===p.face&&!archer&&!spear&&!unshielded&&p.role!=='axeman'&&r()<guardChance){
+      set('catch',incoming.t+.11,{intercept:incoming});
       m.counterAt=m.now+.32;
     }else if(atRisk&&r()<guardChance&&m.mode!=='catch'){
       set(archer||unshielded?'give ground':r()<.73-wariness*.07?'brace':'give ground',duration(r,.14,.31));
@@ -199,7 +199,6 @@ function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
       break;
     case 'cross': axis=p.face;break;
     case 'brace': block=true;axis=gap>high?dir*.47:0;break;
-    case 'duck': return {crouch:true};
     case 'catch':
       if(m.intercept&&m.now<=m.intercept.arrives+.11){
         block=true;axis=dir*.35;
