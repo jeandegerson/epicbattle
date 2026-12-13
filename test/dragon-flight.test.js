@@ -100,8 +100,10 @@ test('flight never advances the walking cycle, even at full horizontal speed',()
 test('airborne turn leads with the head while the hips and tail follow, with a broad wing fan through the turn',()=>{
  const {pose,turn,project}=visualRig();
  const d={x:0,y:120,vx:120,vy:0,face:1},base=pose(d,0,0);
- turn(d,1/60,1);d.face=-1;
- for(let i=0;i<16;i++)turn(d,1/60,1);
+ const before=project(base,turn(d,1/60,1));d.face=-1;
+ const first=project(base,turn(d,1/60,1));
+ assert.ok(Math.abs(before[16][0]-first[16][0])<12);
+ for(let i=0;i<15;i++)turn(d,1/60,1);
  const v=turn(d,1/60,1),a=project(base,v);
  assert.ok(v.head<0&&v.body>v.head+.35&&v.tail>v.hips);
  assert.ok(Math.abs(a[16][0]-a[22][0])>140);
