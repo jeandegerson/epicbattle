@@ -242,3 +242,47 @@ test('a single nearby archer prompts a ground backstep, not a panic takeoff',()=
  for(let i=0;i<23;i++){a.step();assert.ok(a.p.grounded);assert.ok(['walk','gather'].includes(a.p.dragonMode));}
  assert.ok(a.p.x<980);
 });
+
+for(const face of [1,-1])test('an exposed giant is attacked rather than passed over, facing '+face,()=>{
+ const a=arena(),p=a.p;
+ Object.assign(p,{x:2300,y:188,vx:face*110,vy:0,face,dragonMode:'travel'});
+ const giant={id:'giant',team:1,unit:'giant',role:'giant',hp:430,x:2300+face*260,y:60,vx:-face*79,grounded:true,giantPhase:'walk'};
+ const archer={id:'archer',team:1,unit:'archer',role:'archer',hp:75,x:2300+face*293,y:60,vx:0};
+ a.c.players.set(giant.id,giant);a.c.players.set(archer.id,archer);
+ a.step();
+ assert.equal(p.dragonTarget,giant.id);
+ const phases=new Set([p.dragonMode]);
+ for(let i=0;i<190&&giant.hp===430;i++){
+  giant.x-=face*79/30;a.step();phases.add(p.dragonMode);
+ }
+ assert.ok(phases.has('gather')&&phases.has('breath'),JSON.stringify([...phases]));
+ assert.ok(giant.hp<430&&giant.burn>0,'the breath actually connects with the moving giant');
+});
+test('a dragon lifts out of a giant’s impending stomp and circles back',()=>{
+ const a=arena(),p=a.p;
+ Object.assign(p,{x:2200,y:60,vx:30,vy:0,face:1,dragonMode:'walk'});
+ const giant={id:'giant',team:1,unit:'giant',role:'giant',hp:430,x:2328,y:60,vx:0,grounded:true,giantPhase:'stomp',giantAge:.38};
+ a.c.players.set(giant.id,giant);
+ a.step();assert.equal(p.dragonMode,'peel');
+ assert.equal(p.dragonEscape,-1);
+ let rose=false; const phases=new Set();
+ for(let i=0;i<220&&giant.hp===430;i++){a.step();if(p.y>130)rose=true;phases.add(p.dragonMode);}
+ assert.ok(rose&&phases.has('breath'));
+ assert.ok(giant.hp<430,'taking flight does not abandon the matchup');
+});
+test('an enemy giant outside a castle gate is a priority, but a closed gate protects one inside',()=>{
+ const atGate=(x)=>{
+  const a=arena({gate:360});
+  Object.assign(a.p,{x:4216,y:119,vx:20,vy:0,face:1,dragonMode:'swoop'});
+  const giant={id:'giant',team:1,unit:'giant',role:'giant',hp:430,x,y:60,vx:0,grounded:true,giantPhase:'walk'};
+  a.c.players.set(giant.id,giant);
+  return {a,giant};
+ };
+ const exposed=atGate(4390);
+ for(let i=0;i<95&&exposed.giant.hp===430;i++)exposed.a.step();
+ assert.ok(exposed.giant.hp<430);
+ const screened=atGate(4491);
+ for(let i=0;i<102;i++)screened.a.step();
+ assert.equal(screened.giant.hp,430);
+ assert.ok(screened.a.c.castles[1].gate<360);
+});

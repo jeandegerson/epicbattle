@@ -539,6 +539,9 @@ function dragonTick(p){
  p.stagger=Math.max(0,(p.stagger||0)-dt);
  const enemyTeam=1-p.team,dir=p.team===0?1:-1,c=castles[enemyTeam];
  const foes=[];let q=null,gap=Infinity;
+ const giant=e=>e?.unit==='giant';
+ const flameHeight=e=>giant(e)?102:34;
+ const screened=e=>c.gate>0&&(e.x-c.door)*dir>8&&(p.x-c.door)*dir<0;
  for(const foe of players.values()){
   if(foe.team===enemyTeam&&!foe.dead&&Math.abs(foe.x-p.x)<900)foes.push(foe);
  }
@@ -548,8 +551,12 @@ function dragonTick(p){
   const allies=foes.reduce((count,next)=>count+(next!==foe&&Math.abs(next.x-foe.x)<115&&Math.abs(next.y-foe.y)<65?1:0),0);
   // A worthwhile pass hits a cluster, or relieves pressure from an archer.
   // Keep a target through close crossings rather than twitch between units.
-  const score=distance+ (airborne?160:0)-(foe.id===p.dragonTarget?56:0)
-    -(foe.role==='archer'?58:0)-Math.min(3,allies)*52+(foe.burn>1.1?43:0)+(foe.inv?65:0);
+  // A giant is not just another infantryman. Intercept it before it
+  // reaches our line, but don't chase an unreachable one behind masonry.
+  const heavy=giant(foe)&&!foe.inv&&!screened(foe)&&distance<600?
+   Math.max(0,211-distance*.26)+(foe.giantPhase==='stomp'?30:0):0;
+  const score=distance+(airborne?160:0)-(foe.id===p.dragonTarget?56:0)
+    -(foe.role==='archer'?58:0)-Math.min(3,allies)*52-heavy+(foe.burn>1.1?43:0)+(foe.inv?65:0);
   if(score<gap){gap=score;q=foe}
  }
  p.dragonTarget=q?.id;
@@ -559,29 +566,34 @@ function dragonTick(p){
  const gateRange=Math.abs(c.door-p.x);
  // Exposed troops on our side of a closed gate are a more immediate
  // opportunity than the masonry. Still target the gate if it screens them.
- const screened=e=>c.gate>0&&(e.x-c.door)*dir>8&&(p.x-c.door)*dir<0;
  const exposed=e=>!screened(e)&&!e.inv&&(e.burn||0)<=1.1&&e.y-floorAt(e.x)<100;
  const tower=typeof outposts==='undefined'?null:outposts[enemyTeam];
  const structureNear=c.gate>0&&gateRange<355||tower?.hp&&Math.abs(tower.x-p.x)<350;
- const fieldTarget=!structureNear?null:q&&exposed(q)&&Math.abs(q.x-p.x)<277?q:foes.reduce((best,e)=>{
+ const fieldTarget=!structureNear?null:q&&exposed(q)&&Math.abs(q.x-p.x)<(giant(q)?334:277)?q:foes.reduce((best,e)=>{
   const distance=Math.abs(e.x-p.x);
-  return exposed(e)&&distance>83&&distance<235&&(!best||distance<Math.abs(best.x-p.x))?e:best;
+  return exposed(e)&&distance>83&&distance<(giant(e)?313:235)&&
+   (!best||distance-(giant(e)?111:0)<Math.abs(best.x-p.x)-(giant(best)?111:0))?e:best;
  },null);
  const siege=!fieldTarget&&c.gate>0&&gateRange<355&&(!q||screened(q)||gateRange<Math.abs(q.x-p.x)+45);
  const watch=!fieldTarget&&!!(tower?.hp&&Math.abs(tower.x-p.x)<350&&(!q||Math.abs(tower.x-p.x)<Math.abs(q.x-p.x)+58));
  if(fieldTarget){q=fieldTarget;p.dragonTarget=q.id;}
  const target=siege?c.door:watch?tower.x:q?q.x+(underVolley?dragonClamp((q.vx||0)*.19,-34,34):dragonClamp((q.vx||0)*.24,-52,52)):c.door+dir*(c.gate<=0?140:0);
  const dx=target-p.x,dist=Math.abs(dx),attackDir=Math.sign(dx)||p.face||dir;
+ const huntGiant=giant(q)&&!siege&&!watch&&!screened(q);
  const perch=c.gate<=0&&!q&&Math.abs(dx)<105;
  let mode=p.dragonMode||'travel',age=p.dragonAge||0;
  p.fire=0;
  // Judge the ground beneath us, not our altitude: the same defenders
  // should also make us reconsider landing before we reach their weapons.
- let meleeCount=0,archersNear=0,front=false,back=false,hazard=0,immediate=false;
+ let meleeCount=0,archersNear=0,front=false,back=false,hazard=0,immediate=false,giantNear=false;
  for(const e of foes){
   if(screened(e)||e.unit==='dragon'||e.down>.35||Math.abs(e.y-ground)>76)continue;
   const offset=e.x-p.x,distance=Math.abs(offset),side=Math.sign(offset)||attackDir;
   if(e.role==='archer'){if(distance<290)archersNear++;continue;}
+  if(giant(e)&&distance<217){
+   giantNear=true;hazard+=side*(227-distance)*1.4;
+   if(distance<91||e.giantPhase==='stomp'&&(e.giantAge||0)<.68&&distance<151)immediate=true;
+  }
   if(distance<165){meleeCount++;if(side===attackDir)front=true;else back=true;hazard+=side*(170-distance);}
   const closing=(p.vx-(e.vx||0))*side;
   if(distance<66||(e.attack||e.charging)&&distance<(e.unit==='cavalry'?174:e.role==='spearman'?142:108)
@@ -589,7 +601,7 @@ function dragonTick(p){
    immediate=true;hazard+=side*140;
   }
  }
- const groundSafe=!immediate&&meleeCount<3&&!(front&&back)&&archersNear<2&&!underVolley;
+ const groundSafe=!immediate&&!giantNear&&meleeCount<3&&!(front&&back)&&archersNear<2&&!underVolley;
  const lightRangedPressure=!!q&&archersOnApproach<=1&&foes.length<=2;
  const takeOff=()=>{mode='peel';age=0;p.dragonEscape=-(Math.sign(hazard)||attackDir);p.dragonLandAfter=battleTick+75;};
  if(!groundSafe&&(mode==='walk'||mode==='land'||p.dragonLandedAttack&&(mode==='gather'||mode==='breath'))){
@@ -625,12 +637,13 @@ function dragonTick(p){
  if(mode!=='gather'&&mode!=='breath'&&mode!=='recover'&&mode!=='peel'&&mode!=='evade'){
   const onFoot=height<2&&p.vy<=0;
   const mayLand=groundSafe&&battleTick>=(p.dragonLandAfter||0);
-  const descend=!onFoot&&mayLand&&(mode==='land'||perch||dist>255&&dist<445&&!foes.some(e=>e.role==='archer'&&!screened(e)));
+  const descend=!huntGiant&&!onFoot&&mayLand&&(mode==='land'||perch||dist>255&&dist<445&&!foes.some(e=>e.role==='archer'&&!screened(e)));
   const lowTarget=siege||watch||(q&&!screened(q)&&(q.y-floorAt(q.x))<100);
   const expectedGap=dist-dragonClamp((p.vx||0)*attackDir*.16,-28,38);
-  const canBegin=siege||watch||underVolley?dist>100&&dist<218&&height<124:
-   q&&dist>86&&dist<253&&expectedGap>72&&expectedGap<225
-    &&p.y-q.y>-54&&(p.y-q.y<124||(p.vy||0)<-60&&p.y-q.y<172);
+  const verticalGap=q?p.y-q.y-(huntGiant?43:0):Infinity;
+  const canBegin=siege||watch||underVolley&&!huntGiant?dist>100&&dist<218&&height<124:
+   q&&dist>(huntGiant?98:86)&&dist<(huntGiant?274:253)&&expectedGap>(huntGiant?86:72)&&expectedGap<(huntGiant?246:225)
+    &&verticalGap>(huntGiant?-108:-54)&&(verticalGap<124||(p.vy||0)<-60&&verticalGap<172);
   if(!descend&&lowTarget&&canBegin&&(mode!=='walk'||onFoot)&&battleTick>=(p.dragonNext||0)){
    mode='gather';age=0;p.dragonAim=attackDir;p.dragonLandedAttack=onFoot;
    p.dragonFireTarget=siege||watch?null:q?.id;p.dragonWatch=watch;p.dragonBreathPitch=.58;p.dragonPassPressured=underVolley;
@@ -660,8 +673,8 @@ function dragonTick(p){
   let aimX=p.dragonFireTarget===null?(p.dragonWatch&&tower?tower.x:c.door):p.x+aim*175;
   if(p.dragonFireTarget){
    const lead=e=>e.x+dragonClamp((e.vx||0)*(carefulPass?.10:mode==='gather'?.16:.085),-29,29);
-   const fits=e=>!screened(e)&&aim*(lead(e)-p.x)>66&&aim*(lead(e)-p.x)<241
-    &&e.y-p.y<55&&p.y-e.y<183;
+   const fits=e=>!screened(e)&&aim*(lead(e)-p.x)>66&&aim*(lead(e)-p.x)<(giant(e)?265:241)
+    &&e.y-p.y<55&&p.y-e.y<(giant(e)?229:183);
    focus=foes.find(e=>e.id===p.dragonFireTarget&&fits(e));
    // Do not turn a visible wind-up around. If the selected enemy slipped
    // behind it, aim at another exposed enemy in the same sweep.
@@ -670,7 +683,7 @@ function dragonTick(p){
   }
   fireDepth=Math.max(0,aim*(aimX-p.x));
   if(fireDepth>64){
-   const targetY=focus?focus.y+34:p.dragonWatch&&tower?floorAt(tower.x)+83:floorAt(c.door)+59;
+   const targetY=focus?focus.y+flameHeight(focus):p.dragonWatch&&tower?floorAt(tower.x)+83:floorAt(c.door)+59;
    const wanted=dragonClamp(Math.atan2(p.y+48-targetY,Math.max(28,fireDepth-59)),p.dragonLandedAttack?-.61:.11,1.30);
    const pitch=p.dragonBreathPitch??.58;
    p.dragonBreathPitch=pitch+(wanted-pitch)*Math.min(1,dt*(mode==='gather'?16:5));
@@ -688,15 +701,20 @@ function dragonTick(p){
     p.dragonWatchHit=true;watchHit(tower,31);
    }
    for(const e of foes){
-    if(e.dead||p.dragonScorched.has(e.id))continue;
+    if(e.dead||p.dragonScorched.has(e.id)||giant(e)&&(e.inv||screened(e)))continue;
     const d=(e.x-p.x)*aim;
-    if(d<53||d>218)continue;
+    if(d<53||d>(giant(e)?239:218))continue;
     const angle=dragonClamp(p.dragonBreathPitch??.58,p.dragonLandedAttack?-.61:.11,1.30);
-    const along=(d-59)*Math.cos(angle)+(p.y+48-e.y-35)*Math.sin(angle);
-    const off=(p.y+48-e.y-35)*Math.cos(angle)-(d-59)*Math.sin(angle);
-    if(along<4||along>156||Math.abs(off)>27+Math.max(0,along)*.22)continue;
+    const cos=Math.cos(angle),sin=Math.sin(angle);
+    // The plume can meet a giant's head, chest or legs. It doesn't
+    // have to cross the single low infantry hit point.
+    const hit=(giant(e)?[102,145,49]:[35]).find(y=>{
+     const dy=p.y+48-e.y-y,along=(d-59)*cos+dy*sin,off=dy*cos-(d-59)*sin;
+     return along>=4&&along<=(giant(e)?174:156)&&Math.abs(off)<=27+Math.max(0,along)*.22;
+    });
+    if(hit===undefined)continue;
     p.dragonScorched.add(e.id);
-    applyDamage(e,e.block?7:honoredDamage(16,p.honor),e.x,e.y+35,aim,!!e.block,false,p);
+    applyDamage(e,e.block?7:honoredDamage(16,p.honor),e.x,e.y+hit,aim,!!e.block,false,p);
     e.burn=Math.max(e.burn||0,e.block?2.5:5.5);
     e.burnOwner=p.id;e.burnTeam=p.team;e.burnNext=battleTick+12;
     e.impact=.35;e.impactDir=aim;e.impactStrength=.7;
@@ -708,7 +726,7 @@ function dragonTick(p){
  const groundedAttack=p.dragonLandedAttack&&(mode==='gather'||mode==='breath');
  const climb=mode==='recover'||mode==='peel'||mode==='evade',brake=mode==='gather'||mode==='breath';
  const passHeight=(foe,base)=>foe?Math.max(16,base+dragonClamp((foe.y-ground)*.55,-40,52)):base;
- const targetHeight=mode==='land'||mode==='walk'||groundedAttack?0:mode==='swoop'?passHeight(siege||watch||dist>252||underVolley?null:q,underVolley?25:48):brake?passHeight(carefulPass?null:focus,39):mode==='evade'?232:climb?168:146;
+ const targetHeight=mode==='land'||mode==='walk'||groundedAttack?0:mode==='swoop'?passHeight(siege||watch||dist>252||underVolley?null:q,huntGiant?94:underVolley?25:48):brake?passHeight(carefulPass&&!giant(focus)?null:focus,giant(focus)?88:39):mode==='evade'?232:climb?168:146;
  const ahead=floorAt(dragonClamp(p.x+(p.vx||0)*.24,55,W-55));
  const targetY=ground+targetHeight+Math.max(0,ahead-ground)*.68;
  const goal=mode==='walk'?(perch&&!watch?dragonClamp(dx*1.35,-74,74):attackDir*dragonClamp((dist-154)*1.5,-95,129)):
