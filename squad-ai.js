@@ -1,6 +1,6 @@
 'use strict';
 
-const ARMY_CAP=14;
+const ARMY_CAP=25;
 const RECRUIT_COSTS=Object.freeze({knight:30,archer:25,spearman:30,standard:40,cavalry:90,dragon:200,axeman:45,giant:180});
 
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));

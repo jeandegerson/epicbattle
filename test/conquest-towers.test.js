@@ -16,28 +16,28 @@ function game(){
    if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
    return require(mod.startsWith('./')?path.join(root,mod):mod);
   }});
- vm.runInContext(script+'\n globalThis.api={players,castles,outposts,commanders,recruit,arrows,resetConquest,floorAt,fireTower,watchHit,resolveWatchStrikes,arrowWatchHit};',ctx);
+ vm.runInContext(script+'\n globalThis.api={players,castles,outposts,commanders,recruit,arrows,resetConquest,floorAt,fireTower,watchHit,nearestEnemyWatch,resolveWatchStrikes,arrowWatchHit};',ctx);
  const a=ctx.api,command=[{team:0,gold:900},{team:1,gold:900}];
  command.forEach(c=>a.commanders.set({},c));
  return {...a,tick(n=1){while(n--){clock+=1000/30;step()}},deploy(t,role,x){
   a.recruit(command[t],role);const p=[...a.players.values()].at(-1);p.x=x;p.y=a.floorAt(x);p.inv=0;return p;
  }};
 }
-test('all six towers have two distinct garrison archers, not recruited units',()=>{
+test('all eight towers have two distinct garrison archers, not recruited units',()=>{
  const a=game();
- assert.deepEqual(Array.from(a.outposts,t=>t.team),[0,1]);
- assert.deepEqual(Array.from(a.outposts,t=>t.x),[1490,3310]);
+ assert.deepEqual(Array.from(a.outposts,t=>t.team),[0,1,0,1]);
+ assert.deepEqual(Array.from(a.outposts,t=>t.x),[1850,2950,1155,3645]);
  const ids=new Set();
  for(const [t,c] of a.castles.entries()){
   assert.equal(c.towers.length,2);
   assert.ok(c.towers[0].x<c.door&&c.towers[1].x>c.door);
-  for(const tower of [...c.towers,a.outposts[t]]){
+  for(const tower of [...c.towers,...a.outposts.filter(q=>q.team===t)]){
    assert.equal(tower.archers.length,2);
    assert.ok(tower.archers[0].x!==tower.archers[1].x);
    for(const archer of tower.archers){assert.equal(archer.team,t);ids.add(archer.id);}
   }
  }
- assert.equal(ids.size,12);
+ assert.equal(ids.size,16);
  assert.equal(a.players.size,0);
 });
 test('both archers in both castle towers actually shoot, with staggered timing',()=>{
@@ -94,7 +94,7 @@ test('tower and castle foundations are level in both views and shared simulation
  const a=game(),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const extract=s=>JSON.parse(s.match(/const terrain=(\[\[.*?\]\]);/)[1]);
  assert.deepEqual(extract(html),extract(script));
- for(const [x,radius] of [[1490,65],[3310,65],[360,100],[4440,100]])
+ for(const [x,radius] of [...a.outposts.map(t=>[t.x,65]),[360,100],[4440,100]])
   for(let v=x-radius;v<=x+radius;v+=10)assert.equal(a.floorAt(v),a.floorAt(x),'level at '+v);
 });
 
@@ -112,4 +112,33 @@ test('arrows chip a stone checkpoint rather than doing full impact',()=>{
  const shot={team:0,x:t.x,y:a.floorAt(t.x)+100,damage:29};
  assert.ok(a.arrowWatchHit(shot,t.x-48,shot.y));
  assert.equal(t.hp,t.max-3);
+});
+
+test('both teams get two gold a second without needing combat',()=>{
+ const a=game(),gold=()=>[...a.commanders.values()].map(c=>c.gold);
+ const before=gold();a.tick(90);
+ for(const [i,value] of gold().entries())assert.ok(Math.abs(value-before[i]-6)<1e-8);
+});
+test('each hostile watchtower is worth exactly 150 once, including a finishing arrow',()=>{
+ const a=game(),bank=t=>[...a.commanders.values()].find(c=>c.team===t);
+ for(const tower of a.outposts){
+  const enemy=1-tower.team,before=bank(enemy).gold,defender=bank(tower.team).gold;
+  assert.equal(a.watchHit(tower,999,tower.team),false);
+  a.watchHit(tower,279,enemy);assert.equal(tower.hp,1);assert.equal(bank(enemy).gold,before);
+  const y=a.floorAt(tower.x)+105,dir=enemy===0?1:-1;
+  assert.ok(a.arrowWatchHit({team:enemy,x:tower.x,y,damage:29},tower.x-dir*65,y));
+  assert.equal(tower.hp,0);assert.equal(bank(enemy).gold,before+150);
+  assert.equal(a.watchHit(tower,999,enemy),false);assert.equal(bank(enemy).gold,before+150);
+  assert.equal(bank(tower.team).gold,defender);
+ }
+});
+test('armies switch to the second checkpoint after the first falls, on both sides',()=>{
+ const a=game();
+ for(const team of [0,1]){
+  const front=a.outposts[1-team],rear=a.outposts[3-team];
+  const p={x:team===0?2480:2320,team};
+  assert.equal(a.nearestEnemyWatch(p,a.outposts),front);
+  a.watchHit(front,999,team);
+  assert.equal(a.nearestEnemyWatch(p,a.outposts),rear);
+ }
 });

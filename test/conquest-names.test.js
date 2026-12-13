@@ -9,7 +9,7 @@ const root=path.join(__dirname,'..'),server=fs.readFileSync(path.join(root,'serv
 const code=server.slice(server.indexOf('function commanderName('),server.indexOf('function recruit(c,role)'));
 function setup(){
  const commanders=new Map(),players=new Map(),cpuKey={};
- const environment=vm.createContext({commanders,players,cpuKey,costs:{},ARMY_CAP:14,cleanDisplayName,blockedDisplayName});
+ const environment=vm.createContext({commanders,players,cpuKey,costs:{},ARMY_CAP:25,cleanDisplayName,blockedDisplayName});
  const join=vm.runInContext(code+'\nconquestJoin',environment);
  return {commanders,cpuKey,connect(name,mode='conquest'){
   const ws={messages:[],send(e){this.messages.push(JSON.parse(e))},close(){this.closed=true}};

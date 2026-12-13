@@ -242,7 +242,7 @@ module.exports={PROFILES,createMind,decide,incomingArrow,arrowGuardAim};
 return module.exports})(), squadModule=(()=>{const module={exports:{}};
 'use strict';
 
-const ARMY_CAP=14;
+const ARMY_CAP=25;
 const RECRUIT_COSTS=Object.freeze({knight:30,archer:25,spearman:30,standard:40,cavalry:90,dragon:200,axeman:45,giant:180});
 
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
@@ -447,7 +447,7 @@ const {PROFILES,createMind,decide,incomingArrow,arrowGuardAim}=require('./bot-ai
 const {planSquad,chooseRecruit,mountedFormation,RECRUIT_COSTS:costs,ARMY_CAP}=require('./squad-ai');
 const squadPlans=[null,null];
 let nextSquadTick=0;
-const players=new Map(), arrows=[], W=4800;const terrain=[[0,58],[360,58],[465,58],[535,65],[626,84],[719,120],[795,132],[874,124],[944,97],[1030,65],[1120,46],[1230,44],[1305,57],[1360,82],[1415,99],[1555,99],[1645,129],[1740,155],[1850,179],[1960,181],[2045,161],[2125,127],[2220,84],[2295,62],[2385,58],[2455,64],[2545,62],[2625,85],[2700,112],[2795,146],[2910,178],[3000,164],[3090,135],[3160,108],[3245,99],[3385,99],[3450,81],[3540,54],[3645,46],[3735,62],[3830,96],[3900,126],[3990,137],[4090,120],[4175,92],[4260,62],[4335,58],[4440,58],[4800,58]];const floorIndex=new Uint8Array(W+1);
+const players=new Map(), arrows=[], W=4800;const terrain=[[0,58],[360,58],[465,58],[535,65],[626,84],[719,120],[795,132],[874,124],[944,97],[1030,65],[1085,48],[1225,48],[1305,57],[1360,82],[1415,99],[1555,99],[1645,129],[1740,159],[1780,177],[1920,177],[1960,181],[2045,161],[2125,127],[2220,84],[2295,62],[2385,58],[2455,64],[2545,62],[2625,85],[2700,112],[2795,146],[2880,175],[3020,175],[3090,145],[3160,116],[3245,99],[3385,99],[3450,81],[3540,54],[3575,49],[3715,49],[3735,55],[3830,96],[3900,126],[3990,137],[4090,120],[4175,92],[4260,62],[4335,58],[4440,58],[4800,58]];const floorIndex=new Uint8Array(W+1);
 const fightAid=new WeakMap();
 for(let x=0,j=1;x<=W;x++){
  while(j<terrain.length-1&&x>terrain[j][0])j++;
@@ -500,7 +500,7 @@ const commanders=new Map();const cpuKey={};let victory=null;const castles=[{x:10
 function conquestJoin(ws,p,m){const name=commanderName(m.name);if(!name||blockedDisplayName(name)){const error=name?'Choose a different commander name.':'Commander name required';ws.send(JSON.stringify({error}));ws.close(1008,error);return}if(commanders.size>=2||(m.mode==='conquest-cpu'&&commanders.size)){ws.send(JSON.stringify({error:'Conquest is full'}));ws.close();return}const team=commanders.size===0?0:1-[...commanders.values()][0].team;players.delete(ws);commanders.set(ws,{team,name,gold:240,order:'advance',next:0});if(m.mode==='conquest-cpu')commanders.set(cpuKey,{team:1,name:'Computer',gold:240,order:'advance',next:0,cpu:true,think:0});ws.send(JSON.stringify({conquest:true,team,cpu:commanders.has(cpuKey),recruits:{costs,cap:ARMY_CAP}}));}function recruit(c,role){if(victory!==null||commanders.size<2||!Object.hasOwn(costs,role)||c.gold<costs[role]||[...players.values()].filter(p=>p.team===c.team&&!p.dead).length>=ARMY_CAP)return;if((role==='dragon'||role==='giant')&&[...players.values()].some(p=>p.team===c.team&&p.unit===role&&!p.dead))return;c.gold-=costs[role];const p={id:randomUUID(),name:role,role:role==='cavalry'?'knight':role,unit:role,team:c.team,deployedAt:battleTick,bot:true,chosen:true,kills:0};spawn(p);if(role==='giant'){p.giantPhase='walk';p.giantAge=0}if(role==='dragon'){p.dragonMode='walk';p.dragonAge=0;p.dragonOpen=.23;}p.x=c.team===0?390:4410;p.y=floorAt(p.x);p.face=c.team===0?1:-1;if(role==='cavalry'){const horse={id:randomUUID(),team:c.team,x:p.x,y:p.y,vx:0,face:p.face,hp:100,rider:p.id};horses.push(horse);p.horse=horse;p.mounted=true}players.set(p,p);minds.set(p.id,createMind());}function cpuCommand(){const c=commanders.get(cpuKey);if(!c||battleTick<(c.think||0))return;c.think=battleTick+30+Math.floor(Math.random()*45);const own=[...players.values()].filter(p=>p.team===1&&!p.dead),enemy=[...players.values()].filter(p=>p.team===0&&!p.dead);const squad=squadPlans[1],role=chooseRecruit(own,enemy,castles[1],c.gold,.63,battleTick);
 c.order=squad?.stage||'press';if(role&&c.gold>=costs[role])recruit(c,role);
 }function reward(team,amount){if(team===undefined)return;const c=[...commanders.values()].find(c=>c.team===team);if(c)c.gold+=amount}function gateLimit(p,x){if(p.team===undefined)return x;const c=castles[1-p.team];if(c.gate<=0)return x;return p.team===0?Math.min(x,c.door-18):Math.max(x,c.door+18)}
-const OUTPOST_HP=280;
+const OUTPOST_HP=280,OUTPOST_PRIZE=150,GOLD_PER_SECOND=2;
 function garrison(x,team,id,perch,offset=0){
  const front=team===0?1:-1;
  return [
@@ -508,7 +508,21 @@ function garrison(x,team,id,perch,offset=0){
   {x:x+front*20,team,id:id+'-front',perch,offset},
  ];
 }
-const outposts=[1490,3310].map((x,team)=>({x,team,hp:OUTPOST_HP,max:OUTPOST_HP,archers:garrison(x,team,'watch-'+team,164)}));
+// Two checkpoints on each approach, 695 units apart with a wide central field.
+const outposts=[[1850,0],[2950,1],[1155,0],[3645,1]].map(([x,team],slot)=>{
+ const id='watch-'+team+'-'+(slot<2?'front':'rear');
+ return {id,x,team,hp:OUTPOST_HP,max:OUTPOST_HP,archers:garrison(x,team,id,164,slot*16)};
+});
+function nearestEnemyWatch(p,towers){
+ const dir=p.team===0?1:-1;
+ let chosen=null,score=Infinity;
+ for(const tower of towers){
+  if(!tower.hp||tower.team!==1-p.team)continue;
+  const delta=tower.x-p.x,distance=Math.abs(delta)+(delta*dir< -85?110:0);
+  if(distance<score){score=distance;chosen=tower}
+ }
+ return chosen;
+}
 for(let t=0;t<castles.length;t++){
  const c=castles[t];
  c.towers=[-134,134].map((dx,i)=>{
@@ -516,10 +530,13 @@ for(let t=0;t<castles.length;t++){
   return {x,team:t,perch,archers:garrison(x,t,'castle-'+t+'-'+i,perch,i*16)};
  });
 }
-function watchHit(tower,damage){
- if(!tower||!tower.hp)return false;
+function watchHit(tower,damage,attackingTeam){
+ if(!tower||!tower.hp||attackingTeam===tower.team||damage<=0)return false;
  tower.hp=Math.max(0,tower.hp-damage);tower.damaged=battleTick;
- if(!tower.hp)tower.fell=battleTick;
+ if(!tower.hp){
+  tower.fell=battleTick;
+  if(attackingTeam===1-tower.team)reward(attackingTeam,OUTPOST_PRIZE);
+ }
  return true;
 }
 const garrisonById=new Map();
@@ -567,28 +584,29 @@ function clearTowerArcher(a){
 function resolveWatchStrikes(tower,enemy){
  for(const p of enemy){
   if(!p.attack){p.watchHit=false;continue;}
-  if(!tower.hp||p.watchHit||p.role==='archer'||p.unit==='dragon')continue;
+  if(!tower.hp||p.team===tower.team||p.watchHit||p.role==='archer'||p.unit==='dragon')continue;
   const reach=(p.mounted?120:p.role==='spearman'?103:72);
   const dx=(tower.x-p.x)*(p.face||1);
   if(dx < -15||dx>reach||Math.abs(p.y-floorAt(tower.x))>75)continue;
   if(p.attackTotal-p.attack+1e-8>=p.windup&&p.attackTotal-p.attack<=p.windup+p.swing+.04){
-   p.watchHit=true;watchHit(tower,[7,11,17][p.power||0]+(p.mounted?4:0));
+   p.watchHit=true;watchHit(tower,[7,11,17][p.power||0]+(p.mounted?4:0),p.team);
   }
  }
 }
 function arrowWatchHit(a,ox,oy){
  if(a.team===undefined||!commanders.size)return false;
- const t=outposts[1-a.team];
- if(!t?.hp)return false;
- const dx=a.x-ox;
- if(Math.abs(dx)<.01)return false;
- // Enter the stone silhouette once; arrows through soldiers are handled first.
- const edge=t.x-Math.sign(dx)*23;
- const time=(edge-ox)/dx;
- if(time<0||time>1)return false;
- const altitude=oy+(a.y-oy)*time-floorAt(t.x);
- if(altitude<48||altitude>187)return false;
- return watchHit(t,Math.max(1,Math.round(a.damage*.10)));
+ const dx=a.x-ox;if(Math.abs(dx)<.01)return false;
+ let hit=null,closest=Infinity;
+ // Strike whichever intact tower the arrow crossed first.
+ for(const t of outposts){
+  if(!t.hp||t.team===a.team)continue;
+  const time=(t.x-Math.sign(dx)*23-ox)/dx;
+  if(time<0||time>1||time>=closest)continue;
+  const altitude=oy+(a.y-oy)*time-floorAt(t.x);
+  if(altitude<48||altitude>187)continue;
+  hit=t;closest=time;
+ }
+ return watchHit(hit,Math.max(1,Math.round(a.damage*.10)),a.team);
 }
 // Closed doors are solid to bodies, not to a weapon reaching past an ally.
 function gateStrikeReach(p){
@@ -661,16 +679,18 @@ function chooseBodyPasses(bodies){
 }
 function conquestTick(){
  if(commanders.size!==2||victory!==null)return;
- for(const c of commanders.values())c.gold+=dt;
+ for(const c of commanders.values())c.gold+=GOLD_PER_SECOND*dt;
  cpuCommand();
  const field=[[],[]];
  for(const p of players.values())if(p.team!==undefined&&!p.dead)field[p.team].push(p);
  for(let t=0;t<2;t++){
-  const castle=castles[t],enemy=field[1-t],tower=outposts[t];
+  const castle=castles[t],enemy=field[1-t];
   // Two independent bowmen build pressure without doubling a tower's old fire rate.
   for(const post of castle.towers)for(const archer of post.archers)fireTower(archer,enemy,{range:590,damage:12,delay:115});
-  if(tower.hp)for(const archer of tower.archers)fireTower(archer,enemy,{range:455,damage:10,delay:110});
-  resolveWatchStrikes(tower,enemy);
+  for(const tower of outposts)if(tower.team===t&&tower.hp){
+   for(const archer of tower.archers)fireTower(archer,enemy,{range:455,damage:10,delay:110});
+   resolveWatchStrikes(tower,enemy);
+  }
   resolveGateStrikes(castle,enemy,field[t],t===0?-1:1);
   castle.occupants=enemy.filter(p=>{
    const depth=(p.x-castle.door)*(t===0?-1:1);
@@ -891,8 +911,8 @@ function armyDecision(p,allies,enemies,shots,m,squad){
   if(order.rally&&gap>142)return Math.abs(diff)>25?march(order.position,.61):{};
   if(order.follow&&gap>(archer?420:186)&&Math.abs(diff)>24)return march(order.position,Math.abs(diff)>120?.74:.49);
  }
- const watch=outposts[1-p.team],watchDist=Math.abs(watch.x-p.x);
- if(watch.hp&&gap>(archer?324:145)&&!p.attack&&watchDist<(archer?410:225)){
+ const watch=nearestEnemyWatch(p,outposts),watchDist=watch?Math.abs(watch.x-p.x):Infinity;
+ if(watch&&gap>(archer?324:145)&&!p.attack&&watchDist<(archer?410:225)){
   const d=Math.sign(watch.x-p.x)||dir;
   if(archer){
    const targetY=floorAt(watch.x)+100,dx=watch.x-p.x;
@@ -993,7 +1013,7 @@ function dragonTick(p){
  // Exposed troops on our side of a closed gate are a more immediate
  // opportunity than the masonry. Still target the gate if it screens them.
  const exposed=e=>!screened(e)&&!e.inv&&(e.burn||0)<=1.1&&e.y-floorAt(e.x)<100;
- const tower=typeof outposts==='undefined'?null:outposts[enemyTeam];
+ const tower=typeof outposts==='undefined'?null:nearestEnemyWatch(p,outposts);
  const structureNear=c.gate>0&&gateRange<355||tower?.hp&&Math.abs(tower.x-p.x)<350;
  const fieldTarget=!structureNear?null:q&&exposed(q)&&Math.abs(q.x-p.x)<(giant(q)?334:277)?q:foes.reduce((best,e)=>{
   const distance=Math.abs(e.x-p.x);
@@ -1072,7 +1092,7 @@ function dragonTick(p){
     &&verticalGap>(huntGiant?-108:-54)&&(verticalGap<124||(p.vy||0)<-60&&verticalGap<172);
   if(!descend&&lowTarget&&canBegin&&(mode!=='walk'||onFoot)&&battleTick>=(p.dragonNext||0)){
    mode='gather';age=0;p.dragonAim=attackDir;p.dragonLandedAttack=onFoot;
-   p.dragonFireTarget=siege||watch?null:q?.id;p.dragonWatch=watch;p.dragonBreathPitch=.58;p.dragonPassPressured=underVolley;
+   p.dragonFireTarget=siege||watch?null:q?.id;p.dragonWatch=watch;p.dragonWatchId=watch?tower.id:null;p.dragonBreathPitch=.58;p.dragonPassPressured=underVolley;
    p.dragonScorched=new Set();p.dragonGateHit=false;p.dragonWatchHit=false;p.dragonNextPulse=0;
   }else if(q&&!siege&&dist<96&&!onFoot&&!descend){
    mode='peel';age=0;p.dragonEscape=Math.abs(p.vx)>50?Math.sign(p.vx):-attackDir;
@@ -1094,9 +1114,10 @@ function dragonTick(p){
  p.dragonMode=mode;
  p.dragonAge=age+dt;
  let focus=null,fireDepth=dist;
+ const markedTower=p.dragonWatch&&typeof outposts!=='undefined'&&p.dragonWatchId?outposts.find(t=>t.id===p.dragonWatchId):tower;
  const carefulPass=underVolley||p.dragonPassPressured&&(mode==='gather'||mode==='breath');
  if(mode==='gather'||mode==='breath'){
-  let aimX=p.dragonFireTarget===null?(p.dragonWatch&&tower?tower.x:c.door):p.x+aim*175;
+  let aimX=p.dragonFireTarget===null?(p.dragonWatch&&markedTower?markedTower.x:c.door):p.x+aim*175;
   if(p.dragonFireTarget){
    const lead=e=>e.x+dragonClamp((e.vx||0)*(carefulPass?.10:mode==='gather'?.16:.085),-29,29);
    const fits=e=>!screened(e)&&aim*(lead(e)-p.x)>66&&aim*(lead(e)-p.x)<(giant(e)?265:241)
@@ -1109,7 +1130,7 @@ function dragonTick(p){
   }
   fireDepth=Math.max(0,aim*(aimX-p.x));
   if(fireDepth>64){
-   const targetY=focus?focus.y+flameHeight(focus):p.dragonWatch&&tower?floorAt(tower.x)+83:floorAt(c.door)+59;
+   const targetY=focus?focus.y+flameHeight(focus):p.dragonWatch&&markedTower?floorAt(markedTower.x)+83:floorAt(c.door)+59;
    const wanted=dragonClamp(Math.atan2(p.y+48-targetY,Math.max(28,fireDepth-59)),p.dragonLandedAttack?-.61:.11,1.30);
    const pitch=p.dragonBreathPitch??.58;
    p.dragonBreathPitch=pitch+(wanted-pitch)*Math.min(1,dt*(mode==='gather'?16:5));
@@ -1123,8 +1144,8 @@ function dragonTick(p){
    if(!p.dragonGateHit&&c.gate>0&&gateX>64&&gateX<239&&height<114){
     c.gate=Math.max(0,c.gate-34);p.dragonGateHit=true;
    }
-   if(tower?.hp&&!p.dragonWatchHit&&height<120&&(tower.x-p.x)*aim>60&&(tower.x-p.x)*aim<244){
-    p.dragonWatchHit=true;watchHit(tower,31);
+   if(markedTower?.hp&&!p.dragonWatchHit&&height<120&&(markedTower.x-p.x)*aim>60&&(markedTower.x-p.x)*aim<244){
+    p.dragonWatchHit=true;watchHit(markedTower,31,p.team);
    }
    for(const e of foes){
     if(e.dead||p.dragonScorched.has(e.id)||giant(e)&&(e.inv||screened(e)))continue;
@@ -1194,13 +1215,11 @@ const GIANT_STEP_LENGTH=50.5, GIANT_THROW_SPEED=455, GIANT_THROW_GRAVITY=1030;
 const giantFlights=new WeakMap();
 // These are the exact foreground cutouts, not the parallax trees.
 const GIANT_TREES=[[626,118,0],[1170,69,0],[1775,101,1],[2142,117,0],[2612,121,0],[3095,83,1],[3536,115,1],[4054,126,1]];
-const GIANT_ROCKS=[490,890,1320,1600,1940,2390,2780,3150,3405,3690,4260];
 const giantProps=[];
 function resetGiantProps(){
  giantProps.length=0;
  const add=(kind,x,h,oak=0,tower=null)=>giantProps.push({id:giantProps.length+1,kind,root:x,x,y:floorAt(x),h,oak,tower,state:'ready'});
  for(const [x,h,oak] of GIANT_TREES)add('tree',x,h,oak);
- for(const x of GIANT_ROCKS)add('stone',x,27);
  for(const t of outposts){add('rubble',t.x-37,36,0,t);add('rubble',t.x+44,32,0,t);}
 }
 function propReady(a){
@@ -1230,7 +1249,7 @@ function dropOrThrowProp(p,throwIt){
  if(!a||a.state!=='held'||a.owner!==p)return;
  a.state='air';a.hit=new Set();a.flight=0;a.dir=p.face;a.land=0;
  if(!throwIt){a.vx=0;a.vy=-35;a.safe=true;return;}
- a.vx=p.face*(a.kind==='tree'?405:a.kind==='rubble'?470:500);
+ a.vx=p.face*(a.kind==='tree'?405:470);
  const aim=giantObjectTarget(p,a.x);
  const t=aim?Math.max(.14,Math.min(.85,(aim.x-a.x)*p.face/Math.max(255,Math.abs(a.vx)-(aim.vx||0)*p.face))):.5;
  a.vy=aim?Math.max(-238,Math.min(265,(aim.y+(aim.mounted?94:37)-a.y)/t+425*t)):110;
@@ -1260,7 +1279,7 @@ function tickGiantProps(){
    for(const [t,q] of targets){
     a.hit.add(q);
     const shield=q.block&&q.face===-dir&&!q.shieldBroken;
-    const damage=(a.kind==='tree'?29:a.kind==='rubble'?38:33)-(shield?11:0);
+    const damage=(a.kind==='tree'?29:38)-(shield?11:0);
     giantImpact(q,owner,damage,shield?101:165);
     q.impactDir=dir;if(q.unit!=='giant'&&q.unit!=='dragon'){q.knock=dir*(shield?101:165);q.downDir=dir;}
     if(q.down>0)q.down=Math.max(q.down,shield?.38:.67);
@@ -1350,11 +1369,11 @@ function stompGiant(p){
   const brace=q.braced||q.block&&q.face===-p.face;
   giantImpact(q,p,(close?55:30)-(brace?12:0),close?225:128);
  }
- const keep=castles[1-p.team],watch=outposts[1-p.team];
+ const keep=castles[1-p.team];
  if(keep.gate>0&&Math.abs(cx-keep.door)<108&&p.face===Math.sign(keep.door-p.x)){
   keep.gate=Math.max(0,keep.gate-29);
  }
- if(watch.hp&&Math.abs(cx-watch.x)<102)watchHit(watch,34);
+ for(const watch of outposts)if(watch.team!==p.team&&watch.hp&&Math.abs(cx-watch.x)<102)watchHit(watch,34,p.team);
 }
 function hurlCanHit(v,q){
  return v!==q&&v.chosen&&v.team===q.team&&!v.dead&&!v.inv&&!v.mounted&&
@@ -1437,7 +1456,7 @@ function tickGiantVictim(q){
  return true;
 }
 function giantTick(p){
- const team=p.team,keep=castles[1-team],watch=outposts[1-team],forward=team===0?1:-1;
+ const team=p.team,keep=castles[1-team],watch=nearestEnemyWatch(p,outposts),forward=team===0?1:-1;
  p.inv=Math.max(0,p.inv-dt);p.impact=Math.max(0,p.impact-dt);p.stagger=Math.max(0,p.stagger-dt);
  p.grounded=true;p.vy=0;p.knock=0;p.down=0;
  if(victory!==null){if(p.giantCarry)releaseGiantGrip(p,false);if(p.giantObject)dropOrThrowProp(p,false);p.vx=0;return}
@@ -1507,10 +1526,10 @@ function giantTick(p){
  const nearest=list=>list.reduce((a,q)=>!a||Math.abs(q.x-p.x)<Math.abs(a.x-p.x)?q:a,null);
  const ahead=nearest(front),closest=nearest(foes);
  const foe=ahead&&Math.abs(ahead.x-p.x)<=Math.abs(closest.x-p.x)+34?ahead:closest;
- const house=watch.hp&&(watch.x-p.x)*forward>=0&&Math.abs(watch.x-p.x)<190?watch.x:keep.gate>0?keep.door:keep.door+forward*175;
+ const house=watch&&(watch.x-p.x)*forward>=0&&Math.abs(watch.x-p.x)<190?watch.x:keep.gate>0?keep.door:keep.door+forward*175;
  const goal=foe?.x??house,gap=Math.abs(goal-p.x),dir=Math.sign(goal-p.x)||p.face;
  if(dir!==p.face&&gap>13&&battleTick>=(p.giantTurnAt||0)){p.face=dir;p.giantStride=11;p.giantTurnAt=battleTick+18}
- const structure=!foe&&(house===watch.x||keep.gate>0&&house===keep.door);
+ const structure=!foe&&(house===watch?.x||keep.gate>0&&house===keep.door);
  if(dir===p.face&&battleTick>=(p.giantRest||0)){
   // Stomp crowds. Against one or two foot soldiers, try reaching first;
   // don't stop to stomp just outside grabbing range.
@@ -1959,7 +1978,7 @@ p.stagger=.14;p.staggerDir=-p.face}q.vy=Math.max(q.vy,axeBash?[0,73,138][axeBash
  if(resolveArrowImpact(a,ox,oy)||arrowWatchHit(a,ox,oy)||a.life<=0||a.y<floorAt(a.x)||a.x<0||a.x>W)arrows.splice(j,1);
 }
 if(commanders.size===2)tickGiantProps();
-const bodies=[...players.values()].filter(p=>!p.dead&&p.chosen);recoverFighters(bodies);chooseBodyPasses(bodies);function shiftBody(p,dx){const nx=gateLimit(p,Math.max(25,Math.min(W-25,p.x+dx)));if(floorAt(nx)>p.y+5)return 0;const moved=nx-p.x;p.x=nx;return moved}for(let pass=0;pass<3;pass++)for(let a=0;a<bodies.length;a++)for(let b=a+1;b<bodies.length;b++){const p=bodies[a],q=bodies[b],dx=q.x-p.x,dy=q.y-p.y;if(!sharesBodyLayer(p,q)||battleTick<(p.bodyPassUntil||0)||battleTick<(q.bodyPassUntil||0))continue;const hostile=p.team!==q.team||p.team===undefined,span=bodySpacing(p,q);if(Math.abs(dy)>54||Math.abs(dx)>=span||p.down>.35||q.down>.35)continue;const sign=dx>=0?1:-1,overlap=span-Math.abs(dx),pm=p.mounted?.22:p.block?.45:1,qm=q.mounted?.22:q.block?.45:1;const breakthrough=hostile&&p.mounted!==q.mounted&&((p.mounted&&p.team!==undefined)||(q.mounted&&q.team!==undefined));const mp=breakthrough?0:shiftBody(p,-sign*overlap*pm/(pm+qm)),mq=breakthrough?0:shiftBody(q,sign*overlap*qm/(pm+qm));const remaining=Math.max(0,overlap-Math.abs(mp)-Math.abs(mq));if(remaining&&!breakthrough){if(Math.abs(mp)<Math.abs(mq))shiftBody(q,sign*remaining);else shiftBody(p,-sign*remaining)}if(pass===0){const closing=((p.vx+p.knock)-(q.vx+q.knock))*sign;if(closing>0){if(hostile&&closing>170&&!p.mounted&&!q.mounted){for(const [v,d] of [[p,-sign],[q,sign]])if(battleTick-(v.lastBodyShock||-100)>12){v.lastBodyShock=battleTick;v.impactSeq=(v.impactSeq||0)+1;v.impact=.16;v.impactDir=d;v.impactStrength=Math.min(.55,closing/650);v.impactGuard=!!v.block}}const impulse=closing*(breakthrough?.12:.48);p.vx-=sign*impulse*pm;q.vx+=sign*impulse*qm;if(hostile&&p.mounted!==q.mounted&&closing>135){const rider=p.mounted?p:q,foot=p.mounted?q:p,dir=p.mounted?sign:-sign;if(rider.vx*dir>70&&battleTick-(foot.lastHorseImpact||-100)>24){foot.lastHorseImpact=battleTick;foot.knock+=dir*Math.min(240,closing*.65);foot.stagger=Math.max(foot.stagger||0,.32);foot.staggerDir=dir;foot.impactSeq=(foot.impactSeq||0)+1;foot.impact=.32;foot.impactDir=dir;foot.impactStrength=Math.min(1,closing/420);foot.impactGuard=!!foot.block;foot.vy=Math.max(foot.vy,closing*.12);rider.vx*=foot.block?.75:.94;if(foot.role==='spearman'&&foot.face===-dir&&rider.horse)spearHitsHorse(rider.horse,foot,-dir)}}if(p.knock*sign>0){q.knock+=p.knock*.22;p.knock*=.65}if(q.knock*sign<0){p.knock+=q.knock*.22;q.knock*=.65}}}}for(const p of bodies){const floor=floorAt(p.x);if(p.y<floor){p.y=floor;p.vy=Math.max(0,p.vy)}}for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined&&!horses[j].hp&&horses[j].dead<=0)horses.splice(j,1);for(const h of horses){h.hit=Math.max(0,(h.hit||0)-dt);if(!h.hp){h.dead-=dt;if(h.dead<=0&&h.team!==undefined)continue;if(h.dead<=0){h.x= h.id==='horse-0'?900:3500;h.y=floorAt(h.x);h.hp=100;h.dead=0;h.vx=0;h.bodyArrows=undefined}continue}if(h.rider&&![...players.values()].some(p=>p.id===h.rider&&p.mounted&&!p.dead)){h.rider=null}if(!h.rider){const nx=Math.max(25,Math.min(W-25,h.x+h.vx*dt));if(Math.abs(floorAt(nx)-h.y)<20)h.x=nx;h.y=floorAt(h.x);h.vx*=Math.exp(-3*dt)}}const roster=[...players.values()].filter(p=>p.chosen);
+const bodies=[...players.values()].filter(p=>!p.dead&&p.chosen);recoverFighters(bodies);chooseBodyPasses(bodies);function shiftBody(p,dx){const nx=gateLimit(p,Math.max(25,Math.min(W-25,p.x+dx)));if(floorAt(nx)>p.y+5)return 0;const moved=nx-p.x;p.x=nx;return moved}for(let pass=0;pass<3;pass++)for(let a=0;a<bodies.length;a++)for(let b=a+1;b<bodies.length;b++){const p=bodies[a],q=bodies[b],dx=q.x-p.x,dy=q.y-p.y;if(Math.abs(dx)>=84||Math.abs(dy)>54||!sharesBodyLayer(p,q)||battleTick<(p.bodyPassUntil||0)||battleTick<(q.bodyPassUntil||0))continue;const hostile=p.team!==q.team||p.team===undefined,span=bodySpacing(p,q);if(Math.abs(dy)>54||Math.abs(dx)>=span||p.down>.35||q.down>.35)continue;const sign=dx>=0?1:-1,overlap=span-Math.abs(dx),pm=p.mounted?.22:p.block?.45:1,qm=q.mounted?.22:q.block?.45:1;const breakthrough=hostile&&p.mounted!==q.mounted&&((p.mounted&&p.team!==undefined)||(q.mounted&&q.team!==undefined));const mp=breakthrough?0:shiftBody(p,-sign*overlap*pm/(pm+qm)),mq=breakthrough?0:shiftBody(q,sign*overlap*qm/(pm+qm));const remaining=Math.max(0,overlap-Math.abs(mp)-Math.abs(mq));if(remaining&&!breakthrough){if(Math.abs(mp)<Math.abs(mq))shiftBody(q,sign*remaining);else shiftBody(p,-sign*remaining)}if(pass===0){const closing=((p.vx+p.knock)-(q.vx+q.knock))*sign;if(closing>0){if(hostile&&closing>170&&!p.mounted&&!q.mounted){for(const [v,d] of [[p,-sign],[q,sign]])if(battleTick-(v.lastBodyShock||-100)>12){v.lastBodyShock=battleTick;v.impactSeq=(v.impactSeq||0)+1;v.impact=.16;v.impactDir=d;v.impactStrength=Math.min(.55,closing/650);v.impactGuard=!!v.block}}const impulse=closing*(breakthrough?.12:.48);p.vx-=sign*impulse*pm;q.vx+=sign*impulse*qm;if(hostile&&p.mounted!==q.mounted&&closing>135){const rider=p.mounted?p:q,foot=p.mounted?q:p,dir=p.mounted?sign:-sign;if(rider.vx*dir>70&&battleTick-(foot.lastHorseImpact||-100)>24){foot.lastHorseImpact=battleTick;foot.knock+=dir*Math.min(240,closing*.65);foot.stagger=Math.max(foot.stagger||0,.32);foot.staggerDir=dir;foot.impactSeq=(foot.impactSeq||0)+1;foot.impact=.32;foot.impactDir=dir;foot.impactStrength=Math.min(1,closing/420);foot.impactGuard=!!foot.block;foot.vy=Math.max(foot.vy,closing*.12);rider.vx*=foot.block?.75:.94;if(foot.role==='spearman'&&foot.face===-dir&&rider.horse)spearHitsHorse(rider.horse,foot,-dir)}}if(p.knock*sign>0){q.knock+=p.knock*.22;p.knock*=.65}if(q.knock*sign<0){p.knock+=q.knock*.22;q.knock*=.65}}}}for(const p of bodies){const floor=floorAt(p.x);if(p.y<floor){p.y=floor;p.vy=Math.max(0,p.vy)}}for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined&&!horses[j].hp&&horses[j].dead<=0)horses.splice(j,1);for(const h of horses){h.hit=Math.max(0,(h.hit||0)-dt);if(!h.hp){h.dead-=dt;if(h.dead<=0&&h.team!==undefined)continue;if(h.dead<=0){h.x= h.id==='horse-0'?900:3500;h.y=floorAt(h.x);h.hp=100;h.dead=0;h.vx=0;h.bodyArrows=undefined}continue}if(h.rider&&![...players.values()].some(p=>p.id===h.rider&&p.mounted&&!p.dead)){h.rider=null}if(!h.rider){const nx=Math.max(25,Math.min(W-25,h.x+h.vx*dt));if(Math.abs(floorAt(nx)-h.y)<20)h.x=nx;h.y=floorAt(h.x);h.vx*=Math.exp(-3*dt)}}const roster=[...players.values()].filter(p=>p.chosen);
  const arenaRoster=roster.filter(p=>p.team===undefined).map(wirePlayer);
  const msg=JSON.stringify({horses:horses.filter(h=>h.team===undefined),arrows:arrows.filter(a=>a.team===undefined),wounds:wounds.filter(a=>a.team===undefined),players:arenaRoster});
  for(const ws of players.keys())if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(msg);
@@ -1968,7 +1987,7 @@ const bodies=[...players.values()].filter(p=>!p.dead&&p.chosen);recoverFighters(
   for(const c of commanders.values())names[c.team]=c.name;
   for(const p of roster)if(p.team!==undefined){if(!p.dead)count[p.team]++;warPlayers.push(wirePlayer(p));}
   const warFrame={giantProps:wireGiantProps(),horses:horses.filter(h=>h.team!==undefined),players:warPlayers,arrows:arrows.filter(a=>a.team!==undefined),wounds:wounds.filter(a=>a.team!==undefined)};
-  for(const [ws,c] of commanders)if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(JSON.stringify({...warFrame,war:{team:c.team,names,count:count[c.team],cap:ARMY_CAP,gold:Math.floor(c.gold),order:c.order,castles,outposts,tick:battleTick,victory,cpu:commanders.has(cpuKey),ready:commanders.size===2}}));
+  for(const [ws,c] of commanders)if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(JSON.stringify({...warFrame,war:{team:c.team,names,count:count[c.team],cap:ARMY_CAP,gold:Math.floor(c.gold),order:c.order,income:GOLD_PER_SECOND,towerPrize:OUTPOST_PRIZE,castles,outposts,tick:battleTick,victory,cpu:commanders.has(cpuKey),ready:commanders.size===2}}));
  }
 },1000/30);
 self.postMessage({type:'ready'});

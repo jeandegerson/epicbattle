@@ -181,7 +181,7 @@ test('each networked step cues sound once and a gentler tremor than a stomp',()=
 });
 
 for(const [kind,root,start,enemyX] of [
- ['tree',626,582,794],['stone',2390,2345,2545],['rubble',3273,3230,3450]
+ ['tree',626,582,794],['rubble',2913,2870,3090]
 ])test('the giant picks up and throws '+kind+' from the battlefield',()=>{
  const a=fixture(),p=a.giant;
  const prop=a.giantProps.find(q=>q.kind===kind&&q.root===root);
@@ -266,16 +266,10 @@ test('the same tree remains where it lands and can be picked up and thrown again
  a.resetGiantProps();
  assert.deepEqual(Array.from(a.wireGiantProps().cut),[],'a rematch restores the original tree, without duplicates');
 });
-test('stone props and small terrain stones use bitmap cutouts with no drawn fallback',()=>{
- const html=readFileSync(resolve(root,'index.html'),'utf8'),credits=readFileSync(resolve(root,'art/credits.html'),'utf8');
- const painter=html.slice(html.indexOf('function folioStone('),html.indexOf('// Project all ground-anchored art'));
- const blits=[];
- const draw=vm.runInNewContext(painter+'\nfolioStone',{
-  folioArt:{'stone-cuttings':{naturalWidth:384}},manuscriptStoneTiles:[[13,32,70,46],[118,40,52,38],[218,46,43,32],[301,30,70,48]],
-  g:{drawImage:(...args)=>blits.push(args)}
- });
- draw(80,25,20,1);
- assert.equal(blits.length,1);assert.deepEqual(blits[0].slice(1,5),[118,40,52,38]);
- assert.match(credits,/clevelandart\.org\/art\/1951\.446/);
- assert.ok(readFileSync(resolve(root,'art/stone-cuttings.webp')).length>2500);
+test('only trees and fallen tower fragments are available to throw',()=>{
+ const a=fixture(),html=readFileSync(resolve(root,'index.html'),'utf8');
+ assert.deepEqual([...new Set(Array.from(a.giantProps,p=>p.kind))].sort(),['rubble','tree']);
+ assert.ok(!a.wireGiantProps().draw.some(q=>q[1]==='stone'));
+ assert.doesNotMatch(html,/if\(z>\.83\)folioStone/);
+ assert.match(html,/if\(kind==='rubble'\)folioStone/);
 });

@@ -7,7 +7,7 @@ const path=require('node:path');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const server=read('server.js');
 const client=read('index.html');
-const flight=server.slice(server.indexOf('const dragonClamp='),server.indexOf('function tickBots('));
+const flight=server.slice(server.indexOf('function nearestEnemyWatch('),server.indexOf('for(let t=0;t<castles.length;t++){'))+server.slice(server.indexOf('const dragonClamp='),server.indexOf('function tickBots('));
 function arena({gate=0,enemy=null}={}){
  const p={id:'dragon',team:0,x:1000,y:206,vx:160,vy:0,hp:220,face:1,deployedAt:60};
  const castles=[{door:360,gate:360},{door:4440,gate}];
@@ -173,7 +173,7 @@ test('living rag joints retain and dissipate momentum after a sudden pose change
 test('exposed infantry at an outpost takes priority over its nearby masonry',()=>{
  const defender={id:'guard',team:1,x:1192,y:60,vx:0,hp:100,knock:0,role:'knight'};
  const a=arena({enemy:defender});
- a.c.outposts=[{hp:0},{x:1150,hp:110}];a.c.watchHit=(tower,n)=>tower.hp-=n;
+ a.c.outposts=[{hp:0,team:0},{id:'watch-blue',x:1150,hp:110,team:1}];a.c.watchHit=(tower,n)=>tower.hp-=n;
  Object.assign(a.p,{y:105,vx:25,dragonBeat:.4});
  a.step();
  assert.equal(a.p.dragonMode,'gather');assert.equal(a.p.dragonFireTarget,defender.id);
