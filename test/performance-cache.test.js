@@ -31,8 +31,11 @@ test('camera, height, loaded art and a resize all invalidate cached composition'
  p.draw(120,2033);p.draw(130,2070);p.draw(143,2070,320);
  assert.equal(p.stats().paints,n+5,'moving scenery should never be frozen');
 });
-test('opening a battle no longer preloads or decodes the victory track',()=>{
- const join=html.slice(html.indexOf("document.querySelector('#enter').onclick="),html.indexOf('function createVictoryAudio('));
- assert.doesNotMatch(join,/victoryAudio\.preload\(/);
- assert.match(join,/victoryAudio\.observe\(m\.war\.victory,m\.war\.team\)/);
+test('victory music is not shipped or loaded, while normal sound controls and results remain',()=>{
+ const server=fs.readFileSync(path.join(__dirname,'../server.js'),'utf8');
+ assert.doesNotMatch(html,/lhomme-arme|victoryAudio|decodeAudioData/);
+ assert.doesNotMatch(server,/lhomme-arme/);
+ assert.match(html,/m\.war\.victory|war\.victory/);
+ assert.match(html,/function soundSnapshot/);
+ assert.match(html,/getElementById\('musicToggle'\)\.onclick/);
 });

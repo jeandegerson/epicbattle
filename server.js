@@ -7,7 +7,6 @@ const http=require('node:http'),fs=require('node:fs'),{WebSocketServer}=require(
 const artwork = new Map(['melun','gatehouse','ruling','tree','oak','sprig','initial','parchment','cuttings','outdoors','pigment-grain'].map(name => [
   '/art/'+name+'.webp', [__dirname+'/art/'+name+'.webp', 'image/webp']
 ]));
-artwork.set('/art/lhomme-arme-victory.mp3', [__dirname+'/art/lhomme-arme-victory.mp3', 'audio/mpeg']);
 artwork.set('/art/credits.html', [__dirname+'/art/credits.html', 'text/html; charset=utf-8']);
 let cpuWorkerBody=null;
 function serveCpuWorker(req,res){
@@ -36,7 +35,7 @@ const server=http.createServer((req,res)=>{
   fs.readFile(file[0],(err,body)=>{
     if(err){res.writeHead(500);return res.end();}
     res.setHeader('Content-Type',file[1]);
-    res.setHeader('Cache-Control',file[1].startsWith('image/')||file[1]==='audio/mpeg'?'public, max-age=3600':'no-cache');
+    res.setHeader('Cache-Control',file[1].startsWith('image/')?'public, max-age=3600':'no-cache');
     res.setHeader('Content-Length',body.length);
     res.end(req.method==='HEAD'?undefined:body);
   });
