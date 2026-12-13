@@ -23,29 +23,53 @@ function game(){
   a.recruit(command[t],role);const p=[...a.players.values()].at(-1);p.x=x;p.y=a.floorAt(x);p.inv=0;return p;
  }};
 }
-test('there is one checkpoint and two independent home archers per army',()=>{
+test('all six towers have two distinct garrison archers, not recruited units',()=>{
  const a=game();
  assert.deepEqual(Array.from(a.outposts,t=>t.team),[0,1]);
  assert.deepEqual(Array.from(a.outposts,t=>t.x),[1490,3310]);
+ const ids=new Set();
  for(const [t,c] of a.castles.entries()){
   assert.equal(c.towers.length,2);
   assert.ok(c.towers[0].x<c.door&&c.towers[1].x>c.door);
-  assert.ok(c.towers.every(k=>k.team===t));
+  for(const tower of [...c.towers,a.outposts[t]]){
+   assert.equal(tower.archers.length,2);
+   assert.ok(tower.archers[0].x!==tower.archers[1].x);
+   for(const archer of tower.archers){assert.equal(archer.team,t);ids.add(archer.id);}
+  }
  }
- const intruder=a.deploy(1,'archer',508),origins=new Set();
- for(let tick=0;tick<75;tick++){a.tick();for(const arrow of a.arrows)if(arrow.owner.startsWith('castle-0-'))origins.add(arrow.owner);}
- assert.equal(origins.size,2);
- assert.ok(intruder.hp<75);
+ assert.equal(ids.size,12);
+ assert.equal(a.players.size,0);
 });
-test('a watchtower archer stops shooting when defenders lose their tower; rematch restores it',()=>{
+test('both archers in both castle towers actually shoot, with staggered timing',()=>{
+ const a=game();
+ const intruder=a.deploy(1,'spearman',573),shots=new Map();
+ intruder.bot=false;intruder.last=1e8;
+ for(let tick=0;tick<70;tick++){
+  a.tick();
+  for(const arrow of a.arrows)if(arrow.owner.startsWith('castle-0-')&&!shots.has(arrow.owner))shots.set(arrow.owner,tick);
+ }
+ assert.equal(shots.size,4);
+ for(const tower of a.castles[0].towers){
+  const [rear,front]=tower.archers;
+  assert.ok(shots.get(rear.id)-shots.get(front.id)>=20);
+ }
+ assert.ok(intruder.hp<90);
+});
+test('both watchtower archers stop shooting on collapse and return on rematch',()=>{
  const a=game(),t=a.outposts[0];
- a.deploy(1,'knight',t.x+84);
- a.tick(4);
- assert.ok(a.arrows.some(q=>q.owner==='watch-0'));
+ let intruder=a.deploy(1,'knight',t.x+202),origins=new Set();
+ intruder.bot=false;intruder.last=1e8;
+ for(let i=0;i<55;i++){a.tick();for(const q of a.arrows)if(q.owner.startsWith('watch-0-'))origins.add(q.owner);}
+ assert.equal(origins.size,2);
  a.watchHit(t,999);a.arrows.length=0;
- a.tick(110);
- assert.equal(t.hp,0);assert.ok(!a.arrows.some(q=>q.owner==='watch-0'));
- a.resetConquest();assert.equal(t.hp,t.max);assert.equal(t.nextShot,0);
+ a.tick(140);
+ assert.equal(t.hp,0);assert.ok(!a.arrows.some(q=>q.owner.startsWith('watch-0-')));
+ a.resetConquest();assert.equal(t.hp,t.max);
+ for(const archer of t.archers){assert.equal(archer.nextShot,0);assert.equal(archer.shot,0);}
+ intruder=a.deploy(1,'knight',t.x+202);intruder.bot=false;intruder.last=1e8;
+ origins.clear();
+ for(let i=0;i<55;i++){a.tick();for(const q of a.arrows)if(q.owner.startsWith('watch-0-'))origins.add(q.owner);}
+ assert.equal(origins.size,2);
 });
 test('a melee swing damages the hostile tower once, and its own archer cannot damage it',()=>{
  const a=game(),t=a.outposts[0],p=a.deploy(1,'knight',t.x+53);

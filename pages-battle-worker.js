@@ -480,10 +480,20 @@ function conquestJoin(ws,p,m){const name=commanderName(m.name);if(!name||blocked
 c.order=squad?.stage||'press';if(role&&c.gold>=costs[role])recruit(c,role);
 }function reward(team){if(team===undefined)return;const c=[...commanders.values()].find(c=>c.team===team);if(c)c.gold+=30}function gateLimit(p,x){if(p.team===undefined)return x;const c=castles[1-p.team];if(c.gate<=0)return x;return p.team===0?Math.min(x,c.door-18):Math.max(x,c.door+18)}
 const OUTPOST_HP=280;
-const outposts=[{x:1490,team:0,hp:OUTPOST_HP,max:OUTPOST_HP},{x:3310,team:1,hp:OUTPOST_HP,max:OUTPOST_HP}];
+function garrison(x,team,id,perch,offset=0){
+ const front=team===0?1:-1;
+ return [
+  {x:x-front*21,team,id:id+'-rear',perch:perch+6,offset:offset+33},
+  {x:x+front*20,team,id:id+'-front',perch,offset},
+ ];
+}
+const outposts=[1490,3310].map((x,team)=>({x,team,hp:OUTPOST_HP,max:OUTPOST_HP,archers:garrison(x,team,'watch-'+team,164)}));
 for(let t=0;t<castles.length;t++){
  const c=castles[t];
- c.towers=[-134,134].map((dx,i)=>({x:c.door+dx,team:t,id:'castle-'+t+'-'+i,perch:i?209:225,offset:i*26}));
+ c.towers=[-134,134].map((dx,i)=>{
+  const x=c.door+dx,perch=i?209:225;
+  return {x,team:t,perch,archers:garrison(x,t,'castle-'+t+'-'+i,perch,i*16)};
+ });
 }
 function watchHit(tower,damage){
  if(!tower||!tower.hp)return false;
@@ -631,8 +641,9 @@ function conquestTick(){
  for(const p of players.values())if(p.team!==undefined&&!p.dead)field[p.team].push(p);
  for(let t=0;t<2;t++){
   const castle=castles[t],enemy=field[1-t],tower=outposts[t];
-  for(const post of castle.towers)fireTower(post,enemy,{range:590,damage:12,delay:87});
-  if(tower.hp)fireTower(tower,enemy,{range:455,damage:10,delay:81});
+  // Two independent bowmen build pressure without doubling a tower's old fire rate.
+  for(const post of castle.towers)for(const archer of post.archers)fireTower(archer,enemy,{range:590,damage:12,delay:115});
+  if(tower.hp)for(const archer of tower.archers)fireTower(archer,enemy,{range:455,damage:10,delay:110});
   resolveWatchStrikes(tower,enemy);
   resolveGateStrikes(castle,enemy,field[t],t===0?-1:1);
   castle.occupants=enemy.filter(p=>{
@@ -644,7 +655,7 @@ function conquestTick(){
   }else castle.capture=0;
  }
 }
-function resetConquest(){squadPlans[0]=squadPlans[1]=null;nextSquadTick=0;for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined)horses.splice(j,1);for(const [k,p] of players)if(p.team!==undefined){players.delete(k);minds.delete(p.id)}for(let j=arrows.length-1;j>=0;j--)if(arrows[j].team!==undefined)arrows.splice(j,1);victory=null;for(const c of castles){c.gate=360;c.capture=0;c.occupants=0;for(const a of c.towers)clearTowerArcher(a)}for(const t of outposts){t.hp=OUTPOST_HP;t.damaged=0;t.fell=0;clearTowerArcher(t)}for(const c of commanders.values()){c.gold=240;c.order='advance';c.next=0;c.think=0}}
+function resetConquest(){squadPlans[0]=squadPlans[1]=null;nextSquadTick=0;for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined)horses.splice(j,1);for(const [k,p] of players)if(p.team!==undefined){players.delete(k);minds.delete(p.id)}for(let j=arrows.length-1;j>=0;j--)if(arrows[j].team!==undefined)arrows.splice(j,1);victory=null;for(const c of castles){c.gate=360;c.capture=0;c.occupants=0;for(const post of c.towers)for(const a of post.archers)clearTowerArcher(a)}for(const t of outposts){t.hp=OUTPOST_HP;t.damaged=0;t.fell=0;for(const a of t.archers)clearTowerArcher(a)}for(const c of commanders.values()){c.gold=240;c.order='advance';c.next=0;c.think=0}}
 const minds=new Map();
 let nextBotRole=0,nextBotProfile=0,lastLobbySpawn=0;
 const roles=['knight','archer','spearman'];
