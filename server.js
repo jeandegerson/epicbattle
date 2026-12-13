@@ -3,7 +3,7 @@ const {planSquad,chooseRecruit,mountedFormation,RECRUIT_COSTS:costs,ARMY_CAP}=re
 const squadPlans=[null,null];
 let nextSquadTick=0;
 const http=require('node:http'),fs=require('node:fs'),{WebSocketServer}=require('ws'),{randomUUID}=require('node:crypto');
-const artwork = new Map(['melun','gatehouse','ruling','tree','oak','sprig','initial','parchment','cuttings','outdoors'].map(name => [
+const artwork = new Map(['melun','gatehouse','ruling','tree','oak','sprig','initial','parchment','cuttings','outdoors','pigment-grain'].map(name => [
   '/art/'+name+'.webp', [__dirname+'/art/'+name+'.webp', 'image/webp']
 ]));
 artwork.set('/art/lhomme-arme-victory.mp3', [__dirname+'/art/lhomme-arme-victory.mp3', 'audio/mpeg']);
@@ -16,7 +16,7 @@ const server=http.createServer((req,res)=>{
   fs.readFile(file[0],(err,body)=>{
     if(err){res.writeHead(500);return res.end();}
     res.setHeader('Content-Type',file[1]);
-    res.setHeader('Cache-Control',file[1]==='image/webp'||file[1]==='audio/mpeg'?'public, max-age=3600':'no-cache');
+    res.setHeader('Cache-Control',file[1].startsWith('image/')||file[1]==='audio/mpeg'?'public, max-age=3600':'no-cache');
     res.setHeader('Content-Length',body.length);
     res.end(req.method==='HEAD'?undefined:body);
   });
