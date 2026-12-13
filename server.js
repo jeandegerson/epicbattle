@@ -32,7 +32,7 @@ const horses=Array.from({length:0},(_,i)=>{const x=900+i*2600;return {id:'horse-
 wss.on('connection',ws=>{if(players.size>=34)return ws.close(1013,'Arena full');const p={id:randomUUID(),name:'Knight',role:'knight',chosen:false,kills:0};spawn(p);players.set(ws,p);ws.send(JSON.stringify({you:p.id}));ws.on('message',raw=>{try{const m=JSON.parse(raw);if(!m||typeof m!=='object')return;if(commanders.has(ws)){const c=commanders.get(ws);if(m.recruit)recruit(c,m.recruit);if(m.restart&&victory!==null)resetConquest();return}if((m.mode==='conquest'||m.mode==='conquest-cpu')&&!p.chosen){conquestJoin(ws,p,m);return}if(typeof m.name==='string'&&!p.chosen){p.role=['archer','spearman'].includes(m.role)?m.role:'knight';p.name=m.name.trim().slice(0,20)||(p.role==='archer'?'Archer':p.role==='spearman'?'Spearman':'Knight');p.chosen=true;spawn(p);const other=[...players.values()].find(q=>q!==p&&q.chosen&&!q.dead&&q.team===p.team);if(other){p.x=Math.max(100,Math.min(W-100,other.x+(other.x<W/2?180:-180)));p.y=floorAt(p.x);p.face=p.x<other.x?1:-1}}if(m.addAI===true&&p.chosen){if(Date.now()-(p.lastAI||0)>700){p.lastAI=Date.now();addBot(p)}return}if(Number.isSafeInteger(m.seq)&&m.seq>(p.pendingInputSeq||0))p.pendingInputSeq=m.seq;p.input={aimY:typeof m.aimY==='number'&&Number.isFinite(m.aimY)?Math.max(-1,Math.min(1,m.aimY)):0,axis:typeof m.axis==='number'&&Number.isFinite(m.axis)?Math.max(-1,Math.min(1,m.axis)):Number(m.right===true)-Number(m.left===true),left:m.left===true,right:m.right===true,jump:m.jump===true,hit:m.hit===true,block:m.block===true,mount:m.mount===true,crouch:m.crouch===true};p.last=Date.now()}catch{}});ws.on('close',()=>{players.delete(ws);if(commanders.delete(ws)){commanders.delete(cpuKey);resetConquest()}});ws.on('error',()=>{players.delete(ws);if(commanders.delete(ws)){commanders.delete(cpuKey);resetConquest()}})});
 // Keep the same 30 Hz simulation and compatible JSON names, but send
 // presentation state only. Server bookkeeping and double precision stay here.
-const PUBLIC_STATE=['burn','fire','unit','id','name','role','team','bot','temperament','chosen','inputSeq','hp','st','kills','x','y','vx','vy','face',
+const PUBLIC_STATE=['burn','fire','dragonMode','dragonAge','dragonBeat','dragonOpen','unit','id','name','role','team','bot','temperament','chosen','inputSeq','hp','st','kills','x','y','vx','vy','face',
  'attack','attackTotal','block','bowAim','bowRetreat','charge','charging','clashSeq','clashX','clashY','climbing',
  'crouch','dead','down','downDir','grounded','hitZone','horse','impact','impactDir','impactGuard','impactSeq',
  'impactStrength','inv','land','mounted','power','retreatAim','shieldAngle','spearAim','stagger','staggerDir',
@@ -146,7 +146,112 @@ function armyDecision(p,roster,shots,m){
  const target=castle.gate>0?castle.door-dir*18:castle.door+dir*160;
  return march(target,front-progress(p)>110?.72:.43);
 }
-function dragonTick(p){p.inv=Math.max(0,(p.inv||0)-dt);p.impact=Math.max(0,(p.impact||0)-dt);p.stagger=Math.max(0,(p.stagger||0)-dt);const dir=p.team===0?1:-1,c=castles[1-p.team],foes=[...players.values()].filter(q=>q.team===1-p.team&&!q.dead),q=foes.sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0],gap=q?Math.abs(q.x-p.x):Infinity,gate=c.gate>0&&Math.abs(p.x-c.door)<240;const target=gate?c.door:q&&gap<650?q.x:c.door+dir*150;const dx=target-p.x; p.fire=Math.max(0,(p.fire||0)-dt);if(!p.dragonUntil){p.dragonMode='fly';p.dragonUntil=battleTick+100}if(battleTick>=p.dragonUntil){p.dragonMode=p.dragonMode==='fly'?'dive':p.dragonMode==='dive'?'rest':'fly';p.dragonUntil=battleTick+(p.dragonMode==='fly'?100+Math.random()*100:55+Math.random()*60)}const altitude=p.dragonMode==='fly'&&!gate?150+45*Math.sin(battleTick*.035):p.dragonMode==='dive'&&!gate?25:0,desired=floorAt(p.x)+altitude; p.vy+=(Math.max(-160,Math.min(160,(desired-p.y)*3))-p.vy)*dt*5;p.y=Math.max(floorAt(p.x),p.y+p.vy*dt);p.grounded=p.y<=floorAt(p.x)+3;const speed=p.dragonMode==='fly'?245:p.dragonMode==='dive'?290:85,goal=Math.abs(dx)>125?Math.sign(dx)*speed:0;p.vx+=(goal-p.vx)*dt*3;p.x=Math.max(55,Math.min(W-55,gateLimit(p,p.x+p.vx*dt)));if(Math.abs(dx)>15)p.face=Math.sign(dx);if((gate||gap<190)&&p.y-floorAt(p.x)<150&&battleTick>(p.nextFire||0)&&p.dragonMode!=='rest'){p.fire=.7;p.nextFire=battleTick+95+Math.floor(Math.random()*40);if(gate)c.gate=Math.max(0,c.gate-34);for(const e of foes){const d=(e.x-p.x)*p.face;if(d<0||d>205||Math.abs(e.y-p.y)>155)continue;applyDamage(e,e.block?7:16,e.x,e.y+35,p.face,!!e.block);e.burn=Math.max(e.burn||0,e.block?2.5:5.5);e.burnOwner=p.id;e.burnTeam=p.team;e.burnNext=battleTick+12;e.impact=.35;e.impactSeq=(e.impactSeq||0)+1;e.impactDir=p.face;e.impactStrength=.7;e.knock+=p.face*95;e.stagger=.28;if(!e.hp){e.dead=3;p.kills++;reward(p.team)}}}if(c.gate<=0&&!q&&Math.abs(p.x-c.door)<330){p.dragonMode='rest';p.dragonUntil=battleTick+60}if(p.hp<=0)p.dead=3;} function tickBots(){
+const dragonClamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+const DRAGON_GATHER=.47, DRAGON_BREATHE=.54, DRAGON_RECOVER=.85;
+function dragonTick(p){
+ p.inv=Math.max(0,(p.inv||0)-dt);
+ p.impact=Math.max(0,(p.impact||0)-dt);
+ p.stagger=Math.max(0,(p.stagger||0)-dt);
+ const enemyTeam=1-p.team,dir=p.team===0?1:-1,c=castles[enemyTeam];
+ const foes=[];let q=null,gap=Infinity;
+ for(const foe of players.values()){
+  if(foe.team!==enemyTeam||foe.dead)continue;
+  foes.push(foe);
+  const distance=Math.abs(foe.x-p.x);
+  // Keep a target through close crossings unless another is clearly nearer.
+  const score=distance-(foe.id===p.dragonTarget?45:0);
+  if(score<gap){gap=score;q=foe}
+ }
+ if(q&&Math.abs(q.x-p.x)>675)q=null;
+ p.dragonTarget=q?.id;
+ const ground=floorAt(p.x),height=Math.max(0,p.y-ground);
+ const gateRange=Math.abs(c.door-p.x);
+ const siege=c.gate>0&&gateRange<355&&(!q||gateRange<Math.abs(q.x-p.x)+45);
+ const target=siege?c.door:q?q.x+dragonClamp((q.vx||0)*.19,-34,34):c.door+dir*(c.gate<=0?140:0);
+ const dx=target-p.x,dist=Math.abs(dx),attackDir=Math.sign(dx)||p.face||dir;
+ const perch=c.gate<=0&&!q&&Math.abs(dx)<105;
+ let mode=p.dragonMode||'travel',age=p.dragonAge||0;
+ p.fire=0;
+ if(mode==='gather'&&age>=DRAGON_GATHER){mode='breath';age=0}
+ if(mode==='breath'&&age>=DRAGON_BREATHE){
+  mode='recover';age=0;p.dragonNext=battleTick+32+(battleTick+p.deployedAt)%14;
+ }
+ if(mode==='recover'&&age>=DRAGON_RECOVER||mode==='peel'&&age>=1.06){mode='travel';age=0}
+ if(mode!=='gather'&&mode!=='breath'&&mode!=='recover'&&mode!=='peel'){
+  const lowTarget=siege||(q&&(q.y-floorAt(q.x))<100);
+  if(lowTarget&&dist>125&&dist<242&&height<124&&battleTick>=(p.dragonNext||0)){
+   mode='gather';age=0;p.dragonAim=attackDir;p.dragonLandedAttack=height<9;
+   p.dragonScorched=new Set();p.dragonGateHit=false;p.dragonNextPulse=0;
+  }else if(q&&!siege&&dist<96){
+   mode='peel';age=0;p.dragonEscape=Math.abs(p.vx)>50?Math.sign(p.vx):-attackDir;
+  }else{
+   const next=perch?'land':lowTarget&&dist<415?'swoop':!q&&!siege&&height>115&&Math.abs(p.vx)>135&&((battleTick+p.deployedAt)%155)<46?'glide':'travel';
+   if(next!==mode){mode=next;age=0}
+  }
+ }
+ const aim=p.dragonAim||attackDir;
+ if(mode==='gather'||mode==='breath')p.face=aim;
+ else if(mode==='recover')p.face=age<.25?aim:-aim;
+ else if(mode==='peel')p.face=p.dragonEscape;
+ else if(dist>42)p.face=attackDir;
+ p.dragonMode=mode;
+ p.dragonAge=age+dt;
+ if(mode==='breath'){
+  p.fire=DRAGON_BREATHE-age;
+  if(age>=.075&&battleTick>=p.dragonNextPulse){
+   p.dragonNextPulse=battleTick+3;
+   const gateX=(c.door-p.x)*aim;
+   if(!p.dragonGateHit&&c.gate>0&&gateX>64&&gateX<239&&height<114){
+    c.gate=Math.max(0,c.gate-34);p.dragonGateHit=true;
+   }
+   for(const e of foes){
+    if(e.dead||p.dragonScorched.has(e.id))continue;
+    const d=(e.x-p.x)*aim;
+    if(d<58||d>235||Math.abs((e.y+35)-(p.y+68-(d-84)*.47))>53)continue;
+    p.dragonScorched.add(e.id);
+    applyDamage(e,e.block?7:16,e.x,e.y+35,aim,!!e.block);
+    e.burn=Math.max(e.burn||0,e.block?2.5:5.5);
+    e.burnOwner=p.id;e.burnTeam=p.team;e.burnNext=battleTick+12;
+    e.impact=.35;e.impactDir=aim;e.impactStrength=.7;
+    e.knock+=aim*95;e.stagger=.28;
+    if(!e.hp){e.dead=3;p.kills++;reward(p.team)}
+   }
+  }
+ }
+ const groundedAttack=p.dragonLandedAttack&&(mode==='gather'||mode==='breath');
+ const climb=mode==='recover'||mode==='peel',brake=mode==='gather'||mode==='breath';
+ const targetHeight=mode==='land'||groundedAttack?0:mode==='swoop'?55:brake?47:climb?168:146;
+ const ahead=floorAt(dragonClamp(p.x+(p.vx||0)*.24,55,W-55));
+ const targetY=ground+targetHeight+Math.max(0,ahead-ground)*.68;
+ const goal=mode==='land'?dragonClamp(dx*.8,-54,54):
+  mode==='recover'?-aim*158:mode==='peel'?p.dragonEscape*268:
+  brake?aim*dragonClamp((dist-168)*1.9+(siege?0:(q?.vx||0)*aim*.60),-112,105):
+  mode==='swoop'?attackDir*dragonClamp((dist-183)*2.8,-80,251):
+  attackDir*dragonClamp((dist-103)*2.2,-60,216);
+ const beatRate=mode==='glide'?0:mode==='land'&&height<3||groundedAttack?0:climb||height<25?9.9:mode==='swoop'?7.1:8.45;
+ p.dragonBeat=(p.dragonBeat||0)+dt*beatRate;
+ // Wing elevation is sin(beat). Only the falling half of that stroke produces a power pulse.
+ const power=Math.max(0,-Math.cos(p.dragonBeat));
+ const open=mode==='glide'?.20:mode==='land'&&height<25?.35:groundedAttack?.25:mode==='swoop'?.72:1;
+ p.dragonOpen=(p.dragonOpen??.5)+(open-(p.dragonOpen??.5))*Math.min(1,dt*6);
+ const airborne=height>2||targetHeight>0;
+ if(airborne){
+  const lift=mode==='glide'?dragonClamp(-44+(Math.abs(p.vx)-155)*.37,-65,6):
+   dragonClamp((targetY-p.y)*8-(p.vy||0)*3.9,-330,470)+p.dragonOpen*(power*370-118);
+  p.vy=dragonClamp((p.vy||0)+lift*dt,-245,217);
+  const thrust=mode==='glide'?0:Math.sign(goal)*power*68*p.dragonOpen;
+  p.vx+=(dragonClamp((goal-p.vx)*(mode==='glide'?.56:1.85),-305,305)+thrust)*dt;
+ }else{
+  p.vy=0;p.vx+=(goal-p.vx)*Math.min(1,dt*4);
+ }
+ const nx=dragonClamp(gateLimit(p,p.x+p.vx*dt),55,W-55),ny=floorAt(nx);
+ if(Math.abs(nx-p.x)<Math.abs(p.vx*dt)*.35)p.vx*=.42;
+ p.x=nx;p.y=Math.max(ny,p.y+p.vy*dt);
+ if(p.y===ny&&p.vy<0)p.vy=0;
+ p.grounded=p.y<=ny+2;
+ if(p.hp<=0)p.dead=3;
+}
+function tickBots(){
  if(!commanders.size&&![...players.values()].some(p=>p.chosen&&!p.bot)){for(const [key,p] of players)if(p.bot){players.delete(key);minds.delete(p.id)}return;}
  if(!minds.size)return;
  const contenders=[...players.values()].filter(p=>p.chosen);
