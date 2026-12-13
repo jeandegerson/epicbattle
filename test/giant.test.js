@@ -33,9 +33,9 @@ function fixture(){
  }
  return {...a,red,blue,giant,place,unit,tick(n=1){while(n--){now+=1000/30;step()}}};
 }
-test('giants cost 180, have 360 health, move slowly, and are limited to one living giant per army',()=>{
+test('giants cost 180, have 430 health, move slowly, and are limited to one living giant per army',()=>{
  const a=fixture(),p=a.giant;
- assert.equal(a.red.gold,370);assert.equal(p.hp,360);
+ assert.equal(a.red.gold,370);assert.equal(p.hp,430);
  a.recruit(a.red,'giant');assert.equal(a.players.size,1);assert.equal(a.red.gold,370);
  a.recruit(a.blue,'giant');assert.equal(a.players.size,2);assert.equal(a.blue.gold,370);
  const x=p.x;a.tick(39);
@@ -63,7 +63,7 @@ test('a precise shot can hit the giant high on the body, stick, and does not kno
  const a=fixture(),p=a.place(a.giant,240);
  const shot={team:1,owner:'archer',x:230,y:p.y+150,vx:-1100,vy:0,damage:29};
  assert.ok(a.resolveArrowImpact(shot,305,shot.y));
- assert.equal(p.hp,331);assert.ok(p.grounded);assert.equal(p.vy,0);
+ assert.equal(p.hp,401);assert.ok(p.grounded);assert.equal(p.vy,0);
  assert.ok(a.wirePlayer(p).bodyArrows[0][1]>=140);
 });
 test('a giant who dies while carrying a fighter releases them',()=>{
@@ -82,4 +82,38 @@ test('a lethal toss still carries the victim through the air before they land',(
  assert.ok(q.dead&&q.hurled);
  const x=q.x;a.tick(15);assert.ok(q.x-x>200);
  a.tick(20);assert.ok(q.dead&&!q.hurled);
+});
+test('a lone fighter at the old stomp threshold attracts a deliberate stepping grab',()=>{
+ const a=fixture(),p=a.place(a.giant,2200),q=a.unit(2310,1);
+ const start=p.x;
+ a.tick();assert.equal(p.giantPhase,'grab');
+ a.tick(16);assert.ok(p.x-start>=17);assert.equal(q.grabbedBy,p.id);
+ a.tick(19);assert.ok(q.hurled);
+});
+test('a nearby fighter can evade the locked reach and a braced spear is not a grab target',()=>{
+ const a=fixture(),p=a.place(a.giant,2200),q=a.unit(2278,1,'spearman');
+ a.tick();assert.equal(p.giantPhase,'grab');
+ a.place(q,2420,-1);a.tick(16);
+ assert.equal(q.grabbedBy,undefined);assert.equal(p.giantReach,undefined);
+ const b=fixture(),g=b.place(b.giant,2200),s=b.unit(2275,1,'spearman');
+ s.braced=true;b.tick();assert.equal(g.giantPhase,'stomp');
+});
+test('the giant takes less arrow damage to his body but no protection at his head',()=>{
+ const a=fixture(),p=a.place(a.giant,2200);
+ const torso={team:1,owner:'archer',x:p.x,y:p.y+99,vx:-900,vy:0,damage:30};
+ assert.ok(a.resolveArrowImpact(torso,p.x+65,torso.y));
+ assert.equal(p.hp,405);
+ const head={...torso,y:p.y+153};
+ assert.ok(a.resolveArrowImpact(head,p.x+65,head.y));
+ assert.equal(p.hp,375);
+});
+test('distance-driven stance holds a planted boot in world space',()=>{
+ const html=readFileSync(resolve(root,'index.html'),'utf8');
+ const foot=vm.runInNewContext(html.slice(html.indexOf('function giantBoot('),html.indexOf('function drawGiant('))+'\ngiantBoot');
+ for(const side of [0,.5]){
+  const start=side===0?8:55;
+  const [x0,y0]=foot(start,side),[x1,y1]=foot(start+22,side);
+  assert.equal(y0,0);assert.equal(y1,0);assert.ok(Math.abs(x1-x0+22)<1e-7);
+ }
+ assert.ok(foot(80,0)[1]<-10,'swing foot lifts instead of scraping the terrain');
 });

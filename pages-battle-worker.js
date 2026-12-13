@@ -461,7 +461,7 @@ function floorAt(x){
 }
 const INFANTRY_HP_BONUS=12;
 function baseFighterHealth(p){
- return p.unit==='giant'?360:p.unit==='dragon'?285:p.role==='archer'?75:p.role==='spearman'?90:p.role==='axeman'?110:100;
+ return p.unit==='giant'?430:p.unit==='dragon'?285:p.role==='archer'?75:p.role==='spearman'?90:p.role==='axeman'?110:100;
 }
 function frontlineInfantry(p){
  return p.team!==undefined&&(p.unit==='knight'||p.unit==='spearman'||p.unit==='axeman');
@@ -477,7 +477,7 @@ const PUBLIC_STATE=['burn','fire','dragonMode','dragonAge','dragonBeat','dragonO
  'attack','attackTotal','block','bowAim','bowRetreat','charge','charging','clashSeq','clashX','clashY','climbing',
  'crouch','braced','dead','down','downDir','grounded','hitZone','horse','impact','impactDir','impactGuard','impactSeq',
  'impactStrength','inv','land','mounted','power','retreatAim','shieldAngle','spearAim','stagger','staggerDir',
- 'struck','swing','windup','shieldHealth','shieldBroken','bodyArrows','shieldArrows','giantPhase','giantAge','giantCarry','giantThump','stompX','grabbedBy','hurled'];
+ 'struck','swing','windup','shieldHealth','shieldBroken','bodyArrows','shieldArrows','giantPhase','giantAge','giantReach','giantCarry','giantThump','stompX','grabbedBy','hurled'];
 const POSITION_KEYS=new Set(['x','y','vx','vy','clashX','clashY']);
 function wirePlayer(p){
  const result={};
@@ -1170,21 +1170,33 @@ function dragonTick(p){
  if(p.hp<=0)p.dead=3;
 }
 // Giants know only the nearest grounded threat, visible walls and the
-// direction of the siege. They commit in place and never track mid-strike.
+// direction of the siege. A reach takes one committed step, never tracks mid-strike.
 const GIANT_SPEED=84, GIANT_STOMP=.60, GIANT_GRAB=.47, GIANT_RELEASE=1.00;
 const giantEase=v=>{const u=Math.max(0,Math.min(1,v));return u*u*(3-2*u)};
-function giantGrip(age){
- if(age<=GIANT_GRAB)return [48,35];
+function giantGrip(age,reach=48){
  const u=giantEase((age-GIANT_GRAB)/(GIANT_RELEASE-GIANT_GRAB));
- return [48+25*u,35+105*u];
+ return [reach+(73-reach)*u,35+105*u];
 }
 function giantFoe(p,q,range,height=42){
  return q!==p&&q.team!==undefined&&q.team!==p.team&&!q.dead&&!q.inv&&!q.grabbedBy&&!q.hurled&&
   Math.abs(q.x-p.x)<=range&&Math.abs(q.y-p.y)<=height;
 }
-function giantCanGrab(p,q){
- return giantFoe(p,q,85,30)&&!q.mounted&&q.unit!=='dragon'&&q.unit!=='giant'&&
-  (q.x-p.x)*p.face>=12&&(q.grounded||q.down>.15)&&!q.braced;
+function giantCanGrab(p,q,range=92){
+ return giantFoe(p,q,range,40)&&!q.mounted&&q.unit!=='dragon'&&q.unit!=='giant'&&
+  (q.x-p.x)*p.face>=9&&!q.braced&&(q.grounded||q.down>.15);
+}
+function giantStep(p,target,accel=10){
+ p.vx+=Math.max(-accel,Math.min(accel,target-p.vx));
+ const nx=gateLimit(p,Math.max(43,Math.min(W-43,p.x+p.vx*dt)));
+ if(nx===p.x&&target)p.vx=0;
+ p.x=nx;p.y=floorAt(nx);
+}
+function startGiantAction(p,action,target){
+ p.giantPhase=action;p.giantAge=0;p.giantDone=false;p.giantTarget=target?.id;
+ p.giantReach=undefined;
+ p.giantStep=target?Math.min(31,Math.max(0,(target.x-p.x)*p.face-59)):0;
+ p.giantStepOrigin=p.x;p.lastCombatTick=battleTick;
+ if(action==='stomp')p.vx=0;
 }
 function giantImpact(q,p,dmg,impulse){
  const dir=Math.sign(q.x-p.x)||p.face;
@@ -1253,54 +1265,66 @@ function giantTick(p){
  p.giantAge=(p.giantAge||0)+dt;
  const mode=p.giantPhase||'walk';
  if(mode!=='walk'){
-  p.vx=0;
   if(mode==='stomp'){
+   p.vx=0;
    if(!p.giantDone&&p.giantAge>=GIANT_STOMP){
     p.giantDone=true;stompGiant(p);
    }
    if(p.giantAge>=1.28){p.giantPhase='walk';p.giantAge=0;p.giantRest=battleTick+14}
   }else if(mode==='grab'){
+   if(!p.giantDone&&p.giantAge<GIANT_GRAB){
+    const remaining=p.giantStep-(p.x-p.giantStepOrigin)*p.face;
+    if(remaining>2)giantStep(p,p.face*Math.min(78,remaining*7),15);
+    else p.vx=0;
+   }else p.vx=0;
    if(!p.giantDone&&p.giantAge>=GIANT_GRAB){
-    p.giantDone=true;const q=fighterById(p.giantTarget);
-    if(q&&giantCanGrab(p,q)){
+    p.giantDone=true;
+    const intended=fighterById(p.giantTarget);
+    const q=intended&&giantCanGrab(p,intended)?intended:
+     [...players.values()].find(q=>giantCanGrab(p,q,76));
+    // A sidestep or a braced spear can spoil the reach. Retry is
+    // brief after a miss, but a landed throw has a longer recovery.
+    p.giantGrabAt=battleTick+(q?110:30);
+    if(q){
+     p.giantReach=Math.max(32,Math.min(86,(q.x-p.x)*p.face));
      p.giantCarry=q.id;q.grabbedBy=p.id;q.grounded=false;q.block=false;q.charging=false;q.attack=0;q.crouch=false;
-     q.vx=0;q.vy=0;q.knock=0;
+     q.vx=0;q.vy=0;q.knock=0;q.down=0;
     }
    }
    if(p.giantCarry){
     const q=fighterById(p.giantCarry);
     if(!q||q.dead)releaseGiantGrip(p,false);
     else{
-     const [x,y]=giantGrip(p.giantAge);
+     const [x,y]=giantGrip(p.giantAge,p.giantReach);
      q.x=gateLimit(q,Math.max(25,Math.min(W-25,p.x+p.face*x)));
      q.y=Math.max(floorAt(q.x),p.y+y-34);q.lastCombatTick=battleTick;
     }
    }
    if(p.giantAge>=GIANT_RELEASE&&p.giantCarry)releaseGiantGrip(p,true);
-   if(p.giantAge>=1.43){p.giantPhase='walk';p.giantAge=0;p.giantRest=battleTick+20}
+   if(p.giantAge>=1.43||p.giantDone&&p.giantAge>=.68&&!p.giantCarry&&p.giantReach===undefined){p.giantPhase='walk';p.giantAge=0;p.giantRest=battleTick+14}
   }
   return;
  }
  const foes=[...players.values()].filter(q=>giantFoe(p,q,250,42));
  const front=foes.filter(q=>(q.x-p.x)*p.face>=-8);
  const nearest=list=>list.reduce((a,q)=>!a||Math.abs(q.x-p.x)<Math.abs(a.x-p.x)?q:a,null);
- const foe=nearest(front)||nearest(foes);
+ const ahead=nearest(front),closest=nearest(foes);
+ const foe=ahead&&Math.abs(ahead.x-p.x)<=Math.abs(closest.x-p.x)+34?ahead:closest;
  const house=watch.hp&&(watch.x-p.x)*forward>=0&&Math.abs(watch.x-p.x)<190?watch.x:keep.gate>0?keep.door:keep.door+forward*175;
  const goal=foe?.x??house,gap=Math.abs(goal-p.x),dir=Math.sign(goal-p.x)||p.face;
  if(dir!==p.face&&gap>13&&battleTick>=(p.giantTurnAt||0)){p.face=dir;p.giantTurnAt=battleTick+18}
  const structure=!foe&&(house===watch.x||keep.gate>0&&house===keep.door);
- if(dir===p.face&&battleTick>=(p.giantRest||0)&&((foe&&gap<=115)||(structure&&gap<=100))){
-  const close=front.filter(q=>Math.abs(q.x-p.x)<122).length;
-  const grab=foe&&close<3&&giantCanGrab(p,foe)&&battleTick>=(p.giantGrabAt||0)&&Math.random()<.56;
-  p.giantPhase=grab?'grab':'stomp';p.giantAge=0;p.giantDone=false;p.giantTarget=grab?foe.id:undefined;
-  if(grab)p.giantGrabAt=battleTick+133;
-  p.lastCombatTick=battleTick;p.vx=0;return;
+ if(dir===p.face&&battleTick>=(p.giantRest||0)){
+  // Stomp crowds. Against one or two foot soldiers, try reaching first;
+  // don't stop to stomp just outside grabbing range.
+  const crowd=foes.filter(q=>Math.abs(q.x-p.x)<=129).length;
+  const canReach=foe&&crowd<3&&battleTick>=(p.giantGrabAt||0)&&giantCanGrab(p,foe,117);
+  if(canReach){startGiantAction(p,'grab',foe);return}
+  if((foe&&gap<=115)||(structure&&gap<=100)){
+   startGiantAction(p,'stomp');return;
+  }
  }
- const target=gap<(foe?54:structure?44:22)?0:dir*GIANT_SPEED;
- p.vx+=Math.max(-13,Math.min(13,target-p.vx));
- const nx=gateLimit(p,Math.max(43,Math.min(W-43,p.x+p.vx*dt)));
- if(nx===p.x&&target)p.vx=0;
- p.x=nx;p.y=floorAt(nx);
+ giantStep(p,gap<(foe?53:structure?44:22)?0:dir*GIANT_SPEED);
 }
 function tickBots(){
  if(!commanders.size&&![...players.values()].some(p=>p.chosen&&!p.bot)){for(const [key,p] of players)if(p.bot){players.delete(key);minds.delete(p.id)}return;}
@@ -1601,7 +1625,9 @@ function resolveArrowImpact(a,ox,oy){
  }
  const height=iy-q.y-(q.mounted?58:0);
  if(!isDragon)q.hitZone=guard?'shield':height>58?'head':height<29?'legs':'torso';
- const baseDamage=isDragon?Math.max(1,Math.round(a.damage*dragon.damageScale)):a.damage;
+ // This large silhouette attracts far more arrows than one infantryman.
+ const baseDamage=isDragon?Math.max(1,Math.round(a.damage*dragon.damageScale)):
+  q.unit==='giant'&&height<136?Math.max(1,Math.round(a.damage*.83)):a.damage;
  const {damage,critical}=weaponDamage(baseDamage,a.honor,!guard&&a.honor!==undefined);
  const owner=!guard&&q.team!==undefined?fighterById(a.owner):undefined;
  if(!guard)applyDamage(q,damage,ix,iy,dir,false,critical,owner);
