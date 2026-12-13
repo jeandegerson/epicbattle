@@ -49,7 +49,7 @@ input{touch-action:manipulation;-webkit-user-select:text;user-select:text}
 #warCamera{display:block;width:91%;height:23px;margin:2px auto 0;padding:0;accent-color:#445e78;touch-action:auto;background:none;border:0;box-shadow:none}
 @media(max-width:465px){#war{left:12px;right:12px;font-size:12px}#war button{padding:3px 6px;min-height:35px}#controls{left:14px;right:14px}}
 @media(max-height:455px){#join{padding:12px;gap:5px}#join h1{font-size:1.8rem}#join h1 img{width:31px}#join input,#join select,#enter{min-height:31px;padding:4px 7px}#join p{font-size:13px}#war{padding-top:3px}#war button{min-height:30px;padding-top:3px;padding-bottom:3px}#warCamera{height:18px}#stick{width:89px;height:89px}#knob{width:39px;height:39px}}
-</style></head><body><canvas id="c"></canvas><div id="version">v0.2.37</div><button id="soundToggle" style="position:absolute;top:32px;right:10px;padding:5px 8px;font:12px Georgia;z-index:2">Sound on</button><button id="musicToggle" style="position:absolute;top:32px;right:90px;padding:5px 8px;font:12px Georgia;z-index:2">Music off</button><div id="status"></div><button id="addAI" style="display:none;position:absolute;top:62px;right:10px;padding:6px 9px;font:12px Georgia;z-index:2">Add AI character</button><div id="war" style="display:none"><div id="warInfo"></div><div class="recruits"><button data-recruit="knight">Knight 40</button> <button data-recruit="archer">Archer 25</button> <button data-recruit="spearman">Spear 30</button> <button data-recruit="standard">Banner 50</button> <button data-recruit="cavalry">Lancer 90</button> <button data-recruit="dragon">Dragon 250</button></div><div><button id="restartWar" style="display:none">Rematch</button></div><input id="warCamera" type="range" min="0" max="4800" value="0" aria-label="Scroll across the battlefield"></div><div id="controls"><div id="stick" aria-label="Movement joystick"><span id="knob"></span></div><div><button data-k="block">Shield</button><button data-k="hit">Sword</button></div></div><div id="join"><span class="rubric">✦ &nbsp; A playable illumination &nbsp; ✦</span><h1 aria-label="EpicBattle"><img src="/art/initial.webp" alt="E" width="49" height="65"><span>PICBATTLE</span></h1><p>Choose a warrior and enter the painted field.</p><input id="name" aria-label="Your name" maxlength="20" placeholder="Your name"><select id="role" aria-label="Warrior class"><option value="knight">Knight — sword and shield</option><option value="archer">Archer — bow and arrows</option><option value="spearman">Spearman — long spear</option></select><select id="mode" aria-label="Game mode"><option value="arena">Arena</option><option value="conquest-cpu">Conquest — vs CPU</option><option value="conquest">Conquest — online</option></select><button id="enter">Enter the arena</button><small> A/D or arrows · Space · S/↓ crouch · J sword · K shield</small><a class="credits" href="/art/credits.html" target="_blank" rel="noopener">Manuscript sources</a></div><button id="mount" style="display:none;position:absolute;right:18px;bottom:100px;z-index:6;touch-action:none">Mount / Dismount</button><script>
+</style></head><body><canvas id="c"></canvas><div id="version">v0.2.38</div><button id="soundToggle" style="position:absolute;top:32px;right:10px;padding:5px 8px;font:12px Georgia;z-index:2">Sound on</button><button id="musicToggle" style="position:absolute;top:32px;right:90px;padding:5px 8px;font:12px Georgia;z-index:2">Music off</button><div id="status"></div><button id="addAI" style="display:none;position:absolute;top:62px;right:10px;padding:6px 9px;font:12px Georgia;z-index:2">Add AI character</button><div id="war" style="display:none"><div id="warInfo"></div><div class="recruits"><button data-recruit="knight">Knight 40</button> <button data-recruit="archer">Archer 25</button> <button data-recruit="spearman">Spear 30</button> <button data-recruit="standard">Banner 50</button> <button data-recruit="cavalry">Lancer 90</button> <button data-recruit="dragon">Dragon 250</button></div><div><button id="restartWar" style="display:none">Rematch</button></div><input id="warCamera" type="range" min="0" max="4800" value="0" aria-label="Scroll across the battlefield"></div><div id="controls"><div id="stick" aria-label="Movement joystick"><span id="knob"></span></div><div><button data-k="block">Shield</button><button data-k="hit">Sword</button></div></div><div id="join"><span class="rubric">✦ &nbsp; A playable illumination &nbsp; ✦</span><h1 aria-label="EpicBattle"><img src="/art/initial.webp" alt="E" width="49" height="65"><span>PICBATTLE</span></h1><p>Choose a warrior and enter the painted field.</p><input id="name" aria-label="Your name" maxlength="20" placeholder="Your name"><select id="role" aria-label="Warrior class"><option value="knight">Knight — sword and shield</option><option value="archer">Archer — bow and arrows</option><option value="spearman">Spearman — long spear</option></select><select id="mode" aria-label="Game mode"><option value="arena">Arena</option><option value="conquest-cpu">Conquest — vs CPU</option><option value="conquest">Conquest — online</option></select><button id="enter">Enter the arena</button><small> A/D or arrows · Space · S/↓ crouch · J sword · K shield</small><a class="credits" href="/art/credits.html" target="_blank" rel="noopener">Manuscript sources</a></div><button id="mount" style="display:none;position:absolute;right:18px;bottom:100px;z-index:6;touch-action:none">Mount / Dismount</button><script>
 for(const event of ['gesturestart','gesturechange','gestureend'])document.addEventListener(event,e=>e.preventDefault(),{passive:false});document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});document.addEventListener('dblclick',e=>{if(!e.target.closest('input,select'))e.preventDefault()},{passive:false});
 
 const c=document.querySelector('#c'),g=c.getContext('2d'),keys={},status=document.querySelector('#status'),join=document.querySelector('#join');let conquest=false,war=null,ws,you,ps=[],horses=[],arrows=[],camera=0,active=false;const visual=new Map();let lastFrame=performance.now();let localShield=null,localRetreat=false;
@@ -123,7 +123,11 @@ function paintedDragon(p,a,fire,jaw,view){
   const dx=a[tip][0]-a[root][0],dy=a[tip][1]-a[root][1],wd=Math.sign(dx)||-dir;
   const scale=Math.max(.35,Math.min(1.18,Math.hypot(dx,dy)/Math.hypot(ox,oy)));
   const turn=Math.atan2(dy,dx)-Math.atan2(oy,Math.abs(ox)*wd);
-  spr(id,root,turn,-wd*scale,scale*(near?1:.97),nativeWidth,nativeHeight,px,py);
+  const elbow=a[root+1],h=Math.hypot(dx,dy)||1;
+  const camber=dragonClip((dx*(elbow[1]-a[root][1])-dy*(elbow[0]-a[root][0]))/h/88,-.24,.24);
+  g.save();g.translate(...a[root]);g.rotate(turn);g.scale(-wd*scale,scale*(near?1:.97));
+  g.transform(1,camber,camber*.35,1,0,0);
+  cutting(id,-nativeWidth*px,-nativeHeight*py,nativeWidth,nativeHeight);g.restore();
  };
  wing('d-far',20,22,-64,-98,.89,.94,92,125,false);
  cutSegment('d-foot',a[10],a[11],25,5,hipYaw<0);
@@ -141,7 +145,7 @@ function paintedDragon(p,a,fire,jaw,view){
  const mass=.49+.51*Math.abs(headYaw);
  g.scale(hd*mass,1);
  cutting('d-head',-26,-39,68,113);
- cutHinge('d-jaw',11,22,jaw*.32,1,1,31,19,.08,.45);
+ cutHinge('d-jaw',11,22,jaw*.48,1,1,31,19,.08,.45);
  if(fire>.025){
   g.save();g.globalAlpha=Math.min(1,fire*1.6);
   // The orange marks from the dragon's own page, carried forward on the rig.
@@ -641,6 +645,45 @@ function dragonProject(a,view){
   return [x*(i===1?hips:body),y];
  });
 }
+// Living rag rig: the flight/gait pose is only the muscle target. Inertia
+// carries the light extremities on after a wing stroke, hit, or change of pose.
+const dragonRigSprings=[25,24,23,18,16,17,16,12,10,8,21,18,21,18,24,19,14,12,15,20,25,20,15,12];
+function dragonLivingRig(p,target,dt){
+ const last=p.dragonRig;
+ if(!last||dt<=0||dt>.10||Math.abs(p.x-last.x)>180||Math.abs(p.y-last.y)>150){
+  p.dragonRig={x:p.x,y:p.y,nodes:target.map(([x,y])=>({x,y,vx:0,vy:0}))};
+  return target;
+ }
+ last.x=p.x;last.y=p.y;
+ const nodes=last.nodes,hit=Math.max(0,(p.impact||0)-(last.impact||0));
+ last.impact=p.impact||0;
+ const steps=Math.ceil(dt/(1/90)),h=dt/steps;
+ for(let k=0;k<steps;k++){
+  for(let i=0;i<nodes.length;i++){
+   const n=nodes[i], [x,y]=target[i],f=dragonRigSprings[i];
+   if(k===0&&hit>.06){
+    const kick=hit*(i===4||i===5?200:i>13?136:i>5&&i<10?107:58);
+    n.vx+=(p.impactDir||-p.face||1)*kick;
+    n.vy-=kick*.44;
+   }
+   const damp=Math.exp(-h*f*1.35);
+   n.vx=(n.vx+(x-n.x)*f*f*h)*damp;
+   n.vy=(n.vy+(y-n.y)*f*f*h)*damp;
+   n.x+=n.vx*h;n.y+=n.vy*h;
+   // Keep the feet on the contact pose instead of sinking as the body settles.
+   if(p.grounded&&(i===11||i===13))n.y=Math.min(n.y,y+2);
+  }
+  for(const [i,j] of dragonLinks){
+   const n=nodes[i],m=nodes[j],dx=m.x-n.x,dy=m.y-n.y;
+   const d=Math.hypot(dx,dy)||1;
+   const relaxed=Math.hypot(target[j][0]-target[i][0],target[j][1]-target[i][1]);
+   const length=dragonClip(d,relaxed*.63,relaxed*1.32+2);
+   const pull=(d-length)/d*.43;
+   n.x+=dx*pull;n.y+=dy*pull;m.x-=dx*pull;m.y-=dy*pull;
+  }
+ }
+ return nodes.map(({x,y})=>[x,y]);
+}
 function dragonPose(p,dt,clock){
  const height=Math.max(0,p.y-floorAt(p.x)),v=p.vy||0;
  const grounded=!!p.grounded&&height<5;
@@ -650,7 +693,7 @@ function dragonPose(p,dt,clock){
  const reach=v<0&&!grounded?1-dragonEase(8,p.dragonMode==='land'?85:54,height):grounded?1:0;
  const feet=p.dragonReach=settle(p.dragonReach??reach,reach,reach>.5?11:8);
  const pace=dragonClip(Math.abs(p.vx||0)/140), fold=1-air,act=dragonGesture(p);
- const breathe=Math.sin(clock*2.7)*1.6;
+ const breathe=Math.sin(clock*2.7)*(1.6+(act.coil||0)*1.8);
  const travel=Math.abs(p.x-(p.dragonStepX??p.x));p.dragonStepX=p.x;
  const groundedTime=p.dragonGroundTime=grounded?(p.dragonGroundTime||0)+dt:0;
  const walk=groundedTime>.17?pace:0;
@@ -666,8 +709,9 @@ function dragonPose(p,dt,clock){
  const pull=act.strike;
  const recoil=(p.impact||0)*8*Math.sin(clock*24);
  const scan=Math.sin(clock*1.68)*3.3+Math.sin(clock*.78)*2.7*(1-pace);
+ const menace=p.dragonMode==='swoop'?dragonEase(0,.26,p.dragonAge||0):0;
  const pitch=p.dragonPitch=settle(p.dragonPitch||0,air*dragonClip(-v*.13,-24,26)-feet*air*14,8);
- const head=[67+pull*17-act.coil*18+scan*.35,body-36+pitch+scan*(1-pull)-recoil-act.coil*10+pull*9-act.recover*9];
+ const head=[67+pull*17-act.coil*18+scan*.35+menace*11,body-36+pitch+scan*(1-pull)+menace*12-recoil-act.coil*10+pull*9-act.recover*9];
  const muzzle=[head[0]+34+pull*4,head[1]+8+pull*8-act.coil*8+pitch*.31];
  const tailWave=Math.sin(clock*3.5+phase*.13),tailLag=Math.sin(clock*3.5-.8+phase*.13);
  const step=(front)=>{
@@ -862,7 +906,7 @@ function dragonCorpse(p,dt,ground,camera,w,now){
   const x=last?.x??p.x,y=last?.y??p.y;
   state={acc:0,age:0,last:now,dir,a:points.map(([dx,dy],i)=>{
    const X=x+dx*toWorld,Y=y-dy;
-   return {x:X,y:Y,ox:X-(p.vx||0)/60,oy:Y-(p.vy||0)/60+(i>13?1:0)};
+   return {x:X,y:Y,ox:X-((p.vx||0)+(p.dragonRig?.nodes[i]?.vx||0))/60,oy:Y-((p.vy||0)-(p.dragonRig?.nodes[i]?.vy||0))/60+(i>13?1:0)};
   }),lengths:dragonLinks.map(([i,j])=>Math.hypot(points[i][0]-points[j][0],points[i][1]-points[j][1]))};
   dragonBodies.set(p.id,state);
  }
@@ -899,7 +943,7 @@ function drawDragon(p,dt,ground,camera,now,w){
  const clock=now*.001+(p.team||0)*1.3,plane=Math.max(0,p.y-floorAt(p.x));
  const profile=dragonPose(p,dt,clock);
  const view=dragonTurn(p,dt,p.dragonAir??0);
- const pose=dragonProject(profile,view);
+ const pose=dragonLivingRig(p,dragonProject(profile,view),dt);
  const dir=Math.sign(view.body)||p.face||1;
  p.dragonLast={x:p.x,y:p.y,dir,points:pose};
  const blinkTime=(clock%4.8+4.8)%4.8,blink=blinkTime<.19?Math.sin(blinkTime/.19*Math.PI):0;
@@ -907,7 +951,9 @@ function drawDragon(p,dt,ground,camera,now,w){
  g.ellipse(x-8,ground-floorAt(p.x),Math.max(18,54-plane*.06),5,0,0,Math.PI*2);g.fill();g.restore();
  g.save();g.translate(x,y);
  const action=dragonGesture(p);
- paintIlluminatedDragon(p,pose,action.fire,blink,clock,false,action.jaw,view);
+ const jawTarget=action.jaw+(p.dragonMode==='swoop'?.22*dragonEase(0,.2,p.dragonAge||0):.09*(.5+.5*Math.sin(clock*2.7)));
+ p.dragonJaw=(p.dragonJaw??jawTarget)+(jawTarget-(p.dragonJaw??jawTarget))*(1-Math.exp(-dt*15));
+ paintIlluminatedDragon(p,pose,action.fire,blink,clock,false,Math.min(1.2,p.dragonJaw),view);
  g.restore();
 }
 function drawBurn(p,ground,camera,now){if(!(p.burn>0))return;const x=p.x-camera,y=ground-p.y-(p.mounted?58:0),f=Math.min(1,p.burn*2);g.save();g.globalAlpha=f;for(let i=0;i<8;i++){const u=(now*.0018+i*.137)%1,xx=x+Math.sin(i*7+now*.006)*12-(p.vx||0)*u*.12,yy=y-12-u*77,w=5+u*6;g.beginPath();g.moveTo(xx-w,yy+8);g.quadraticCurveTo(xx-w*1.4,yy-5,xx+Math.sin(i+now*.012)*8,yy-19);g.quadraticCurveTo(xx+w*1.6,yy-3,xx+w,yy+8);g.closePath();g.fillStyle=i%3===0?'#efd18a':i%3===1?'#c34c30':'#df913d';g.fill();g.strokeStyle='#a95a36';g.lineWidth=.65;g.stroke()}g.globalAlpha=f*.22;for(let i=0;i<4;i++){const u=(now*.0006+i*.24)%1;g.fillStyle='#61554a';g.beginPath();g.arc(x-(p.vx||0)*u*.3+Math.sin(i*3+now*.002)*10,y-65-u*60,5+u*12,0,Math.PI*2);g.fill()}g.restore()}

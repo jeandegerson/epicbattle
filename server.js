@@ -1,4 +1,7 @@
 const {PROFILES,createMind,decide}=require('./bot-ai');
+const {planSquad,chooseRecruit}=require('./squad-ai');
+const squadPlans=[null,null];
+let nextSquadTick=0;
 const http=require('node:http'),fs=require('node:fs'),{WebSocketServer}=require('ws'),{randomUUID}=require('node:crypto');
 const artwork = new Map(['melun','gatehouse','ruling','tree','oak','sprig','initial','parchment','cuttings','outdoors'].map(name => [
   '/art/'+name+'.webp', [__dirname+'/art/'+name+'.webp', 'image/webp']
@@ -50,7 +53,9 @@ function wirePlayer(p){
  return result;
 }
 const dt=1/30;
-const commanders=new Map(),costs={knight:40,archer:25,spearman:30,standard:50,cavalry:90,dragon:250};const cpuKey={};let victory=null;const castles=[{x:100,door:360,gate:360,capture:0,occupants:0},{x:4700,door:4440,gate:360,capture:0,occupants:0}];function conquestJoin(ws,p,m){if(commanders.size>=2||(m.mode==='conquest-cpu'&&commanders.size)){ws.send(JSON.stringify({error:'Conquest is full'}));ws.close();return}const team=commanders.size===0?0:1-[...commanders.values()][0].team;players.delete(ws);commanders.set(ws,{team,gold:240,order:'advance',next:0});if(m.mode==='conquest-cpu')commanders.set(cpuKey,{team:1,gold:240,order:'advance',next:0,cpu:true,think:0});ws.send(JSON.stringify({conquest:true,team,cpu:commanders.has(cpuKey)}));}function recruit(c,role){if(victory!==null||commanders.size<2||!Object.hasOwn(costs,role)||c.gold<costs[role]||[...players.values()].filter(p=>p.team===c.team&&!p.dead).length>=10)return;if(role==='dragon'&&[...players.values()].some(p=>p.team===c.team&&p.unit==='dragon'&&!p.dead))return;c.gold-=costs[role];const p={id:randomUUID(),name:role,role:role==='cavalry'?'knight':role,unit:role,team:c.team,deployedAt:battleTick,bot:true,chosen:true,kills:0};spawn(p);if(role==='dragon')p.hp=220;p.x=c.team===0?390:4410;p.y=floorAt(p.x);p.face=c.team===0?1:-1;if(role==='cavalry'){const horse={id:randomUUID(),team:c.team,x:p.x,y:p.y,vx:0,face:p.face,hp:100,rider:p.id};horses.push(horse);p.horse=horse;p.mounted=true}players.set(p,p);minds.set(p.id,createMind());}function cpuCommand(){const c=commanders.get(cpuKey);if(!c||battleTick<(c.think||0))return;c.think=battleTick+30+Math.floor(Math.random()*45);const own=[...players.values()].filter(p=>p.team===1&&!p.dead),enemy=[...players.values()].filter(p=>p.team===0&&!p.dead),threat=enemy.some(p=>p.x>4200);c.order='advance';const count=role=>own.filter(p=>p.role===role).length;let role=threat?(count('knight')<=count('spearman')?'knight':'spearman'):count('knight')+count('spearman')<=count('archer')?'knight':count('archer')<Math.ceil(own.length/3)?'archer':count('spearman')<count('knight')?'spearman':'knight';if(own.length>=3&&!count('standard')&&c.gold>=50)role='standard';if(own.length>=3&&c.gold>=90&&!own.some(p=>p.unit==='cavalry')&&Math.random()<.35)role='cavalry';if(c.gold>=250&&!own.some(p=>p.unit==='dragon')&&Math.random()<.45)role='dragon';if(c.gold>=costs[role])recruit(c,role);else {const affordable=['spearman','archer','knight'].filter(r=>costs[r]<=c.gold).sort((a,b)=>count(a)-count(b));if(affordable.length)recruit(c,affordable[0])}}function reward(team){if(team===undefined)return;const c=[...commanders.values()].find(c=>c.team===team);if(c)c.gold+=30}function gateLimit(p,x){if(p.team===undefined)return x;const c=castles[1-p.team];if(c.gate<=0)return x;return p.team===0?Math.min(x,c.door-18):Math.max(x,c.door+18)}function towerDefence(c,t,enemy){const dir=t===0?1:-1,x=c.door-dir*65,y=floorAt(x)+235;const target=enemy.filter(p=>dir*(p.x-c.door)>=-350&&Math.abs(p.x-x)<650).sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];if(!target)return;const flight=Math.max(.35,Math.min(.95,Math.abs(target.x-x)/650)),vx=(target.x+(target.vx||0)*flight*.55-x)/flight,vy=(target.y+42-y+190*flight*flight)/flight;c.aim=Math.atan2(vy,Math.abs(vx));c.aimFace=Math.sign(vx)*dir||1;if(battleTick<(c.nextShot||0))return;c.nextShot=battleTick+75+Math.floor(Math.random()*25);c.shot=battleTick;arrows.push({id:randomUUID(),owner:'tower-'+t,team:t,x,y,vx,vy,damage:16,life:2.5})}function conquestTick(){if(commanders.size!==2||victory!==null)return;for(const c of commanders.values())c.gold+=dt;cpuCommand();for(let t=0;t<2;t++){const castle=castles[t],enemy=[...players.values()].filter(p=>p.team===1-t&&!p.dead),atGate=enemy.filter(p=>Math.abs(p.x-castle.door)<75&&p.role!=='archer'),def=[...players.values()].some(p=>p.team===t&&!p.dead&&Math.abs(p.x-castle.door)<100);towerDefence(castle,t,enemy);for(const p of enemy)if(!p.attack)p.gateHit=false;if(castle.gate>0&&!def){for(const p of atGate){if(p.attack>0&&!p.gateHit&&p.attackTotal-p.attack>=p.windup){castle.gate=Math.max(0,castle.gate-[7,12,20][p.power||0]);p.gateHit=true}if(!p.attack)p.gateHit=false}}castle.occupants=enemy.filter(p=>{const depth=(p.x-castle.door)*(t===0?-1:1);return depth>=55&&depth<=300&&p.y<=floorAt(p.x)+25}).length;if(castle.gate<=0&&castle.occupants>=5){castle.capture+=dt;if(castle.capture>=10)victory=1-t}else castle.capture=0;}}function resetConquest(){for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined)horses.splice(j,1);for(const [k,p] of players)if(p.team!==undefined){players.delete(k);minds.delete(p.id)}for(let j=arrows.length-1;j>=0;j--)if(arrows[j].team!==undefined)arrows.splice(j,1);victory=null;for(const c of castles){c.gate=360;c.capture=0;c.occupants=0;c.nextShot=0;c.shot=0;c.aim=0}for(const c of commanders.values()){c.gold=240;c.order='advance';c.next=0;c.think=0}}
+const commanders=new Map(),costs={knight:40,archer:25,spearman:30,standard:50,cavalry:90,dragon:250};const cpuKey={};let victory=null;const castles=[{x:100,door:360,gate:360,capture:0,occupants:0},{x:4700,door:4440,gate:360,capture:0,occupants:0}];function conquestJoin(ws,p,m){if(commanders.size>=2||(m.mode==='conquest-cpu'&&commanders.size)){ws.send(JSON.stringify({error:'Conquest is full'}));ws.close();return}const team=commanders.size===0?0:1-[...commanders.values()][0].team;players.delete(ws);commanders.set(ws,{team,gold:240,order:'advance',next:0});if(m.mode==='conquest-cpu')commanders.set(cpuKey,{team:1,gold:240,order:'advance',next:0,cpu:true,think:0});ws.send(JSON.stringify({conquest:true,team,cpu:commanders.has(cpuKey)}));}function recruit(c,role){if(victory!==null||commanders.size<2||!Object.hasOwn(costs,role)||c.gold<costs[role]||[...players.values()].filter(p=>p.team===c.team&&!p.dead).length>=10)return;if(role==='dragon'&&[...players.values()].some(p=>p.team===c.team&&p.unit==='dragon'&&!p.dead))return;c.gold-=costs[role];const p={id:randomUUID(),name:role,role:role==='cavalry'?'knight':role,unit:role,team:c.team,deployedAt:battleTick,bot:true,chosen:true,kills:0};spawn(p);if(role==='dragon')p.hp=220;p.x=c.team===0?390:4410;p.y=floorAt(p.x);p.face=c.team===0?1:-1;if(role==='cavalry'){const horse={id:randomUUID(),team:c.team,x:p.x,y:p.y,vx:0,face:p.face,hp:100,rider:p.id};horses.push(horse);p.horse=horse;p.mounted=true}players.set(p,p);minds.set(p.id,createMind());}function cpuCommand(){const c=commanders.get(cpuKey);if(!c||battleTick<(c.think||0))return;c.think=battleTick+30+Math.floor(Math.random()*45);const own=[...players.values()].filter(p=>p.team===1&&!p.dead),enemy=[...players.values()].filter(p=>p.team===0&&!p.dead);const squad=squadPlans[1],role=chooseRecruit(own,enemy,castles[1],c.gold,.63,battleTick);
+c.order=squad?.stage||'press';if(role&&c.gold>=costs[role])recruit(c,role);
+}function reward(team){if(team===undefined)return;const c=[...commanders.values()].find(c=>c.team===team);if(c)c.gold+=30}function gateLimit(p,x){if(p.team===undefined)return x;const c=castles[1-p.team];if(c.gate<=0)return x;return p.team===0?Math.min(x,c.door-18):Math.max(x,c.door+18)}function towerDefence(c,t,enemy){const dir=t===0?1:-1,x=c.door-dir*65,y=floorAt(x)+235;const target=enemy.filter(p=>dir*(p.x-c.door)>=-350&&Math.abs(p.x-x)<650).sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];if(!target)return;const flight=Math.max(.35,Math.min(.95,Math.abs(target.x-x)/650)),vx=(target.x+(target.vx||0)*flight*.55-x)/flight,vy=(target.y+42-y+190*flight*flight)/flight;c.aim=Math.atan2(vy,Math.abs(vx));c.aimFace=Math.sign(vx)*dir||1;if(battleTick<(c.nextShot||0))return;c.nextShot=battleTick+75+Math.floor(Math.random()*25);c.shot=battleTick;arrows.push({id:randomUUID(),owner:'tower-'+t,team:t,x,y,vx,vy,damage:16,life:2.5})}function conquestTick(){if(commanders.size!==2||victory!==null)return;for(const c of commanders.values())c.gold+=dt;cpuCommand();for(let t=0;t<2;t++){const castle=castles[t],enemy=[...players.values()].filter(p=>p.team===1-t&&!p.dead),atGate=enemy.filter(p=>Math.abs(p.x-castle.door)<75&&p.role!=='archer'),def=[...players.values()].some(p=>p.team===t&&!p.dead&&Math.abs(p.x-castle.door)<100);towerDefence(castle,t,enemy);for(const p of enemy)if(!p.attack)p.gateHit=false;if(castle.gate>0&&!def){for(const p of atGate){if(p.attack>0&&!p.gateHit&&p.attackTotal-p.attack>=p.windup){castle.gate=Math.max(0,castle.gate-[7,12,20][p.power||0]);p.gateHit=true}if(!p.attack)p.gateHit=false}}castle.occupants=enemy.filter(p=>{const depth=(p.x-castle.door)*(t===0?-1:1);return depth>=55&&depth<=300&&p.y<=floorAt(p.x)+25}).length;if(castle.gate<=0&&castle.occupants>=5){castle.capture+=dt;if(castle.capture>=10)victory=1-t}else castle.capture=0;}}function resetConquest(){squadPlans[0]=squadPlans[1]=null;nextSquadTick=0;for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined)horses.splice(j,1);for(const [k,p] of players)if(p.team!==undefined){players.delete(k);minds.delete(p.id)}for(let j=arrows.length-1;j>=0;j--)if(arrows[j].team!==undefined)arrows.splice(j,1);victory=null;for(const c of castles){c.gate=360;c.capture=0;c.occupants=0;c.nextShot=0;c.shot=0;c.aim=0}for(const c of commanders.values()){c.gold=240;c.order='advance';c.next=0;c.think=0}}
 const minds=new Map();
 let nextBotRole=0,nextBotProfile=0,lastLobbySpawn=0;
 const roles=['knight','archer','spearman'];
@@ -84,12 +89,15 @@ function addBot(owner){
  spawn(p);setBotStartingPoint(p,owner,others);
  players.set(p,p);minds.set(p.id,createMind(Math.random,profileIndex));
 }
-function armyDecision(p,roster,shots,m){
+function armyDecision(p,allies,enemies,shots,m,squad){
  if(p.dead||!m||commanders.size<2||victory!==null)return {};
- const dir=p.team===0?1:-1,castle=castles[1-p.team],home=castles[p.team],allies=roster.filter(q=>q.team===p.team&&!q.dead),enemies=roster.filter(q=>q.team===1-p.team&&!q.dead),melee=allies.filter(q=>q.role!=='archer'),archer=p.role==='archer',progress=q=>dir*q.x,nearest=enemies.reduce((best,q)=>!best||Math.abs(q.x-p.x)<Math.abs(best.x-p.x)?q:best,null),gap=nearest?Math.abs(nearest.x-p.x):Infinity;
- const tactical=()=>decide(p.unit==='cavalry'&&!p.mounted?{...p,role:'spearman'}:p,enemies,shots.filter(a=>a.team===1-p.team),m,dt,floorAt,W);
+ const dir=p.team===0?1:-1,castle=castles[1-p.team],home=castles[p.team],melee=allies.filter(q=>q.role!=='archer'&&q.unit!=='dragon'),archer=p.role==='archer',progress=q=>dir*q.x;
+ const order=squad?.orders.get(p.id);
+ const nearest=enemies.reduce((best,q)=>q.unit==='dragon'&&q.y-p.y>80&&!archer?best:!best||Math.abs(q.x-p.x)<Math.abs(best.x-p.x)?q:best,null),gap=nearest?Math.abs(nearest.x-p.x):Infinity;
+ const tactical=()=>decide(p.unit==='cavalry'&&!p.mounted?{...p,role:'spearman'}:p,enemies,shots,m,dt,floorAt,W,order?.target);
  const march=(target,speed=.46)=>{const dx=target-p.x,axis=Math.abs(dx)<18?0:Math.sign(dx)*Math.min(speed,Math.max(.19,Math.abs(dx)/110));return {axis,jump:!!axis&&p.grounded&&floorAt(p.x+Math.sign(axis)*24)>p.y+20}};
  const depth=dir*(p.x-castle.door),siege=depth>-220&&depth<330;const dragon=enemies.filter(q=>q.unit==='dragon'&&Math.abs(q.x-p.x)<600).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];if(archer&&dragon&&Math.abs(dragon.x-p.x)<550){const dx=dragon.x-p.x,d=Math.sign(dx)||p.face,dist=Math.abs(dx);if(!p.charging&&p.face!==d)return {axis:d*.4};const v=650+Math.min(1,Math.max(.65,p.charge)/1.2)*650;let t=dist/v;for(let j=0;j<4;j++)t=Math.max(.03,Math.hypot(dx+dragon.vx*t,dragon.y+45-p.y-45+dragon.vy*t+190*t*t)/v);const angle=Math.atan2(dragon.y-p.y+dragon.vy*t+190*t*t,Math.max(15,Math.abs(dx+dragon.vx*t)));return {axis:d*Math.cos(angle),aimY:Math.sin(angle),hit:!p.attack&&p.charge<.85}}if(dragon&&dragon.fire>0&&Math.abs(dragon.x-p.x)<245&&!p.attack&&!p.charging){const courage=m.profile.pressure;if(p.mounted||courage<.75)return march(p.x+(Math.sign(p.x-dragon.x)||-dir)*150,.95);}
+ if(order?.recall&&!p.attack&&!p.charging&&gap>145&&Math.abs(order.position-p.x)>26)return march(order.position,p.mounted?1:.86);
  if(siege&&castle.gate>0&&!archer&&gap>105){if(depth< -65)return march(castle.door-dir*20,.65);return {axis:p.face!==dir?dir*.4:0,hit:!p.attack&&(!p.charging||p.charge<.65)}}
  const homeDepth=-dir*(p.x-home.door),inHome=home.gate<=0&&homeDepth>=-35&&homeDepth<=340;
  if((siege&&castle.gate<=0||inHome)&&nearest&&(gap<(archer?490:p.role==='spearman'?245:205)||p.attack||p.charging)){
@@ -109,8 +117,14 @@ function armyDecision(p,roster,shots,m){
  m.morale=Math.max(0,Math.min(1,m.morale+(desired-m.morale)*dt*.65-shock));p.morale=m.morale;
  if(!m.retreating&&gap<300&&m.morale<.32&&Math.abs(p.x-home.door)>100)m.retreating=true;
  if(m.retreating&&(m.morale>.62||Math.abs(p.x-home.door)<85))m.retreating=false;
- if(m.retreating&&!p.attack){const refuge=nearby.filter(q=>progress(q)<progress(p)-65&&q.hp>45).sort((a,b)=>progress(b)-progress(a))[0];const target=refuge?refuge.x-dir*85:home.door+dir*35;const action=march(target,.78);if(gap<100&&p.role==='knight'&&p.face===dir){action.block=true}return action}
+ if(m.retreating&&!p.attack){const refuge=nearby.filter(q=>progress(q)<progress(p)-65&&q.hp>45).sort((a,b)=>progress(b)-progress(a))[0];const target=refuge?refuge.x-dir*85:home.door+dir*35;const action=march(target,.78);if(gap<100&&p.role==='knight'&&p.face===dir){action.block=true;action.aimY=-.48}return action}
  if(p.role==='standard'&&!p.attack&&!p.charging&&gap>125){const escort=nearby.filter(q=>q.role==='knight'||q.role==='spearman');if(escort.length){const target=dir*(Math.max(...escort.map(progress))-65);if(Math.abs(target-p.x)>25)return march(target,.48);if(gap<250)return {}}}if(!archer&&!p.attack&&!p.charging&&gap>155&&gap<330){const vulnerable=nearby.filter(q=>q.role==='archer'&&enemies.some(e=>Math.abs(e.x-q.x)<150)&&progress(q)>progress(p)-100).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];if(vulnerable&&Math.abs(vulnerable.x-p.x)>45)return march(vulnerable.x+dir*45,.72)}
+ if(order?.position!==undefined&&!p.attack&&!p.charging&&!p.mounted){
+  const diff=order.position-p.x;
+  if(order.escort&&gap>110&&Math.abs(diff)>26)return march(order.position,.76);
+  if(order.rally&&gap>142)return Math.abs(diff)>25?march(order.position,.61):{};
+  if(order.follow&&gap>(archer?420:186)&&Math.abs(diff)>24)return march(order.position,Math.abs(diff)>120?.74:.49);
+ }
  const atGate=castle.gate>0&&Math.abs(p.x-castle.door)<75,inside=castle.gate<=0&&dir*(p.x-castle.door)>-90;
  if(p.mounted&&!siege&&!atGate&&nearest&&(gap<650||m.rideMode)){
  const limit=x=>Math.max(400,Math.min(W-400,x)),heading=Math.sign(nearest.x-p.x)||dir;
@@ -126,14 +140,6 @@ function armyDecision(p,roster,shots,m){
  }else if(siege||!nearest)m.rideMode=null;if(p.attack||p.charging&&!atGate||gap<(archer?115:155))return tactical();
  if(atGate&&!archer){return {axis:p.face!==dir?dir*.35:0,hit:!p.attack&&(!p.charging||p.charge<.45)}}
  if(inside){if(gap<(archer?430:220))return tactical();const ordered=allies.slice().sort((a,b)=>a.id.localeCompare(b.id)),slot=ordered.indexOf(p),target=castle.door+dir*(65+slot*23);return march(target,.55)}
- if(!siege&&!p.attack&&!p.charging&&gap>115&&gap<550&&nearby.length){
- if(!m.planUntil||battleTick>=m.planUntil){const roll=m.random(),bold=m.profile.pressure;m.plan=roll<bold*.30?'surge':roll<.46?'escort':roll<.64?'reserve':'probe';m.planUntil=battleTick+35+Math.floor(m.random()*65)}
- const ally=nearby.find(q=>q.role==='archer'&&enemies.some(e=>Math.abs(e.x-q.x)<210));
- const opening=nearest&&(nearest.attack||nearest.down||nearest.face===dir);
- if(!archer&&m.plan==='surge'&&m.morale>.48&&(opening||nearby.some(q=>q.vx*dir>130)))return march(nearest.x-dir*55,.95);
- if(!archer&&m.plan==='escort'&&ally&&progress(p)<progress(ally)+35)return march(ally.x+dir*60,.85);
- if(!archer&&m.plan==='reserve'&&nearby.some(q=>q.role!=='archer'&&progress(q)>progress(p)+45)&&gap>230)return march(dir*(Math.max(...nearby.map(progress))-90),.42);
- }
  const front=melee.length?Math.max(...melee.map(progress)):Math.max(...allies.map(progress)),rear=melee.length?Math.min(...melee.map(progress)):Math.min(...allies.map(progress));
  const support=allies.filter(q=>q!==p&&Math.abs(q.x-p.x)<220),age=battleTick-(p.deployedAt||0),threat=gap<230;
  const localMelee=melee.filter(q=>Math.abs(q.x-p.x)<(m.covering?240:190)&&Math.abs(q.y-p.y)<100);m.covering=archer&&localMelee.length>0;if(archer&&localMelee.length){const cover=Math.max(...localMelee.map(progress))-105,delta=cover-progress(p);if(gap<440&&delta>-45&&delta<115){const action=tactical();if(action.axis*dir>0&&delta<35)action.axis=0;return action}return march(dir*cover,delta>140?.72:.46)}
@@ -155,14 +161,18 @@ function dragonTick(p){
  const enemyTeam=1-p.team,dir=p.team===0?1:-1,c=castles[enemyTeam];
  const foes=[];let q=null,gap=Infinity;
  for(const foe of players.values()){
-  if(foe.team!==enemyTeam||foe.dead)continue;
-  foes.push(foe);
-  const distance=Math.abs(foe.x-p.x);
-  // Keep a target through close crossings unless another is clearly nearer.
-  const score=distance-(foe.id===p.dragonTarget?45:0);
+  if(foe.team===enemyTeam&&!foe.dead&&Math.abs(foe.x-p.x)<900)foes.push(foe);
+ }
+ for(const foe of foes){
+  const distance=Math.abs(foe.x-p.x),airborne=foe.y-floorAt(foe.x)>100;
+  if(distance>675)continue;
+  const allies=foes.reduce((count,next)=>count+(next!==foe&&Math.abs(next.x-foe.x)<115&&Math.abs(next.y-foe.y)<65?1:0),0);
+  // A worthwhile pass hits a cluster, or relieves pressure from an archer.
+  // Keep a target through close crossings rather than twitch between units.
+  const score=distance+ (airborne?160:0)-(foe.id===p.dragonTarget?56:0)
+    -(foe.role==='archer'?58:0)-Math.min(3,allies)*52;
   if(score<gap){gap=score;q=foe}
  }
- if(q&&Math.abs(q.x-p.x)>675)q=null;
  p.dragonTarget=q?.id;
  const ground=floorAt(p.x),height=Math.max(0,p.y-ground);
  const gateRange=Math.abs(c.door-p.x);
@@ -176,8 +186,23 @@ function dragonTick(p){
  if(mode==='breath'&&age>=DRAGON_BREATHE){
   mode='recover';age=0;p.dragonNext=battleTick+32+(battleTick+p.deployedAt)%14;
  }
- if(mode==='recover'&&age>=DRAGON_RECOVER||mode==='peel'&&age>=1.06){mode='travel';age=0}
- if(mode!=='gather'&&mode!=='breath'&&mode!=='recover'&&mode!=='peel'){
+ if(mode==='recover'&&age>=DRAGON_RECOVER||mode==='peel'&&age>=1.06||mode==='evade'&&age>=.52){mode='travel';age=0}
+ // Evaluate a short intercept window, not every arrow on every frame. A bank
+ // is a visible climb with momentum and cooldown, never a free immunity.
+ if((mode==='travel'||mode==='glide'||mode==='swoop')&&height>47&&battleTick>=(p.dragonEvasionAt||0)){
+  p.dragonEvasionAt=battleTick+4;
+  for(const arrow of arrows){
+   if(arrow.team!==enemyTeam||Math.abs(arrow.x-p.x)>290)continue;
+   const relative=arrow.vx-(p.vx||0);
+   if(Math.abs(relative)<40)continue;
+   const t=(p.x-arrow.x)/relative;
+   if(t<.12||t>.55)continue;
+   const y=arrow.y+arrow.vy*t-190*t*t;
+   if(Math.abs(y-(p.y+(p.vy||0)*t+48))>48)continue;
+   mode='evade';age=0;p.dragonEvasionAt=battleTick+82;break;
+  }
+ }
+ if(mode!=='gather'&&mode!=='breath'&&mode!=='recover'&&mode!=='peel'&&mode!=='evade'){
   const lowTarget=siege||(q&&(q.y-floorAt(q.x))<100);
   if(lowTarget&&dist>125&&dist<242&&height<124&&battleTick>=(p.dragonNext||0)){
    mode='gather';age=0;p.dragonAim=attackDir;p.dragonLandedAttack=height<9;
@@ -219,12 +244,12 @@ function dragonTick(p){
   }
  }
  const groundedAttack=p.dragonLandedAttack&&(mode==='gather'||mode==='breath');
- const climb=mode==='recover'||mode==='peel',brake=mode==='gather'||mode==='breath';
- const targetHeight=mode==='land'||groundedAttack?0:mode==='swoop'?55:brake?47:climb?168:146;
+ const climb=mode==='recover'||mode==='peel'||mode==='evade',brake=mode==='gather'||mode==='breath';
+ const targetHeight=mode==='land'||groundedAttack?0:mode==='swoop'?55:brake?47:mode==='evade'?232:climb?168:146;
  const ahead=floorAt(dragonClamp(p.x+(p.vx||0)*.24,55,W-55));
  const targetY=ground+targetHeight+Math.max(0,ahead-ground)*.68;
  const goal=mode==='land'?dragonClamp(dx*.8,-54,54):
-  mode==='recover'?-aim*158:mode==='peel'?p.dragonEscape*268:
+  mode==='recover'?-aim*158:mode==='peel'?p.dragonEscape*268:mode==='evade'?(Math.sign(p.vx)||attackDir)*203:
   brake?aim*dragonClamp((dist-168)*1.9+(siege?0:(q?.vx||0)*aim*.60),-112,105):
   mode==='swoop'?attackDir*dragonClamp((dist-183)*2.8,-80,251):
   attackDir*dragonClamp((dist-103)*2.2,-60,216);
@@ -232,7 +257,7 @@ function dragonTick(p){
  p.dragonBeat=(p.dragonBeat||0)+dt*beatRate;
  // Wing elevation is sin(beat). Only the falling half of that stroke produces a power pulse.
  const power=Math.max(0,-Math.cos(p.dragonBeat));
- const open=mode==='glide'?.20:mode==='land'?dragonClamp(.23+height/94,.23,.88):groundedAttack?.25:mode==='swoop'?.72:1;
+ const open=mode==='evade'?1.23:mode==='glide'?.20:mode==='land'?dragonClamp(.23+height/94,.23,.88):groundedAttack?.25:mode==='swoop'?.72:1;
  p.dragonOpen=(p.dragonOpen??.5)+(open-(p.dragonOpen??.5))*Math.min(1,dt*6);
  const airborne=height>2||targetHeight>0;
  if(airborne){
@@ -263,9 +288,17 @@ function tickBots(){
   minds.clear();
   return;
  }
+ const field=[contenders.filter(p=>p.team===0&&!p.dead),contenders.filter(p=>p.team===1&&!p.dead)];
+ const hostileShots=[arrows.filter(a=>a.team===1),arrows.filter(a=>a.team===0)];
+ const solo=contenders.filter(p=>p.team===undefined),soloShots=arrows.filter(a=>a.team===undefined);
+ if(commanders.size===2&&battleTick>=nextSquadTick){
+  nextSquadTick=battleTick+7;
+  for(const t of [0,1])squadPlans[t]=planSquad(t,field[t],field[1-t],castles[t],castles[1-t],battleTick,squadPlans[t]);
+ }
  for(const p of contenders)if(p.bot){
   p.last=Date.now();
-  if(p.team===undefined){p.input=decide(p,contenders.filter(q=>q.team===undefined),arrows.filter(a=>a.team===undefined),minds.get(p.id),dt,floorAt,W);continue}p.input=p.unit==='dragon'?{}:armyDecision(p,contenders,arrows,minds.get(p.id));
+  if(p.team===undefined)p.input=decide(p,solo,soloShots,minds.get(p.id),dt,floorAt,W);
+  else p.input=p.unit==='dragon'?{}:armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
  }
 }
 const wounds=[];

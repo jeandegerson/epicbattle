@@ -23,18 +23,21 @@ function createMind(random=Math.random, profileIndex=Math.floor(random()*PROFILE
     desired:(duration(random,.92,1.08)*profile.range) };
 }
 
-function chooseTarget(p, contenders, m){
+function chooseTarget(p, contenders, m, preferred){
   const hostile = contenders.filter(q=>q!==p&&q.chosen&&!q.dead);
   if(!hostile.length)return null;
   const locked=hostile.find(q=>q.id===m.target);
-  if(locked && m.now<m.nextPick && (p.attack||p.charging||Math.abs(locked.x-p.x)<450))return locked;
+  if(locked&&(p.attack||p.charging))return locked;
+  const danger=hostile.find(q=>q!==locked&&busy(q)&&Math.abs(q.x-p.x)<82&&q.face===Math.sign(p.x-q.x));
+  if(danger)return danger;
+  if(locked&&m.now<m.nextPick&&Math.abs(locked.x-p.x)<450)return locked;
   const score=q=>{
     const gap=Math.abs(q.x-p.x);
     const third=hostile.some(c=>c!==q&&Math.abs(c.x-q.x)<78&&busy(c));
     const closing=Math.sign(p.x-q.x)*q.vx>90;
     return gap+Math.abs(q.y-p.y)*.85+(q.inv?145:0)+(third?82:0)
       +(!q.bot&&!busy(q)&&!closing&&hostile.some(h=>h.bot&&Math.abs(h.x-p.x)<260)?65:0)
-      -(q.id===m.target?55:0)-(closing&&gap<190?56:0)-(q.attack&&gap<155?33:0);
+      -(q.id===m.target?48:0)-(q.id===preferred&&gap<380?78:0)-(closing&&gap<190?56:0)-(q.attack&&gap<155?33:0);
   };
   let best=hostile[0];for(const q of hostile)if(score(q)<score(best))best=q;
   m.nextPick=m.now+duration(m.random,.72,1.5);
@@ -54,7 +57,7 @@ function incomingArrow(p,arrows,now){
   return soonest;
 }
 
-function decide(p,contenders,arrows,m,dt,floorAt,width){
+function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
   const r=m.random,profile=m.profile;
   m.now+=dt;
   if(p.dead){m.wasDead=true;return {}}
@@ -74,10 +77,10 @@ function decide(p,contenders,arrows,m,dt,floorAt,width){
   let refreshed=false,incoming=null;
   if(m.now>=m.nextLook||!m.seen){
     refreshed=true;m.nextLook=m.now+duration(r,.07,.14)*profile.patience;
-    const q=chooseTarget(p,contenders,m);
+    const q=chooseTarget(p,contenders,m,preferred);
     if(!q){m.seen=null;return {}}
     if(q.id!==m.target){
-      m.target=q.id;m.guardRead=.1;m.chargeRead=.1;
+      m.target=q.id;m.guardRead=.1;m.chargeRead=.1;m.lastDanger=false;m.openUntil=0;
       m.readyAt=Math.max(m.readyAt,m.now+duration(r,.06,.17));m.until=m.now;
     }
     m.seen={x:q.x,y:q.y,vx:q.vx,vy:q.vy,face:q.face,role:q.role,charging:q.charging,
@@ -99,11 +102,18 @@ function decide(p,contenders,arrows,m,dt,floorAt,width){
     (q.role==='archer'?q.charging&&nextGap<122:
       nextGap<(q.role==='spearman'?158:104)&&(q.charging||active&&!recover));
   const canAct=m.now>=m.readyAt&&!p.inv;
+  const woundOpening=q.down>.16||recover;
+  if(refreshed){
+    if(m.lastDanger&&!atRisk&&woundOpening&&nextGap<high+42)m.openUntil=m.now+.24;
+    m.lastDanger=atRisk;
+  }
+  const riposte=(m.openUntil||0)>m.now&&canAct&&p.st>21&&nextGap<high+19&&Math.abs(dy)<49;
+  if(riposte&&!archer&&!p.charging&&['brace','give ground','probe','observe','advance','recover'].includes(m.mode))m.until=m.now;
   const backedOff=(mode)=>mode==='give ground'||mode==='probe'||mode==='regroup'||mode==='kite';
   let axis=0,aimY=0,hit=false,block=false,jump=false;
 
   if(p.attack>0){
-    if(!m.hadAttack){m.hadAttack=true;m.until=m.now;m.mode='recover'}
+    if(!m.hadAttack){m.hadAttack=true;m.until=m.now;m.mode='recover';m.openUntil=0}
     // Never interrupt the attack by generating another held input. The
     // momentum system carries it through; ranged fighters step away.
     axis=archer&&gap<245&&!nearWall?-dir*.75:!archer&&recover&&gap>high?dir*.35:0;
@@ -160,7 +170,7 @@ function decide(p,contenders,arrows,m,dt,floorAt,width){
     }else if(p.st<16){
       set(nearWall?'observe':'regroup',duration(r,.23,.48));
     }else if(canAct&&!q.inv&&nextGap<=high+18&&(recover||q.down>.2||r()<profile.pressure)){
-      const poke=recover||atRisk||q.down>.2||spear&&gap<low;
+      const poke=riposte||recover||atRisk||q.down>.2||spear&&gap<low;
       const charge=poke?duration(r,.08,.18):r()<.18&&p.st>42?duration(r,.82,1.03):m.guardRead>.37&&p.st>45?
         (r()<.6?duration(r,.82,.94):duration(r,.08,.18)):duration(r,.24,.51);
       set('commit',charge+.18,{chargeTo:charge});

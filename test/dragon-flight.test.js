@@ -11,7 +11,7 @@ const flight=server.slice(server.indexOf('const dragonClamp='),server.indexOf('f
 function arena({gate=0,enemy=null}={}){
  const p={id:'dragon',team:0,x:1000,y:206,vx:160,vy:0,hp:220,face:1,deployedAt:60};
  const castles=[{door:360,gate:360},{door:4440,gate}];
- const c={dt:1/30,W:4800,battleTick:85,castles,players:new Map(enemy?[[enemy.id,enemy]]:[]),
+ const c={dt:1/30,W:4800,battleTick:85,castles,arrows:[],players:new Map(enemy?[[enemy.id,enemy]]:[]),
   floorAt:()=>60,gateLimit:(p,x)=>castles[1].gate?Math.min(x,4422):x,
   applyDamage:(foe,damage)=>{foe.hp-=damage},reward:()=>{}};
  vm.createContext(c);
@@ -86,8 +86,8 @@ test('a unit underneath the dragon triggers a breakaway instead of endless point
  assert.equal(foe.hp,100);
 });
 function visualRig(){
- const source=client.slice(client.indexOf('const dragonClip='),client.indexOf('function paintIlluminatedDragon'));
- return vm.runInNewContext(source+'\n({pose:dragonPose,turn:dragonTurn,project:dragonProject})',{floorAt:()=>0});
+ const source=client.slice(client.indexOf('const dragonLinks='),client.indexOf('function paintIlluminatedDragon'));
+ return vm.runInNewContext(source+'\n({pose:dragonPose,turn:dragonTurn,project:dragonProject,rig:dragonLivingRig})',{floorAt:()=>0});
 }
 test('flight never advances the walking cycle, even at full horizontal speed',()=>{
  const {pose}=visualRig();
@@ -135,4 +135,38 @@ test('landing bleeds downward speed before contact without hovering above the gr
  }
  assert.ok(speed<0&&speed>-40);
  assert.ok(a.p.grounded);
+});
+test('dragon picks a vulnerable cluster ahead of an isolated closer target',()=>{
+ const solitary={id:'near',team:1,x:1190,y:60,vx:0,hp:100};
+ const a=arena({enemy:solitary});
+ for(const [id,x,role] of [['one',1340,'archer'],['two',1360,'knight'],['three',1380,'knight']]){
+  a.c.players.set(id,{id,team:1,x,y:60,vx:0,hp:100,role});
+ }
+ a.step();
+ assert.equal(a.p.dragonTarget,'one');
+});
+test('an approaching enemy arrow triggers a bank but no immunity',()=>{
+ const a=arena();
+ a.c.arrows.push({team:1,x:1210,vx:-540,y:268,vy:0});
+ a.step();
+ assert.equal(a.p.dragonMode,'evade');
+ assert.equal(a.p.inv,0);
+ assert.ok(a.p.vy>0);
+ assert.ok(a.p.dragonEvasionAt>a.c.battleTick+70);
+ a.c.arrows.length=0;
+ for(let i=0;i<20;i++)a.step();
+ assert.notEqual(a.p.dragonMode,'evade');
+});
+test('living rag joints retain and dissipate momentum after a sudden pose change',()=>{
+ const {pose,rig}=visualRig();
+ const d={x:20,y:140,face:1,dragonBeat:1.6,dragonOpen:1,vy:0};
+ const first=pose(d,0,0);
+ rig(d,first,1/60);
+ const target=first.map(([x,y],i)=>[x+(i>=14?22:0),y+(i>=14?35:0)]);
+ const near=rig(d,target,1/60);
+ assert.ok(near[16][1]>first[16][1]&&near[16][1]<target[16][1]-12);
+ assert.ok(d.dragonRig.nodes[16].vy>0);
+ for(let i=0;i<200;i++)rig(d,target,1/60);
+ assert.ok(Math.abs(d.dragonRig.nodes[16].y-target[16][1])<.01);
+ assert.ok(Math.abs(d.dragonRig.nodes[16].vy)<.01);
 });
