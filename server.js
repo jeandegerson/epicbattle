@@ -51,8 +51,8 @@ const PUBLIC_STATE=['burn','fire','dragonMode','dragonAge','dragonBeat','dragonO
  'attack','attackTotal','block','bowAim','bowRetreat','charge','charging','clashSeq','clashX','clashY','climbing',
  'crouch','braced','dead','down','downDir','grounded','hitZone','horse','impact','impactDir','impactGuard','impactSeq',
  'impactStrength','inv','land','mounted','power','retreatAim','shieldAngle','spearAim','stagger','staggerDir',
- 'struck','swing','windup','shieldHealth','shieldBroken','bodyArrows','shieldArrows','giantPhase','giantAge','giantReach','giantCarry','giantThump','stompX','grabbedBy','hurled'];
-const POSITION_KEYS=new Set(['x','y','vx','vy','clashX','clashY']);
+ 'struck','swing','windup','shieldHealth','shieldBroken','bodyArrows','shieldArrows','giantPhase','giantAge','giantReach','giantCarry','giantLine','giantStride','giantFootfall','giantFootX','giantThump','stompX','grabbedBy','hurled'];
+const POSITION_KEYS=new Set(['x','y','vx','vy','clashX','clashY','giantStride','giantFootX']);
 function wirePlayer(p){
  const result={};
  for(const key of PUBLIC_STATE){
@@ -746,10 +746,12 @@ function dragonTick(p){
 // Giants know only the nearest grounded threat, visible walls and the
 // direction of the siege. A reach takes one committed step, never tracks mid-strike.
 const GIANT_SPEED=84, GIANT_STOMP=.60, GIANT_GRAB=.47, GIANT_RELEASE=1.00;
+const GIANT_STEP_LENGTH=50.5, GIANT_THROW_SPEED=455, GIANT_THROW_GRAVITY=1030;
+const giantFlights=new WeakMap();
 const giantEase=v=>{const u=Math.max(0,Math.min(1,v));return u*u*(3-2*u)};
-function giantGrip(age,reach=48){
+function giantGrip(age,reach=48,lined=false){
  const u=giantEase((age-GIANT_GRAB)/(GIANT_RELEASE-GIANT_GRAB));
- return [reach+(73-reach)*u,35+105*u];
+ return [reach+(73-reach)*u,35+105*u-(lined?49*giantEase((age-.72)/.28):0)];
 }
 function giantFoe(p,q,range,height=42){
  return q!==p&&q.team!==undefined&&q.team!==p.team&&!q.dead&&!q.inv&&!q.grabbedBy&&!q.hurled&&
@@ -763,11 +765,18 @@ function giantStep(p,target,accel=10){
  p.vx+=Math.max(-accel,Math.min(accel,target-p.vx));
  const nx=gateLimit(p,Math.max(43,Math.min(W-43,p.x+p.vx*dt)));
  if(nx===p.x&&target)p.vx=0;
- p.x=nx;p.y=floorAt(nx);
+ const old=(p.giantStride??11),next=old+Math.max(0,(nx-p.x)*p.face);
+ const foot=Math.floor(next/GIANT_STEP_LENGTH);
+ if(foot>Math.floor(old/GIANT_STEP_LENGTH)){
+  // The same stride phase drives the cutout pose and this planted heel.
+  const contact=nx-p.face*(next-foot*GIANT_STEP_LENGTH);
+  p.giantFootX=contact+p.face*(foot%2?23:34);p.giantFootfall=battleTick;
+ }
+ p.giantStride=next;p.x=nx;p.y=floorAt(nx);
 }
 function startGiantAction(p,action,target){
  p.giantPhase=action;p.giantAge=0;p.giantDone=false;p.giantTarget=target?.id;
- p.giantReach=undefined;
+ p.giantReach=undefined;p.giantLine=undefined;
  p.giantStep=target?Math.min(31,Math.max(0,(target.x-p.x)*p.face-59)):0;
  p.giantStepOrigin=p.x;p.lastCombatTick=battleTick;
  if(action==='stomp')p.vx=0;
@@ -800,6 +809,44 @@ function stompGiant(p){
  }
  if(watch.hp&&Math.abs(cx-watch.x)<102)watchHit(watch,34);
 }
+function hurlCanHit(v,q){
+ return v!==q&&v.chosen&&v.team===q.team&&!v.dead&&!v.inv&&!v.mounted&&
+  v.unit!=='dragon'&&v.unit!=='giant'&&!v.grabbedBy&&!v.hurled;
+}
+function giantThrowTarget(p,q){
+ let best=null;
+ for(const v of players.values()){
+  if(!hurlCanHit(v,q)||!v.grounded||v.down>.25||Math.abs(v.y-p.y)>75)continue;
+  const dx=(v.x-p.x)*p.face;
+  if(dx<118||dx>395||best&&dx>=best.dx)continue;
+  // Don't aim through a solid courtyard gate.
+  if(Math.abs(gateLimit(p,v.x)-v.x)>1||Math.abs(gateLimit(q,v.x)-v.x)>1)continue;
+  best={v,dx};
+ }
+ return best?.v;
+}
+function giantThrowImpacts(q,flight,ox,oy){
+ const sign=flight.face,dx=q.x-ox,dy=q.y-oy;
+ if(dx*sign<.01||flight.hit.size>=3||Math.abs(q.vx)<150||victory!==null)return;
+ const lo=Math.min(ox,q.x)-32,hi=Math.max(ox,q.x)+32,contacts=[];
+ for(const v of players.values()){
+  if(v.x<lo||v.x>hi||!hurlCanHit(v,q)||flight.hit.has(v)||v.down>.23||
+     (v.x-flight.x)*sign<29)continue;
+  // Sweep the tumbling fighter's centre, rather than letting fast throws
+  // cross an enemy between simulation ticks.
+  const u=segmentBoxEntry(ox,oy+31,dx,dy,v.x-31,v.x+31,v.y+6,v.y+(v.crouch?55:75)+15);
+  if(u!==Infinity)contacts.push([u,v]);
+ }
+ contacts.sort((a,b)=>a[0]-b[0]);
+ for(const [,v] of contacts){
+  if(flight.hit.size>=3||Math.abs(q.vx)<150)break;
+  flight.hit.add(v);
+  const harm=v.block&&v.face===-sign?7:12;
+  giantImpact(v,flight.owner,harm,150);
+  v.knock=sign*174;v.down=Math.max(v.down,.71);v.downDir=sign;v.impactDir=sign;v.vy=Math.min(v.vy,96);
+  q.vx*=.78;q.vy*=.88;
+ }
+}
 function releaseGiantGrip(p,toss){
  const q=fighterById(p.giantCarry);
  p.giantCarry=undefined;
@@ -808,10 +855,16 @@ function releaseGiantGrip(p,toss){
  q.grounded=false;
  if(toss){
   giantImpact(q,p,32,0);
-  const dir=p.face;
-  q.vx=dir*455;q.vy=295;q.knock=0;q.down=.60;q.downDir=dir;q.impactDir=dir;
+  const dir=p.face,aim=p.giantLine?giantThrowTarget(p,q):null;
+  let vy=295;
+  if(aim){
+   const distance=(aim.x-q.x)*dir,closing=Math.max(230,GIANT_THROW_SPEED-(aim.vx||0)*dir);
+   const t=Math.max(.08,Math.min(.70,distance/closing));
+   vy=Math.max(-235,Math.min(255,(aim.y+21-q.y)/t+GIANT_THROW_GRAVITY*t*.5));
+  }
+  q.vx=dir*GIANT_THROW_SPEED;q.vy=vy;q.knock=0;q.down=.60;q.downDir=dir;q.impactDir=dir;
   // The same throw arc carries a defeated fighter until they land.
-  q.hurled=true;
+  q.hurled=true;giantFlights.set(q,{owner:p,face:dir,x:q.x,hit:new Set()});
  }else{q.vx=0;q.vy=-45;q.knock=0;q.down=.4;q.hurled=true}
 }
 function tickGiantVictim(q){
@@ -820,13 +873,18 @@ function tickGiantVictim(q){
   if(giant&&!giant.dead&&giant.giantCarry===q.id){q.lastCombatTick=battleTick;return true}
   q.grabbedBy=undefined;q.hurled=true;q.vy=-45;
  }
- q.vy-=1030*dt;
- const next=Math.max(25,Math.min(W-25,q.x+q.vx*dt));
- const nx=gateLimit(q,next);
- if(Math.abs(nx-q.x)<Math.abs(q.vx*dt)*.2)q.vx=0;
+ q.vy-=GIANT_THROW_GRAVITY*dt;
+ const ox=q.x,oy=q.y,flight=giantFlights.get(q);
+ const next=Math.max(25,Math.min(W-25,ox+q.vx*dt));
+ let nx=gateLimit(q,next);
+ if(flight&&gateLimit(flight.owner,ox)===ox)nx=gateLimit(flight.owner,nx);
  q.x=nx;q.y+=q.vy*dt;q.impact=Math.max(0,q.impact-dt);q.lastCombatTick=battleTick;
- if(q.y<=floorAt(q.x)){
-  q.y=floorAt(q.x);q.vy=0;q.vx=0;q.grounded=true;q.hurled=undefined;
+ const floor=floorAt(q.x);
+ if(flight)giantThrowImpacts(q,flight,ox,oy);
+ if(Math.abs(nx-ox)<Math.abs(q.vx*dt)*.2)q.vx=0;
+ if(q.y<=floor){
+  giantFlights.delete(q);
+  q.y=floor;q.vy=0;q.vx=0;q.grounded=true;q.hurled=undefined;
   q.land=.24;q.down=.40;q.impact=.16;q.stagger=.12;
  }
  return true;
@@ -861,6 +919,7 @@ function giantTick(p){
     p.giantGrabAt=battleTick+(q?110:30);
     if(q){
      p.giantReach=Math.max(32,Math.min(86,(q.x-p.x)*p.face));
+     p.giantLine=!!giantThrowTarget(p,q);
      p.giantCarry=q.id;q.grabbedBy=p.id;q.grounded=false;q.block=false;q.charging=false;q.attack=0;q.crouch=false;
      q.vx=0;q.vy=0;q.knock=0;q.down=0;
     }
@@ -869,7 +928,7 @@ function giantTick(p){
     const q=fighterById(p.giantCarry);
     if(!q||q.dead)releaseGiantGrip(p,false);
     else{
-     const [x,y]=giantGrip(p.giantAge,p.giantReach);
+     const [x,y]=giantGrip(p.giantAge,p.giantReach,p.giantLine);
      q.x=gateLimit(q,Math.max(25,Math.min(W-25,p.x+p.face*x)));
      q.y=Math.max(floorAt(q.x),p.y+y-34);q.lastCombatTick=battleTick;
     }
@@ -886,7 +945,7 @@ function giantTick(p){
  const foe=ahead&&Math.abs(ahead.x-p.x)<=Math.abs(closest.x-p.x)+34?ahead:closest;
  const house=watch.hp&&(watch.x-p.x)*forward>=0&&Math.abs(watch.x-p.x)<190?watch.x:keep.gate>0?keep.door:keep.door+forward*175;
  const goal=foe?.x??house,gap=Math.abs(goal-p.x),dir=Math.sign(goal-p.x)||p.face;
- if(dir!==p.face&&gap>13&&battleTick>=(p.giantTurnAt||0)){p.face=dir;p.giantTurnAt=battleTick+18}
+ if(dir!==p.face&&gap>13&&battleTick>=(p.giantTurnAt||0)){p.face=dir;p.giantStride=11;p.giantTurnAt=battleTick+18}
  const structure=!foe&&(house===watch.x||keep.gate>0&&house===keep.door);
  if(dir===p.face&&battleTick>=(p.giantRest||0)){
   // Stomp crowds. Against one or two foot soldiers, try reaching first;

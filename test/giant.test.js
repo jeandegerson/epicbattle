@@ -117,3 +117,65 @@ test('distance-driven stance holds a planted boot in world space',()=>{
  }
  assert.ok(foot(80,0)[1]<-10,'swing foot lifts instead of scraping the terrain');
 });
+
+for(const facing of [1,-1])test('a low aimed throw trips the enemy rank only, facing '+facing,()=>{
+ const a=fixture(),p=a.place(a.giant,2230,facing),q=a.unit(p.x+facing*58,1);
+ const friend=a.unit(p.x+facing*125,0),v=a.unit(p.x+facing*156,1),w=a.unit(p.x+facing*193,1);
+ a.tick(17);
+ assert.equal(q.grabbedBy,p.id);assert.equal(a.wirePlayer(p).giantLine,true);
+ assert.equal(v.hp,112);assert.equal(w.hp,112);
+ a.tick(27);
+ assert.equal(v.hp,100);assert.equal(w.hp,100);assert.ok(v.down>0&&w.down>0);
+ assert.equal(Math.sign(v.knock),facing);assert.equal(Math.sign(w.knock),facing);
+ assert.equal(friend.hp,112);assert.equal(friend.down,0);
+ a.tick(13);
+ assert.equal(v.hp,100);assert.equal(w.hp,100);
+});
+test('a raised lob does not trip a soldier far below its flight',()=>{
+ const a=fixture(),p=a.place(a.giant,2220),q=a.unit(2279,1),v=a.unit(2400,1);
+ v.inv=1.3;
+ a.tick(24);
+ assert.equal(p.giantLine,false);
+ v.inv=0;a.tick(18);
+ assert.ok(q.hurled);assert.equal(v.hp,112);assert.equal(v.down,0);
+});
+test('planted feet alternate at actual distance, with no phantom footsteps at a standstill',()=>{
+ const a=fixture(),p=a.giant,footfalls=[];
+ let last;
+ for(let i=0;i<120;i++){
+  a.tick();const w=a.wirePlayer(p);
+  if(w.giantFootfall&&last!==w.giantFootfall){
+   last=w.giantFootfall;footfalls.push([last,w.giantFootX,w.giantStride]);
+  }
+ }
+ assert.ok(footfalls.length>=5);
+ for(let i=1;i<footfalls.length;i++){
+  const steps=footfalls[i][0]-footfalls[i-1][0];
+  assert.ok(steps>=17&&steps<=19,`stride cadence ${steps}`);
+  assert.ok(footfalls[i][1]-footfalls[i-1][1]>33);
+ }
+ a.place(p,4422);
+ p.giantRest=Infinity;
+ a.tick(22);
+ assert.equal(p.x,4422);
+ assert.equal(a.wirePlayer(p).giantFootfall,last);
+});
+test('each networked step cues sound once and a gentler tremor than a stomp',()=>{
+ const html=readFileSync(resolve(root,'index.html'),'utf8'),cues=[],dust=[];
+ const reduced={matches:false};
+ const ctx={war:{tick:100},steadyFolio:reduced,floorAt:()=>0,sound:(...a)=>cues.push(a),burst:(...a)=>dust.push(a)};
+ const render=vm.runInNewContext(html.slice(html.indexOf('function giantTremor('),html.indexOf('// The stance phase'))+'\ngiantTremor',ctx);
+ const p={unit:'giant',x:55,face:1,giantFootfall:100,giantFootX:90};
+ render([p],0,400,900,1);
+ const step=Math.abs(render([p],0,400,916,1));
+ assert.ok(step>0&&step<1.12);assert.deepEqual(cues,[['giantStep',90]]);
+ assert.equal(dust.length,1);assert.equal(dust[0][2],5);
+ p.giantThump=101;p.stompX=100;ctx.war.tick=101;
+ render([p],0,400,1200,1);
+ const stomp=Math.abs(render([p],0,400,1216,1));
+ assert.ok(stomp>step*2);
+ reduced.matches=true;p.giantFootfall=102;ctx.war.tick=102;
+ assert.equal(render([p],0,400,1300,1),0);
+ assert.equal(render([p],0,400,1316,1),0);
+ assert.deepEqual(cues,[['giantStep',90],['giantStomp',100],['giantStep',90]]);
+});
