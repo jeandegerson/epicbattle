@@ -799,6 +799,33 @@ function woundedRankOrder(p,allies,nearest,dragon,m){
  return {axis,aimY:backstep?-.55:0,
   block:backstep&&p.role==='knight'&&p.unit!=='axeman'&&!p.shieldBroken&&p.st>18&&!!nearest&&nearest.unit!=='dragon'&&(nearest.x-p.x)*side>0&&Math.abs(nearest.x-p.x)<99};
 }
+// Local morale is authoritative and independent of tactical order selection.
+function moraleTick(field){
+ if(battleTick%6!==0||victory!==null)return;
+ const snapshot=field.map(side=>side.map(p=>({p,retreat:!!p.moraleRetreat})));
+ for(let team=0;team<2;team++)for(const {p} of snapshot[team]){
+  if(p.unit==='dragon'||p.unit==='giant'||p.unit==='wizard')continue;
+  const m=minds.get(p.id);if(!m)continue;
+  if(m.morale===undefined){m.courage=.82+m.random()*.36;m.morale=.88;m.lastHP=p.hp;m.lastAllies=[];}
+  const near=snapshot[team].filter(a=>a.p!==p&&Math.abs(a.p.x-p.x)<260);
+  const foes=snapshot[1-team].filter(a=>Math.abs(a.p.x-p.x)<330);
+  const banner=near.some(a=>a.p.role==='standard'&&!a.retreat&&!a.p.down&&!a.p.wizardCaught);
+  const veterans=near.filter(a=>!a.retreat&&(a.p.honor||0)>=2).length;
+  const losses=m.lastAllies.filter(id=>!field[team].some(q=>q.id===id)).length;
+  m.lastAllies=near.map(a=>a.p.id);
+  const hp=p.hp/maxFighterHealth(p),hurt=Math.max(0,m.lastHP-p.hp)/maxFighterHealth(p);m.lastHP=p.hp;
+  const home=Math.abs(p.x-castles[team].door)<260;
+  const panic=near.filter(a=>a.retreat).length/Math.max(2,near.length);
+  const terror=foes.reduce((v,{p:q})=>Math.max(v,(q.unit==='dragon'?.24:q.unit==='giant'?.21:q.unit==='wizard'?.09:0)*Math.max(0,1-Math.abs(q.x-p.x)/380)),0);
+  const odds=Math.max(-.24,Math.min(.18,(near.length+1-foes.length)*.055));
+  const desired=Math.max(.08,Math.min(1,.48*m.courage+.32*hp+odds+(home?.22:0)+(banner?.22:0)+Math.min(.09,veterans*.035)+(p.honor||0)*.055-terror*(banner?.55:1)-panic*.20-(p.wizardCaught?.24:0)-(p.burn>0?.19:0)));
+  const shock=hurt*.48+losses*(banner?.09:.15);
+  m.morale=Math.max(0,Math.min(1,m.morale+(desired-m.morale)*.2*(desired>m.morale?(banner||home?1.1:.48):.85)-shock));
+  if(!p.moraleRetreat&&m.morale<.30&&foes.length&&!home){p.moraleRetreat=true;m.moraleSince=battleTick;}
+  if(p.moraleRetreat&&battleTick-m.moraleSince>90&&(m.morale>.60||home&&m.morale>.46))p.moraleRetreat=false;
+  p.morale=m.morale;
+ }
+}
 function armyDecision(p,allies,enemies,shots,m,squad){
  if(p.dead||!m||commanders.size<2||victory!==null)return {};
  if(p.role==='axeman'&&tryAxeParry(p,shots))return {};
@@ -811,6 +838,16 @@ function armyDecision(p,allies,enemies,shots,m,squad){
  }
  const tactical=()=>{const action=decide(p.unit==='cavalry'&&!p.mounted?{...p,role:'spearman'}:p,enemies,shots,m,dt,floorAt,W,order?.target);if(p.role==='axeman'&&action.block){action.block=false;action.hit=false;action.axis=-p.face*.45;}return action;};
  const march=(target,speed=.46)=>{const dx=target-p.x,axis=archer?archerMarchAxis(p,m,target,speed):Math.abs(dx)<18?0:Math.sign(dx)*Math.min(speed,Math.max(.19,Math.abs(dx)/110));return {axis,jump:!!axis&&p.grounded&&floorAt(p.x+Math.sign(axis)*24)>p.y+20}};
+ if(p.moraleRetreat){
+  if(p.down||p.wizardCaught)return {};
+  if(p.attack)return {axis:-dir*.35};
+  p.charging=false;p.charge=0;
+  const refuge=allies.filter(q=>q!==p&&!q.moraleRetreat&&!q.down&&q.role==='standard'&&progress(q)<progress(p)-55&&Math.abs(q.x-p.x)<420).sort((a,b)=>progress(b)-progress(a))[0];
+  const target=refuge?refuge.x-dir*55:home.door+dir*42;
+  const action=march(target,p.mounted?.86:.82);
+  if(gap<95&&p.role==='knight'&&!p.shieldBroken&&p.face===dir){action.block=true;action.aimY=-.45;}
+  return {...action,pass:true};
+ }
  const depth=dir*(p.x-castle.door),siege=depth>-220&&depth<330;const dragon=enemies.filter(q=>q.unit==='dragon'&&Math.abs(q.x-p.x)<600).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];if(archer&&dragon&&Math.abs(dragon.x-p.x)<550){const dx=dragon.x-p.x,dist=Math.abs(dx),d=dist<36||p.charging?p.face:Math.sign(dx)||p.face;if(!p.charging&&p.face!==d)return {axis:d*.4,lookDir:d};const v=650+Math.min(1,Math.max(.65,p.charge)/1.2)*650;let t=dist/v;for(let j=0;j<4;j++)t=Math.max(.03,Math.hypot(dx+dragon.vx*t,dragon.y+45-p.y-45+dragon.vy*t+190*t*t)/v);const angle=Math.atan2(dragon.y-p.y+dragon.vy*t+190*t*t,Math.max(15,Math.abs(dx+dragon.vx*t)));return {axis:d*Math.cos(angle),aimY:Math.sin(angle),hit:!p.attack&&p.charge<.85}}if(dragon&&dragon.fire>0&&Math.abs(dragon.x-p.x)<245&&!p.attack&&!p.charging){const courage=m.profile.pressure;if(p.mounted||courage<.75)return march(p.x+(Math.sign(p.x-dragon.x)||-dir)*150,.95);}
  if(frontlineInfantry(p)&&(p.hp<=maxFighterHealth(p)*.43||m.woundedRally)&&!(siege&&castle.gate<=0)){
   const wounded=woundedRankOrder(p,allies,nearest,dragon,m);
@@ -890,16 +927,6 @@ function armyDecision(p,allies,enemies,shots,m,squad){
  }
  if(siege&&castle.gate<=0){m.rideMode=null;const ordered=allies.slice().sort((a,b)=>a.id.localeCompare(b.id)),slot=ordered.indexOf(p),target=castle.door+dir*(78+slot*22);if(depth<60||Math.abs(target-p.x)>18)return march(target,p.mounted?.36:.52);return {}}
  const nearby=allies.filter(q=>q!==p&&Math.abs(q.x-p.x)<250),foes=enemies.filter(q=>Math.abs(q.x-p.x)<250),maxHP=maxFighterHealth(p);
- if(m.morale===undefined){m.courage=.85+Math.random()*.3;m.morale=.85;m.lastHP=p.hp;m.lastAllies=nearby.map(q=>q.id);m.retreating=false}
- const losses=m.lastAllies.filter(id=>!allies.some(q=>q.id===id)).length;m.lastAllies=nearby.map(q=>q.id);
- const banner=nearby.some(q=>q.role==='standard'),veteran=p.honor||0;const shock=Math.max(0,m.lastHP-p.hp)/maxHP*.65+losses*(banner?.10:.16);m.lastHP=p.hp;
- const homeBonus=Math.abs(p.x-home.door)<350?.2:0,advantage=Math.max(-.32,Math.min(.22,(nearby.length+1-foes.length)*.075));
- const dread=foes.reduce((peak,q)=>Math.max(peak,(q.honor||0)*Math.max(0,1-Math.abs(q.x-p.x)/275)),0);
- const desired=Math.max(.12,Math.min(1,.55*m.courage+.30*p.hp/maxHP+advantage+homeBonus+(banner?.19:0)+veteran*.045-dread*(banner?.033:nearby.length?.055:.085)));
- m.morale=Math.max(0,Math.min(1,m.morale+(desired-m.morale)*dt*.65-shock));p.morale=m.morale;
- if(!m.retreating&&gap<300&&m.morale<.32&&Math.abs(p.x-home.door)>100)m.retreating=true;
- if(m.retreating&&(m.morale>.62||Math.abs(p.x-home.door)<85))m.retreating=false;
- if(m.retreating&&!p.attack){const refuge=nearby.filter(q=>progress(q)<progress(p)-65&&q.hp>45).sort((a,b)=>progress(b)-progress(a))[0];const target=refuge?refuge.x-dir*85:home.door+dir*35;const action=march(target,.78);if(gap<100&&p.role==='knight'&&!p.shieldBroken&&p.face===dir){action.block=true;action.aimY=-.48}return action}
  if(p.role==='standard'&&!p.attack&&!p.charging&&gap>125){const escort=nearby.filter(q=>q.role==='knight'||q.role==='spearman');if(escort.length){const target=dir*(Math.max(...escort.map(progress))-65);if(Math.abs(target-p.x)>25)return march(target,.48);if(gap<250)return {}}}if(!archer&&!p.attack&&!p.charging&&gap>155&&gap<330){const vulnerable=nearby.filter(q=>q.role==='archer'&&enemies.some(e=>Math.abs(e.x-q.x)<150)&&progress(q)>progress(p)-100).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];if(vulnerable&&Math.abs(vulnerable.x-p.x)>45)return march(vulnerable.x+dir*45,.72)}
  if(order?.position!==undefined&&!p.attack&&!p.charging&&!p.mounted){
   const diff=order.position-p.x;
@@ -1730,6 +1757,7 @@ function tickBots(){
   return;
  }
  const field=[contenders.filter(p=>p.team===0&&!p.dead),contenders.filter(p=>p.team===1&&!p.dead)];
+ moraleTick(field);
  const hostileShots=[arrows.filter(a=>a.team===1),arrows.filter(a=>a.team===0)];
  const solo=contenders.filter(p=>p.team===undefined),soloShots=arrows.filter(a=>a.team===undefined);
  if(commanders.size===2&&battleTick>=nextSquadTick){
