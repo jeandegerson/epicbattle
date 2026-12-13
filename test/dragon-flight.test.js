@@ -201,3 +201,44 @@ test('a closed gate keeps targeting priority over screened troops',()=>{
  for(let i=0;i<26;i++)a.step();
  assert.equal(a.c.castles[1].gate,326);
 });
+test('a grounded dragon stalks and breathes from its feet, including downhill terrain',()=>{
+ const foe={id:'guard',team:1,x:1320,y:60,vx:0,hp:100,knock:0,role:'knight'};
+ const a=arena({enemy:foe});
+ a.c.floorAt=x=>60+Math.max(0,1230-x)*.16;
+ Object.assign(a.p,{y:a.c.floorAt(1000),vx:0,grounded:true,dragonMode:'walk',dragonBeat:.6});
+ let walked=0,hit=false;
+ for(let i=0;i<145;i++){
+  a.step();
+  assert.equal(a.p.y,a.c.floorAt(a.p.x));
+  assert.equal(a.p.dragonBeat,.6);
+  if(a.p.dragonMode==='walk')walked++;
+  if(foe.burn){hit=true;assert.equal(a.p.dragonMode,'breath');assert.ok(a.p.dragonLandedAttack);break;}
+ }
+ assert.ok(walked>=15&&a.p.x>1075&&hit);
+});
+test('a low-risk approach leads to a deliberate landing and ground breath',()=>{
+ const foe={id:'guard',team:1,x:1370,y:60,vx:0,hp:100,knock:0,role:'knight'};
+ const a=arena({enemy:foe});
+ a.step();assert.equal(a.p.dragonMode,'land');
+ for(let i=0;i<185&&!foe.burn;i++)a.step();
+ assert.ok(foe.burn>0);
+ assert.ok(a.p.grounded&&a.p.dragonLandedAttack);
+});
+test('a lance charging in interrupts a grounded wind-up; no immediate re-landing',()=>{
+ const foe={id:'rider',team:1,x:1180,y:60,vx:0,hp:100,knock:0,role:'knight',unit:'cavalry'};
+ const a=arena({enemy:foe});
+ Object.assign(a.p,{y:60,vx:0,grounded:true,dragonMode:'walk'});
+ a.step();assert.equal(a.p.dragonMode,'gather');
+ foe.mounted=true;foe.vx=-450;
+ a.step();assert.equal(a.p.dragonMode,'peel');assert.ok(a.p.dragonEscape<0);
+ foe.vx=0;
+ for(let i=0;i<55;i++){a.step();assert.notEqual(a.p.dragonMode,'land');}
+ assert.ok(a.p.y>100&&foe.hp===100);
+});
+test('a single nearby archer prompts a ground backstep, not a panic takeoff',()=>{
+ const foe={id:'archer',team:1,x:1070,y:60,vx:0,hp:75,knock:0,role:'archer'};
+ const a=arena({enemy:foe});
+ Object.assign(a.p,{y:60,vx:0,grounded:true,dragonMode:'walk'});
+ for(let i=0;i<23;i++){a.step();assert.ok(a.p.grounded);assert.ok(['walk','gather'].includes(a.p.dragonMode));}
+ assert.ok(a.p.x<980);
+});
