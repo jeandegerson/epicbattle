@@ -13,6 +13,8 @@ const randomUUID=()=>crypto.randomUUID();
 let join;
 const wss={on(name,f){if(name==='connection')join=f}};
 const peers=new Map();
+let pagesPaused=false;
+const setInterval=(fn,ms)=>self.setInterval(()=>{if(!pagesPaused)fn()},ms);
 class Seat{
  constructor(seat){this.seat=seat;this.readyState=1;this.bufferedAmount=0;this.events=new Map()}
  on(name,f){this.events.set(name,f)}
@@ -24,6 +26,7 @@ class Seat{
  }
 }
 self.onmessage=({data:m})=>{
+ if(m?.type==='pause'){pagesPaused=m.paused===true;return}
  if(!m||!['local','guest'].includes(m.seat))return;
  let p=peers.get(m.seat);
  if(m.type==='open'&&!p){p=new Seat(m.seat);peers.set(m.seat,p);join(p);return}

@@ -1,105 +1,232 @@
-/* Invite-only friend sessions on Supabase Broadcast. Solo matches stay local.
- * The inviting browser runs the original battle engine in a Web Worker. */
+/* Supabase Broadcast is a replaceable transport. The host's tab owns the
+ * match, the Worker owns its state, and neither is tied to one connection. */
 (()=>{
  'use strict';
  const cfg=window.ARMED_PAGES_CONFIG;
  const modes=new Set(['arena','conquest']);
  const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('');
  const validToken=s=>typeof s==='string'&&/^[a-f0-9]{48}$/.test(s);
+ const lobbyKey='armed-conquest-invite',guestKey='armed-conquest-guest';
  function readInvite(){
   const [mode,room,...rest]=location.hash.slice(1).split('=');
   return !rest.length&&modes.has(mode)&&validToken(room)?{mode,room}:null;
  }
+ function readLobby(){
+  try{
+   const p=JSON.parse(sessionStorage.getItem(lobbyKey));
+   return p&&validToken(p.room)&&validToken(p.identity)&&p.expires>Date.now()&&typeof p.name==='string'?p:null;
+  }catch{return null}
+ }
+ function storeLobby(p){try{sessionStorage.setItem(lobbyKey,JSON.stringify(p))}catch{}}
+ function clearLobby(room){try{if(readLobby()?.room===room)sessionStorage.removeItem(lobbyKey)}catch{}}
+ function guestIdentity(room){
+  let stored;try{stored=JSON.parse(sessionStorage.getItem(guestKey))}catch{}
+  if(stored?.room===room&&stored.expires>Date.now()&&validToken(stored.identity))return stored.identity;
+  const identity=token();
+  try{sessionStorage.setItem(guestKey,JSON.stringify({room,identity,expires:Date.now()+4*3600e3}))}catch{}
+  return identity;
+ }
  function inviteAddress(mode,room){
   const url=new URL(location.href);url.hash=mode+'='+room;return url.href;
  }
- // Supabase Realtime JSON protocol v1, broadcast only; no data API or service key.
+ // Supabase Realtime JSON protocol v1, broadcast only. A join/heartbeat
+ // watchdog also handles half-open sockets that never report a close.
  function relay(topic,onReady,onMessage,onClose){
   const url=new URL('/realtime/v1/websocket',cfg.url);
   url.protocol='wss:';url.searchParams.set('apikey',cfg.key);url.searchParams.set('vsn','1.0.0');
   const ws=new WebSocket(url),joined='1';
-  let serial=1,isJoined=false,stopping=false,beat=0;
+  let serial=1,isJoined=false,stopped=false,beat=0,beatRef=0;
+  let watchdog=setTimeout(failed,8500);
   function wire(target,event,payload,ref=String(++serial)){
-   if(ws.readyState===1)ws.send(JSON.stringify({topic:target,event,payload,ref,join_ref:target===topic?joined:null}));
+   if(!stopped&&ws.readyState===1)ws.send(JSON.stringify({topic:target,event,payload,ref,join_ref:target===topic?joined:null}));
   }
+  function close(){
+   if(stopped)return;
+   stopped=true;clearTimeout(watchdog);clearInterval(beat);
+   ws.onopen=ws.onmessage=ws.onclose=ws.onerror=null;
+   try{ws.close()}catch{}
+  }
+  function failed(){if(stopped)return;close();onClose()}
   ws.onopen=()=>wire(topic,'phx_join',{config:{broadcast:{ack:false,self:false},presence:{enabled:false},private:false}},joined);
   ws.onmessage=e=>{
    if(typeof e.data!=='string')return;
    let v;try{v=JSON.parse(e.data)}catch{return}
+   if(v.topic==='phoenix'&&v.event==='phx_reply'&&v.ref===beatRef){clearTimeout(watchdog);return}
    if(v.topic!==topic)return;
    if(v.event==='phx_reply'&&v.ref===joined){
-    if(v.payload?.status!=='ok'){onClose();return;}
-    if(isJoined)return;isJoined=true;
-    beat=setInterval(()=>wire('phoenix','heartbeat',{}),24000);
+    if(v.payload?.status!=='ok'){failed();return}
+    if(isJoined)return;
+    isJoined=true;clearTimeout(watchdog);
+    beat=setInterval(()=>{
+     beatRef=String(++serial);wire('phoenix','heartbeat',{},beatRef);
+     clearTimeout(watchdog);watchdog=setTimeout(failed,7500);
+    },24000);
     onReady();return;
    }
-   if(v.event==='phx_error'||v.event==='phx_close'){onClose();return;}
+   if(v.event==='phx_error'||v.event==='phx_close'){failed();return}
    if(v.event==='broadcast'&&v.payload?.event==='battle')onMessage(v.payload);
   };
-  ws.onclose=ws.onerror=()=>{if(!stopping)onClose()};
-  return {send(payload){if(isJoined&&ws.bufferedAmount<32000)wire(topic,'broadcast',{type:'broadcast',event:'battle',payload})},
-   close(){stopping=true;clearInterval(beat);ws.close()}};
+  ws.onclose=ws.onerror=failed;
+  return {send(payload){if(isJoined&&ws.bufferedAmount<32000)wire(topic,'broadcast',{type:'broadcast',event:'battle',payload})},close};
  }
  function socketFor(mode,{practice=false}={}){
-  const incoming=readInvite();
-  const online=mode==='conquest'||(mode==='arena'&&!practice);
+  const incoming=readInvite(),online=mode==='conquest'||(mode==='arena'&&!practice);
   const isGuest=online&&incoming?.mode===mode;
-  const room=online?(isGuest?incoming.room:token()):null;
-  const identity=online?token():null;
-  const sock={readyState:0,invite:online&&!isGuest?inviteAddress(mode,room):null,error:''};
-  let worker,channel,channelReady=!online,workerReady=isGuest,heartbeat,lastSeen=0,handshake=null;
-  let peer=null,host=null,welcome=[],confirmed=false,gotYou=false,gotMode=mode==='arena',frames=0,lastInput=0,pendingInput=null;
+  const saved=mode==='conquest'&&!isGuest?readLobby():null;
+  const room=online?(isGuest?incoming.room:saved?.room||token()):null;
+  const identity=online?(isGuest&&mode==='conquest'?guestIdentity(room):saved?.identity||token()):null;
+  const sock={readyState:0,invite:online&&!isGuest?inviteAddress(mode,room):null,error:'',online,
+   connected:!online,status:''};
+  let worker,channel,channelReady=!online,workerReady=isGuest,heartbeat,retry,attempt=0,epoch=0;
+  let peer=null,peerClosing=false,host=null,welcome=[],confirmed=false,gotYou=false,gotMode=mode==='arena',frames=0;
+  let lastSeen=0,handshake=null,peerPaused=false,hiddenAt=null,lastPulse=0,lastInput=0,pendingInput=null;
+  let workerPaused=false,matchStarted=false,waitingSince=0;
   const emit=data=>sock.onmessage?.({data});
   const send=(kind,extra={})=>{
-   if(channelReady&&sock.readyState===1)channel.send({kind,from:identity,...extra});
+   if(channelReady&&sock.readyState!==3)channel.send({kind,from:identity,...extra});
   };
-  function close(reason=''){
-   if(sock.readyState===3)return;
-   sock.readyState=3;sock.error=reason;clearInterval(heartbeat);
-   worker?.terminate();channel?.close();sock.onclose?.();
+  function publishStatus(){
+   const ready=!online||channelReady&&(isGuest?confirmed&&!peerPaused:!!peer&&!peerPaused);
+   const message=!online?'':!channelReady?'Reconnecting to the invite…':
+    isGuest?(!ready?'Waiting for the host to return…':''):
+    peerPaused?'Waiting for your friend to reconnect…':!peer?'Waiting for your friend':'';
+   if(sock.connected===ready&&sock.status===message)return;
+   sock.connected=ready;sock.status=message;sock.onstate?.();
   }
-  sock.close=close;
+  function pause(paused){
+   if(mode!=='conquest'||isGuest||!workerReady||workerPaused===paused)return;
+   workerPaused=paused;worker.postMessage({type:'pause',paused});
+  }
+  function updatePause(){
+   pause(!!peer&&(!channelReady||peerPaused||document.hidden));
+  }
+  function stopChannel(){
+   epoch++;clearTimeout(retry);retry=0;
+   channelReady=false;channel?.close();channel=null;
+  }
+  function close(reason='',explicit=false){
+   if(sock.readyState===3)return;
+   if(explicit){
+    if(isGuest){send('bye');if(mode==='conquest')try{sessionStorage.removeItem(guestKey)}catch{}}
+    else{if(peer)send('host-left',{to:peer});if(mode==='conquest')clearLobby(room)}
+   }
+   sock.readyState=3;sock.error=reason;clearInterval(heartbeat);stopChannel();
+   if(online){
+    document.removeEventListener('visibilitychange',visibility);window.removeEventListener('online',restore);
+    window.removeEventListener('offline',offline);window.removeEventListener('pageshow',restore);
+   }
+   worker?.terminate();sock.onclose?.();
+  }
+  sock.close=reason=>close(reason,!reason);
   function opened(){
-   if(sock.readyState!==0||!channelReady||!workerReady)return;
-   sock.readyState=1;lastSeen=performance.now();sock.onopen?.();
+   // A host can copy or share the invite before joining the relay.
+   if(sock.readyState!==0||!workerReady||isGuest&&!channelReady)return;
+   sock.readyState=1;sock.onopen?.();publishStatus();
+  }
+  function pulse(){
+   if(!isGuest||!handshake||!channelReady)return;
+   lastPulse=performance.now();
+   if(confirmed&&!peerPaused)send('pulse');
+   else send('hello',{data:handshake});
+  }
+  function openChannel(){
+   if(sock.readyState===3||document.hidden||navigator.onLine===false)return;
+   stopChannel();const current=epoch;
+   try{
+    channel=relay('realtime:armed-man-v1:'+room,()=>{
+     if(current!==epoch)return;
+     channelReady=true;attempt=0;lastSeen=performance.now();waitingSince=0;
+     if(isGuest){peerPaused=true;opened();pulse()}
+     else if(peer){peerPaused=true;send('wake',{to:peer})}
+     updatePause();publishStatus();
+    },m=>{if(current===epoch)receive(m)},()=>{if(current===epoch)disconnected()});
+   }catch{disconnected()}
+  }
+  function disconnected(){
+   stopChannel();
+   if(isGuest||peer)peerPaused=true;
+   pendingInput=null;updatePause();publishStatus();
+   if(!document.hidden&&navigator.onLine!==false){
+    const delay=Math.min(8000,400*2**Math.min(attempt++,5));
+    retry=setTimeout(openChannel,delay);
+   }
+  }
+  function restore(){
+   if(!online||document.hidden)return;
+   if(!channelReady||hiddenAt!==null&&Date.now()-hiddenAt>=4000)openChannel();
+   else if(isGuest&&handshake){peerPaused=true;pulse()}
+   else if(peer)send('wake',{to:peer});
+   hiddenAt=null;updatePause();publishStatus();
+  }
+  function offline(){disconnected()}
+  function visibility(){
+   if(document.hidden){
+    hiddenAt=Date.now();pendingInput=null;clearTimeout(retry);retry=0;
+    updatePause();
+   }else restore();
   }
   function receive({payload:p}){
    if(!p||!validToken(p.from)||p.from===identity||sock.readyState!==1)return;
    const now=performance.now();
    if(isGuest){
-    if(p.to!==identity)return;
-    if(p.kind==='full'&&!host){close('This match already has two players. Ask for a new invite.');return;}
+    if(p.to!==identity||host&&p.from!==host)return;
+    if(p.kind==='full'&&!host){close('This match already has two players. Ask for a new invite.');return}
+    if(p.kind==='wake'){peerPaused=true;pulse();publishStatus();return}
+    if(p.kind==='host-left'&&host){close('The host ended the match.');return}
     if(p.kind!=='frame'||typeof p.data!=='string'||p.data.length>240000)return;
-    if(host&&p.from!==host)return;
     let message;try{message=JSON.parse(p.data)}catch{return}
     host=p.from;lastSeen=now;
     gotYou=gotYou||typeof message.you==='string';gotMode=gotMode||message.conquest===true;
-    if(gotYou&&gotMode)confirmed=true;
-    emit(p.data);return;
+    if(gotYou&&gotMode){confirmed=true;peerPaused=false}
+    // A retry can replay the welcome. Don't reset the camera/controls on a
+    // routine reconnect to the same engine seat.
+    if((message.you&&sock.you===message.you)||(message.conquest&&!message.error&&sock.you&&sock.lastConquestSeat===sock.you)) {
+     publishStatus();return;
+    }
+    if(message.you)sock.you=message.you;
+    if(message.conquest)sock.lastConquestSeat=sock.you;
+    emit(p.data);publishStatus();return;
    }
+   if(document.hidden||peerClosing)return;
    if(p.kind==='hello'){
     if(peer&&peer!==p.from){send('full',{to:p.from});return}
     if(typeof p.data!=='string'||p.data.length>2048)return;
     let data;try{data=JSON.parse(p.data)}catch{return}
     if(data?.mode!==mode||typeof data.name!=='string')return;
-    lastSeen=now;
-    if(peer){for(const frame of welcome)send('frame',{to:peer,data:frame});return}
-    peer=p.from;frames=0;welcome=[];
-    worker.postMessage({type:'open',seat:'guest'});
-    worker.postMessage({type:'input',seat:'guest',data:p.data});
-    return;
+    lastSeen=now;waitingSince=0;peerPaused=false;
+    if(peer){for(const frame of welcome)send('frame',{to:peer,data:frame})}
+    else{
+     peer=p.from;frames=0;welcome=[];
+     worker.postMessage({type:'open',seat:'guest'});
+     worker.postMessage({type:'input',seat:'guest',data:p.data});
+    }
+    updatePause();publishStatus();return;
    }
    if(peer!==p.from)return;
-   if(p.kind==='pulse'){lastSeen=now;return}
+   if(p.kind==='bye'){releasePeer();return}
+   if(p.kind==='pulse'){lastSeen=now;waitingSince=0;peerPaused=false;updatePause();publishStatus();return}
    if(p.kind!=='input'||typeof p.data!=='string'||p.data.length>2048)return;
-   lastSeen=now;
-   worker.postMessage({type:'input',seat:'guest',data:p.data});
+   lastSeen=now;waitingSince=0;peerPaused=false;updatePause();publishStatus();
+   if(!document.hidden)worker.postMessage({type:'input',seat:'guest',data:p.data});
+  }
+  function releasePeer(){
+   if(!peer)return;
+   peerClosing=true;worker.postMessage({type:'close',seat:'guest'});
+   peer=null;welcome=[];waitingSince=0;peerPaused=false;updatePause();publishStatus();
   }
   function ship(data){
    if(sock.readyState!==1||typeof data!=='string'||data.length>2048)return;
-   if(!isGuest){worker.postMessage({type:'input',seat:'local',data});return}
-   if(!handshake){handshake=data;send('hello',{data});return}
-   if(!confirmed)return;
+   if(!isGuest){
+    if(online&&!handshake){
+     handshake=data;
+     if(mode==='conquest'){
+      try{const name=JSON.parse(data).name;storeLobby({room,identity,name,expires:Date.now()+4*3600e3})}catch{}
+     }
+    }else if(online&&!sock.connected&&mode==='conquest')return;
+    worker.postMessage({type:'input',seat:'local',data});return;
+   }
+   if(!handshake){handshake=data;pulse();return}
+   if(!sock.connected)return;
    if(mode==='arena'){
     let input;try{input=JSON.parse(data)}catch{return}
     if(!input.addAI){pendingInput=data;return}
@@ -110,44 +237,57 @@
   queueMicrotask(()=>{
    try{
     if(!isGuest){
-     worker=new Worker('./pages-battle-worker.js?v=0.2.83');
+     worker=new Worker('./pages-battle-worker.js?v=0.2.84');
      worker.onmessage=({data:m})=>{
       if(m?.type==='ready'){
        worker.postMessage({type:'open',seat:'local'});workerReady=true;opened();return;
       }
-      if(m?.type==='closed'){if(m.seat==='local')close('The match closed.');return;}
+      if(m?.type==='closed'){
+       if(m.seat==='local')close('The match closed.');
+       else{peerClosing=false;if(peer){peer=null;welcome=[];peerPaused=false;updatePause();publishStatus()}}
+       return;
+      }
       if(m?.type!=='frame')return;
-      if(m.seat==='local'){emit(m.data);return;}
+      if(m.seat==='local'){
+       if(sock.invite&&mode==='conquest'&&!matchStarted&&JSON.parse(m.data).war?.ready){
+        matchStarted=true;clearLobby(room);
+       }
+       emit(m.data);return;
+      }
       if(!peer)return;
       const data=JSON.parse(m.data);
-      if(data.you||data.conquest||data.error){welcome.push(m.data);send('frame',{to:peer,data:m.data});return;}
-      // 15 updates/s, while the engine and the host view still run at 30 Hz.
+      if(data.you||data.conquest||data.error){welcome.push(m.data);send('frame',{to:peer,data:m.data});return}
       if(++frames%2===0)send('frame',{to:peer,data:m.data});
      };
      worker.onerror=e=>{e.preventDefault();close('The local battle engine could not start.')};
     }
     if(online){
      if(!cfg?.url||!cfg.key)throw Error('Online service is unavailable. Try an AI match.');
-     channel=relay('realtime:armed-man-v1:'+room,()=>{channelReady=true;opened()},receive,
-      ()=>close('Could not connect to the online match. Try again.'));
+     document.addEventListener('visibilitychange',visibility);window.addEventListener('online',restore);
+     window.addEventListener('offline',offline);window.addEventListener('pageshow',restore);
+     openChannel();publishStatus();
     }
-    let pulsed=0;
     const begin=performance.now();
     heartbeat=setInterval(()=>{
      const now=performance.now();
-     if(sock.readyState===0&&now-begin>14000){close('The match could not start. Try again.');return}
-     if(sock.readyState!==1||!online)return;
+     if(!isGuest&&sock.readyState===0&&now-begin>14000){close('The match engine could not start. Try again.');return}
+     if(sock.readyState!==1||!online||!channelReady||document.hidden)return;
      if(isGuest){
-      if(now-lastSeen>17000){close('The host is no longer reachable. Ask for a fresh invite.');return}
-      if(now-pulsed>1400){pulsed=now;if(confirmed)send('pulse');else if(handshake)send('hello',{data:handshake});}
-      if(pendingInput&&confirmed&&now-lastInput>=64){lastInput=now;send('input',{data:pendingInput});pendingInput=null;}
-     }else if(peer&&now-lastSeen>15000){
-      worker.postMessage({type:'close',seat:'guest'});peer=null;welcome=[];
+      if(confirmed&&now-lastSeen>5000&&!peerPaused){peerPaused=true;pendingInput=null;publishStatus()}
+      if(now-lastPulse>1400)pulse();
+      if(pendingInput&&sock.connected&&now-lastInput>=64){
+       lastInput=now;send('input',{data:pendingInput});pendingInput=null;
+      }
+     }else if(peer&&now-lastSeen>6000){
+      peerPaused=true;
+      if(!waitingSince)waitingSince=now;
+      if(now-waitingSince>180000)releasePeer();
+      else{updatePause();publishStatus()}
      }
     },20);
    }catch(error){close(error.message||'Unable to start a match.')}
   });
   return sock;
  }
- window.ArmedPages={socketFor,readInvite};
+ window.ArmedPages={socketFor,readInvite,readLobby};
 })();
