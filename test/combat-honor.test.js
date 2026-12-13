@@ -12,7 +12,7 @@ function game(){
    if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
    return require(mod.startsWith('./')?path.join(root,mod):mod);
   }});
- vm.runInContext(read('server.js')+'\ncriticalRoll=takeRoll;globalThis.api={players,commanders,wounds,spawn,woundedRankOrder,applyDamage,resolveBracedCharges,recruit,floorAt,setTick:n=>battleTick=n,weaponDamage,awardDefeat,resolveArrowImpact,wirePlayer,resetConquest,outposts};',ctx);
+ vm.runInContext(read('server.js')+'\ncriticalRoll=takeRoll;globalThis.api={players,commanders,wounds,spawn,woundedRankOrder,recoverFighters,applyDamage,resolveBracedCharges,recruit,floorAt,setTick:n=>battleTick=n,weaponDamage,awardDefeat,resolveArrowImpact,wirePlayer,resetConquest,outposts};',ctx);
  return {...ctx.api,setRoll(v){roll=v},rollCount:()=>rolls};
 }
 test('only clean contacts may crit, with six percent odds and a capped damage bonus',()=>{
@@ -163,19 +163,45 @@ test('stopping a real mounted charge can earn a half-point even without hurting 
  assert.equal(spear.kills,0);
 });
 
-test('a wounded foot fighter yields to a healthy ally under dragon pressure, not in an ordinary duel',()=>{
- const a=game(),p={...soldier('front','knight'),x:1200,hp:38,face:1};
- const cover={...soldier('cover','spearman'),x:1110},healthy={...soldier('healthy','knight'),x:1230};
+test('a wounded foot fighter yields to a healthy ally, rather than abandoning an uncovered duel',()=>{
+ const a=game(),p={...soldier('front','knight'),unit:'knight',x:1200,hp:35,face:1};
+ const cover={...soldier('cover','spearman'),unit:'spearman',x:1110},healthy={...soldier('healthy','knight'),unit:'knight',x:1230};
  const dragon={...soldier('dragon','dragon',1),unit:'dragon',x:1410};
  const enemy={...soldier('foe','knight',1),x:1275};
  const m={},all=[p,cover,healthy];
- assert.equal(a.woundedRankOrder(p,all,enemy,null,m),null);
+ assert.equal(a.woundedRankOrder(p,[p,healthy],enemy,null,{}),null);
  assert.equal(a.woundedRankOrder(healthy,all,enemy,dragon,{}),null);
- assert.equal(a.woundedRankOrder(p,[p,healthy],enemy,dragon,{}),null);
- const fall=a.woundedRankOrder(p,all,enemy,dragon,m);
+ const fall=a.woundedRankOrder(p,all,enemy,null,m);
  assert.ok(fall.axis<0&&fall.aimY<0&&fall.block);
  assert.equal(a.woundedRankOrder({...p,id:'other'},all,enemy,dragon,{}),null,'the whole rank does not retreat together');
- a.setTick(50);
- assert.equal(a.woundedRankOrder(p,all,enemy,dragon,m),null);
- assert.equal(p.hp,38);
+ a.setTick(135);
+ assert.ok(a.woundedRankOrder(p,all,enemy,null,m),'stays away long enough to begin actual recovery');
+ p.hp=49;
+ assert.equal(a.woundedRankOrder(p,all,enemy,dragon,m),null,'returns once it regains some health');
+});
+
+test('engagement interrupts the recovery clock; outside combat front-line infantry mend faster than archers',()=>{
+ const a=game(),front={...soldier('front','knight'),unit:'knight',hp:70,x:1200,grounded:true};
+ const bow={...soldier('bow','archer'),unit:'archer',hp:50,x:1180,grounded:true};
+ const close=(x,y)=>assert.ok(Math.abs(x-y)<.00001,JSON.stringify({x,y}));
+ a.setTick(119);a.recoverFighters([front,bow]);assert.equal(front.hp,70);
+ for(let t=120;t<150;t++){a.setTick(t);a.recoverFighters([front,bow]);}
+ close(front.hp,73.2);assert.equal(bow.hp,50);
+ for(let t=180;t<210;t++){a.setTick(t);a.recoverFighters([bow]);}
+ close(bow.hp,51.2);
+ a.setTick(240);a.applyDamage(front,10,1200,30,-1);
+ a.setTick(359);a.recoverFighters([front]);close(front.hp,63.2);
+ a.setTick(360);a.recoverFighters([front]);assert.ok(front.hp>63.2);
+ const foe={...soldier('foe','knight',1),x:1250,y:front.y=50};
+ const recovered=front.hp;
+ a.setTick(400);a.recoverFighters([front,foe]);close(front.hp,recovered);
+ front.burn=1;a.setTick(450);a.recoverFighters([front]);close(front.hp,recovered);
+ assert.equal(front.lastCombatTick,450);
+});
+
+test('resting dragons can heal after disengaging but not in flight; no recovery exceeds max health',()=>{
+ const a=game(),d={...soldier('dragon','dragon'),unit:'dragon',dragonMode:'travel',hp:240,grounded:false};
+ a.setTick(400);a.recoverFighters([d]);assert.equal(d.hp,240);
+ d.grounded=true;d.dragonMode='walk';a.recoverFighters([d]);assert.ok(d.hp>240);
+ d.hp=284.999;a.recoverFighters([d]);assert.equal(d.hp,285);
 });

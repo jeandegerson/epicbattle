@@ -75,7 +75,7 @@ test('the infantry health cap remains above the old maximum after idle recovery 
  const a=game();
  a.outposts.forEach(t=>t.hp=0);a.castles.forEach(c=>{c.towers=[];});
  const p=a.deploy(0,'knight',1200);
- Object.assign(p,{hp:111,bot:false,lastCombat:0});
- a.tick(45);
+ Object.assign(p,{hp:111,bot:false,lastCombatTick:0});
+ a.tick(170);
  assert.equal(p.hp,112);
 });
