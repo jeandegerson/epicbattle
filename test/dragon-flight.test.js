@@ -170,3 +170,34 @@ test('living rag joints retain and dissipate momentum after a sudden pose change
  assert.ok(Math.abs(d.dragonRig.nodes[16].y-target[16][1])<.01);
  assert.ok(Math.abs(d.dragonRig.nodes[16].vy)<.01);
 });
+test('exposed infantry at an outpost takes priority over its nearby masonry',()=>{
+ const defender={id:'guard',team:1,x:1192,y:60,vx:0,hp:100,knock:0,role:'knight'};
+ const a=arena({enemy:defender});
+ a.c.outposts=[{hp:0},{x:1150,hp:110}];a.c.watchHit=(tower,n)=>tower.hp-=n;
+ Object.assign(a.p,{y:105,vx:25,dragonBeat:.4});
+ a.step();
+ assert.equal(a.p.dragonMode,'gather');assert.equal(a.p.dragonFireTarget,defender.id);
+ for(let i=0;i<30&&!defender.burn;i++)a.step();
+ assert.equal(defender.hp,84);assert.ok(defender.burn>0);
+});
+test('wind-up can shift to an exposed runner ahead if the chosen enemy moves behind',()=>{
+ const first={id:'runner',team:1,x:1160,y:60,vx:0,hp:100,knock:0,role:'knight'};
+ const a=arena({enemy:first});
+ Object.assign(a.p,{y:110,vx:0});
+ a.step();assert.equal(a.p.dragonFireTarget,first.id);
+ first.x=965;
+ const fresh={id:'fresh',team:1,x:1194,y:60,vx:0,hp:100,knock:0,role:'knight'};
+ a.c.players.set(fresh.id,fresh);
+ a.step();assert.equal(a.p.dragonFireTarget,fresh.id);
+ assert.equal(a.p.face,1);
+ for(let i=0;i<32&&!fresh.burn;i++)a.step();
+ assert.ok(fresh.burn>0);assert.equal(first.hp,100);
+});
+test('a closed gate keeps targeting priority over screened troops',()=>{
+ const defender={id:'hidden',team:1,x:4510,y:60,vx:0,hp:100,knock:0,role:'knight'};
+ const a=arena({gate:360,enemy:defender});
+ Object.assign(a.p,{x:4270,y:106,vx:0});
+ a.step();assert.equal(a.p.dragonMode,'gather');assert.equal(a.p.dragonFireTarget,null);
+ for(let i=0;i<26;i++)a.step();
+ assert.equal(a.c.castles[1].gate,326);
+});

@@ -16,7 +16,7 @@ function game(){
    if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
    return require(mod.startsWith('./')?path.join(root,mod):mod);
   }});
- vm.runInContext(script+'\n globalThis.api={players,castles,outposts,commanders,recruit,arrows,resetConquest,floorAt,fireTower,watchHit,resolveWatchStrikes,arrowWatchHit,ARMY_CAP,costs,mountedStrikeBonus,resolveBracedCharges,armyDecision,minds};',ctx);
+ vm.runInContext(script+'\n globalThis.api={players,castles,outposts,commanders,recruit,arrows,resetConquest,floorAt,fireTower,watchHit,resolveWatchStrikes,arrowWatchHit,ARMY_CAP,costs,mountedStrikeBonus,resolveBracedCharges,spearHitsHorse,armyDecision,minds};',ctx);
  const a=ctx.api,command=[{team:0,gold:900},{team:1,gold:900}];
  command.forEach(c=>a.commanders.set({},c));
  return {...a,command,tick(n=1){while(n--){clock+=1000/30;step()}},deploy(t,role,x){
@@ -45,7 +45,7 @@ function ready(a,front=true,speed=345){
 test('a planted spear cancels a head-on charge, wounds the horse and pays stamina only once',()=>{
  const a=game(),{p,r}=ready(a);
  a.resolveBracedCharges();
- assert.equal(r.horse.hp,61);
+ assert.equal(r.horse.hp,70);
  assert.ok(Math.abs(r.vx)<90);
  assert.equal(r.attack,0);
  assert.equal(r.charging,false);
@@ -53,7 +53,7 @@ test('a planted spear cancels a head-on charge, wounds the horse and pays stamin
  const mount=r.horse;
  r.vx=-345;
  a.resolveBracedCharges();
- assert.equal(mount.hp,61,'one spear cannot hit repeatedly without recovering');
+ assert.equal(mount.hp,70,'one spear cannot hit repeatedly without recovering');
 });
 test('slow riders and a charge from the rear bypass the brace',()=>{
  for(const [front,speed] of [[false,350],[true,145]]){
@@ -72,4 +72,26 @@ test('Conquest spearmen brace when they see a frontal mounted charge approaching
  assert.equal(aim.axis,0);
  r.vx=-10;
  assert.notEqual(a.armyDecision(p,[p],[r],[],a.minds.get(p.id)).brace,true);
+});
+
+test('a spear must be in its active stroke to nick a horse, and the same brace never double-hits',()=>{
+ const a=game(),{p,r}=ready(a),h=r.horse;
+ a.resolveBracedCharges();
+ assert.equal(h.hp,70);
+ const other=a.deploy(0,'spearman',2470);
+ Object.assign(other,{attackTotal:.62,windup:.12,swing:.18,attack:.57});
+ assert.equal(a.spearHitsHorse(h,other,1),false,'no contact damage during windup');
+ other.attack=.1;
+ assert.equal(a.spearHitsHorse(h,other,1),false,'no contact damage during recovery');
+ other.attack=.41;
+ Object.assign(p,{attackTotal:.62,windup:.12,swing:.18,attack:.41});
+ assert.equal(a.spearHitsHorse(h,p,1),false,'the brace already counted as this spear hit');
+ assert.equal(a.spearHitsHorse(h,other,1),true,'a second spear can still wound the horse');
+ assert.equal(h.hp,60);
+});
+test('mounted lancers can survive three separated spear stops but not unlimited direct charges',()=>{
+ const a=game(),{p,r}=ready(a),h=r.horse;
+ for(let i=0;i<3;i++)assert.equal(a.spearHitsHorse(h,p,1,true),true);
+ assert.equal(h.hp,10);assert.equal(r.mounted,true);
+ a.spearHitsHorse(h,p,1,true);assert.equal(h.hp,0);assert.equal(r.mounted,false);
 });

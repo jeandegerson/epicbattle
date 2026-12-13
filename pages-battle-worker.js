@@ -876,22 +876,33 @@ function dragonTick(p){
   // A worthwhile pass hits a cluster, or relieves pressure from an archer.
   // Keep a target through close crossings rather than twitch between units.
   const score=distance+ (airborne?160:0)-(foe.id===p.dragonTarget?56:0)
-    -(foe.role==='archer'?58:0)-Math.min(3,allies)*52;
+    -(foe.role==='archer'?58:0)-Math.min(3,allies)*52+(foe.burn>1.1?43:0)+(foe.inv?65:0);
   if(score<gap){gap=score;q=foe}
  }
  p.dragonTarget=q?.id;
+ const archersOnApproach=foes.filter(e=>e.role==='archer'&&Math.abs(e.x-p.x)<510).length;
+ const underVolley=archersOnApproach>=3;
  const ground=floorAt(p.x),height=Math.max(0,p.y-ground);
  const gateRange=Math.abs(c.door-p.x);
- const siege=c.gate>0&&gateRange<355&&(!q||gateRange<Math.abs(q.x-p.x)+45);
+ // Exposed troops on our side of a closed gate are a more immediate
+ // opportunity than the masonry. Still target the gate if it screens them.
+ const screened=e=>c.gate>0&&(e.x-c.door)*dir>8&&(p.x-c.door)*dir<0;
+ const exposed=e=>!screened(e)&&!e.inv&&(e.burn||0)<=1.1&&e.y-floorAt(e.x)<100;
  const tower=typeof outposts==='undefined'?null:outposts[enemyTeam];
- const watch=!!(tower?.hp&&Math.abs(tower.x-p.x)<350&&(!q||Math.abs(tower.x-p.x)<Math.abs(q.x-p.x)+58));
- const target=siege?c.door:watch?tower.x:q?q.x+dragonClamp((q.vx||0)*.19,-34,34):c.door+dir*(c.gate<=0?140:0);
+ const structureNear=c.gate>0&&gateRange<355||tower?.hp&&Math.abs(tower.x-p.x)<350;
+ const fieldTarget=!structureNear?null:q&&exposed(q)&&Math.abs(q.x-p.x)<277?q:foes.reduce((best,e)=>{
+  const distance=Math.abs(e.x-p.x);
+  return exposed(e)&&distance>83&&distance<235&&(!best||distance<Math.abs(best.x-p.x))?e:best;
+ },null);
+ const siege=!fieldTarget&&c.gate>0&&gateRange<355&&(!q||screened(q)||gateRange<Math.abs(q.x-p.x)+45);
+ const watch=!fieldTarget&&!!(tower?.hp&&Math.abs(tower.x-p.x)<350&&(!q||Math.abs(tower.x-p.x)<Math.abs(q.x-p.x)+58));
+ if(fieldTarget){q=fieldTarget;p.dragonTarget=q.id;}
+ const target=siege?c.door:watch?tower.x:q?q.x+(underVolley?dragonClamp((q.vx||0)*.19,-34,34):dragonClamp((q.vx||0)*.24,-52,52)):c.door+dir*(c.gate<=0?140:0);
  const dx=target-p.x,dist=Math.abs(dx),attackDir=Math.sign(dx)||p.face||dir;
  const perch=c.gate<=0&&!q&&Math.abs(dx)<105;
  let mode=p.dragonMode||'travel',age=p.dragonAge||0;
  p.fire=0;
  const closeThreat=foes.some(e=>Math.abs(e.x-p.x)<105&&Math.abs(e.y-p.y)<65&&(e.attack||e.charging||e.mounted));
- const archersOnApproach=foes.filter(e=>e.role==='archer'&&Math.abs(e.x-p.x)<510).length;
  const groundSafe=!closeThreat&&foes.filter(e=>Math.abs(e.x-p.x)<250&&e.role==='archer').length<2;
  const lightRangedPressure=!!q&&archersOnApproach<=1&&foes.length<=2;
  if(mode==='walk'&&(!groundSafe||dist<85)){mode='peel';age=0;p.dragonEscape=-attackDir;}
@@ -916,10 +927,14 @@ function dragonTick(p){
   }
  }
  if(mode!=='gather'&&mode!=='breath'&&mode!=='recover'&&mode!=='peel'&&mode!=='evade'){
-  const lowTarget=siege||watch||(q&&(q.y-floorAt(q.x))<100);
-  if(lowTarget&&dist>100&&dist<218&&height<124&&(mode!=='walk'||height<10)&&battleTick>=(p.dragonNext||0)){
+  const lowTarget=siege||watch||(q&&!screened(q)&&(q.y-floorAt(q.x))<100);
+  const expectedGap=dist-dragonClamp((p.vx||0)*attackDir*.16,-28,38);
+  const canBegin=siege||watch||underVolley?dist>100&&dist<218&&height<124:
+   q&&dist>86&&dist<253&&expectedGap>72&&expectedGap<225
+    &&p.y-q.y>-54&&(p.y-q.y<124||(p.vy||0)<-60&&p.y-q.y<172);
+  if(lowTarget&&canBegin&&(mode!=='walk'||height<10)&&battleTick>=(p.dragonNext||0)){
    mode='gather';age=0;p.dragonAim=attackDir;p.dragonLandedAttack=height<9;
-   p.dragonFireTarget=siege||watch?null:q?.id;p.dragonWatch=watch;p.dragonBreathPitch=.58;
+   p.dragonFireTarget=siege||watch?null:q?.id;p.dragonWatch=watch;p.dragonBreathPitch=.58;p.dragonPassPressured=underVolley;
    p.dragonScorched=new Set();p.dragonGateHit=false;p.dragonWatchHit=false;p.dragonNextPulse=0;
   }else if(q&&!siege&&dist<96){
    mode='peel';age=0;p.dragonEscape=Math.abs(p.vx)>50?Math.sign(p.vx):-attackDir;
@@ -935,13 +950,24 @@ function dragonTick(p){
  else if(dist>42)p.face=attackDir;
  p.dragonMode=mode;
  p.dragonAge=age+dt;
+ let focus=null,fireDepth=dist;
+ const carefulPass=underVolley||p.dragonPassPressured&&(mode==='gather'||mode==='breath');
  if(mode==='gather'||mode==='breath'){
-  const focus=p.dragonFireTarget?foes.find(e=>e.id===p.dragonFireTarget):null;
-  const lead=focus?(focus.vx||0)*.10:0;
-  const depth=focus?aim*(focus.x+lead-p.x):175;
-  if(depth>78){
+  let aimX=p.dragonFireTarget===null?(p.dragonWatch&&tower?tower.x:c.door):p.x+aim*175;
+  if(p.dragonFireTarget){
+   const lead=e=>e.x+dragonClamp((e.vx||0)*(carefulPass?.10:mode==='gather'?.16:.085),-29,29);
+   const fits=e=>!screened(e)&&aim*(lead(e)-p.x)>66&&aim*(lead(e)-p.x)<241
+    &&e.y-p.y<55&&p.y-e.y<183;
+   focus=foes.find(e=>e.id===p.dragonFireTarget&&fits(e));
+   // Do not turn a visible wind-up around. If the selected enemy slipped
+   // behind it, aim at another exposed enemy in the same sweep.
+   if(!focus&&!carefulPass)focus=foes.filter(e=>exposed(e)&&fits(e)).sort((a,b)=>Math.abs(aim*(a.x-p.x)-154)-Math.abs(aim*(b.x-p.x)-154))[0];
+   if(focus){aimX=lead(focus);p.dragonFireTarget=focus.id;}
+  }
+  fireDepth=Math.max(0,aim*(aimX-p.x));
+  if(fireDepth>64){
    const targetY=focus?focus.y+34:p.dragonWatch&&tower?floorAt(tower.x)+83:floorAt(c.door)+59;
-   const wanted=dragonClamp(Math.atan2(p.y+48-targetY,Math.max(28,depth-59)),.11,1.30);
+   const wanted=dragonClamp(Math.atan2(p.y+48-targetY,Math.max(28,fireDepth-59)),.11,1.30);
    const pitch=p.dragonBreathPitch??.58;
    p.dragonBreathPitch=pitch+(wanted-pitch)*Math.min(1,dt*(mode==='gather'?16:5));
   }
@@ -977,12 +1003,13 @@ function dragonTick(p){
  }
  const groundedAttack=p.dragonLandedAttack&&(mode==='gather'||mode==='breath');
  const climb=mode==='recover'||mode==='peel'||mode==='evade',brake=mode==='gather'||mode==='breath';
- const targetHeight=mode==='land'||mode==='walk'||groundedAttack?0:mode==='swoop'?48:brake?39:mode==='evade'?232:climb?168:146;
+ const passHeight=(foe,base)=>foe?Math.max(16,base+dragonClamp((foe.y-ground)*.55,-40,52)):base;
+ const targetHeight=mode==='land'||mode==='walk'||groundedAttack?0:mode==='swoop'?passHeight(siege||watch||dist>252||underVolley?null:q,48):brake?passHeight(carefulPass?null:focus,39):mode==='evade'?232:climb?168:146;
  const ahead=floorAt(dragonClamp(p.x+(p.vx||0)*.24,55,W-55));
  const targetY=ground+targetHeight+Math.max(0,ahead-ground)*.68;
  const goal=mode==='walk'?attackDir*dragonClamp((dist-120)*1.5,-35,115):mode==='land'?dragonClamp(dx*.8,-54,54):
   mode==='recover'?-aim*(lightRangedPressure?97:158):mode==='peel'?p.dragonEscape*340:mode==='evade'?(Math.sign(p.vx)||attackDir)*300:
-  brake?aim*dragonClamp((dist-168)*1.9+(siege?0:(q?.vx||0)*aim*.60),-112,105):
+  brake?aim*(carefulPass?dragonClamp((dist-168)*1.9+(siege?0:(q?.vx||0)*aim*.60),-112,105):dragonClamp((fireDepth-153)*2.35+(focus?.vx||0)*aim*.78,-152,139)):
   mode==='swoop'?attackDir*dragonClamp((dist-169)*3.15,-90,278):
   attackDir*dragonClamp((dist-103)*2.2,-60,216);
  const beatRate=mode==='glide'?0:(mode==='land'||mode==='walk')&&height<3||groundedAttack?0:climb||height<25?9.9:mode==='swoop'?7.1:8.45;
@@ -1127,6 +1154,21 @@ function mountedStrikeBonus(p,guard){
  if(guard)return Math.min(4,Math.round(Math.max(0,speed-210)/63));
  return Math.min(22,Math.round(Math.max(0,speed-175)/15));
 }
+// A planted spear remains a hard stop. Body contact only hurts the horse
+// during the active spear stroke, not when the soldier is winding up or
+// recovering. Don't charge the same spear twice for a single collision.
+const horseBraceHit=new WeakMap();
+function spearHitsHorse(h,spear,dir,braced=false){
+ if(!h?.hp)return false;
+ if(!braced){
+  const elapsed=spear.attackTotal-spear.attack;
+  if(!(spear.attack>0&&elapsed>=spear.windup&&elapsed<=spear.windup+spear.swing+dt))return false;
+  const recent=horseBraceHit.get(h);
+  if(recent?.by===spear&&battleTick<recent.until)return false;
+ }else horseBraceHit.set(h,{by:spear,until:battleTick+12});
+ hurtHorse(h,braced?30:10,dir);
+ return true;
+}
 function resolveBracedCharges(){
  if(commanders.size!==2)return;
  const bracers=[],riders=[];
@@ -1139,8 +1181,8 @@ function resolveBracedCharges(){
   const gap=(r.x-p.x)*p.face;
   if(r.team===p.team||r.face===p.face||gap<12||gap>104||Math.abs(r.y-p.y)>36||r.vx*r.face<=160)continue;
   p.braceReady=battleTick+23;p.st-=16;
-  hurtHorse(r.horse,39,-r.face);
-  r.vx*=.2;r.knock=-r.face*68;r.charging=false;r.attack=0;r.charge=0;
+  spearHitsHorse(r.horse,p,-r.face,true);
+  r.vx*=.2;if(r.mounted)r.knock=-r.face*68;r.charging=false;r.attack=0;r.charge=0;
   r.input={axis:0};r.stagger=.25;r.staggerDir=-r.face;
   r.impact=.37;r.impactDir=-r.face;r.impactStrength=.72;r.impactGuard=false;r.impactSeq=(r.impactSeq||0)+1;
   const m=minds.get(r.id);
@@ -1186,7 +1228,7 @@ p.stagger=.14;p.staggerDir=-p.face}q.vy=Math.max(q.vy,guard?[0,52,92][p.power]:l
  const a=arrows[j],ox=a.x,oy=a.y;a.life-=dt;a.vy-=380*dt;a.x+=a.vx*dt;a.y+=a.vy*dt;
  if(resolveArrowImpact(a,ox,oy)||arrowWatchHit(a,ox,oy)||a.life<=0||a.y<floorAt(a.x)||a.x<0||a.x>W)arrows.splice(j,1);
 }
-const bodies=[...players.values()].filter(p=>!p.dead&&p.chosen);chooseBodyPasses(bodies);function shiftBody(p,dx){const nx=gateLimit(p,Math.max(25,Math.min(W-25,p.x+dx)));if(floorAt(nx)>p.y+5)return 0;const moved=nx-p.x;p.x=nx;return moved}for(let pass=0;pass<3;pass++)for(let a=0;a<bodies.length;a++)for(let b=a+1;b<bodies.length;b++){const p=bodies[a],q=bodies[b],dx=q.x-p.x,dy=q.y-p.y;if(!sharesBodyLayer(p,q)||battleTick<(p.bodyPassUntil||0)||battleTick<(q.bodyPassUntil||0))continue;const hostile=p.team!==q.team||p.team===undefined,span=bodySpacing(p,q);if(Math.abs(dy)>54||Math.abs(dx)>=span||p.down>.35||q.down>.35)continue;const sign=dx>=0?1:-1,overlap=span-Math.abs(dx),pm=p.mounted?.22:p.block?.45:1,qm=q.mounted?.22:q.block?.45:1;const breakthrough=hostile&&p.mounted!==q.mounted&&((p.mounted&&p.team!==undefined)||(q.mounted&&q.team!==undefined));const mp=breakthrough?0:shiftBody(p,-sign*overlap*pm/(pm+qm)),mq=breakthrough?0:shiftBody(q,sign*overlap*qm/(pm+qm));const remaining=Math.max(0,overlap-Math.abs(mp)-Math.abs(mq));if(remaining&&!breakthrough){if(Math.abs(mp)<Math.abs(mq))shiftBody(q,sign*remaining);else shiftBody(p,-sign*remaining)}if(pass===0){const closing=((p.vx+p.knock)-(q.vx+q.knock))*sign;if(closing>0){if(hostile&&closing>170&&!p.mounted&&!q.mounted){for(const [v,d] of [[p,-sign],[q,sign]])if(battleTick-(v.lastBodyShock||-100)>12){v.lastBodyShock=battleTick;v.impactSeq=(v.impactSeq||0)+1;v.impact=.16;v.impactDir=d;v.impactStrength=Math.min(.55,closing/650);v.impactGuard=!!v.block}}const impulse=closing*(breakthrough?.12:.48);p.vx-=sign*impulse*pm;q.vx+=sign*impulse*qm;if(hostile&&p.mounted!==q.mounted&&closing>135){const rider=p.mounted?p:q,foot=p.mounted?q:p,dir=p.mounted?sign:-sign;if(rider.vx*dir>70&&battleTick-(foot.lastHorseImpact||-100)>24){foot.lastHorseImpact=battleTick;foot.knock+=dir*Math.min(240,closing*.65);foot.stagger=Math.max(foot.stagger||0,.32);foot.staggerDir=dir;foot.impactSeq=(foot.impactSeq||0)+1;foot.impact=.32;foot.impactDir=dir;foot.impactStrength=Math.min(1,closing/420);foot.impactGuard=!!foot.block;foot.vy=Math.max(foot.vy,closing*.12);rider.vx*=foot.block?.75:.94;if(foot.role==='spearman'&&foot.face===-dir&&foot.attack&&rider.horse)hurtHorse(rider.horse,18,-dir)}}if(p.knock*sign>0){q.knock+=p.knock*.22;p.knock*=.65}if(q.knock*sign<0){p.knock+=q.knock*.22;q.knock*=.65}}}}for(const p of bodies){const floor=floorAt(p.x);if(p.y<floor){p.y=floor;p.vy=Math.max(0,p.vy)}}for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined&&!horses[j].hp&&horses[j].dead<=0)horses.splice(j,1);for(const h of horses){h.hit=Math.max(0,(h.hit||0)-dt);if(!h.hp){h.dead-=dt;if(h.dead<=0&&h.team!==undefined)continue;if(h.dead<=0){h.x= h.id==='horse-0'?900:3500;h.y=floorAt(h.x);h.hp=100;h.dead=0;h.vx=0}continue}if(h.rider&&![...players.values()].some(p=>p.id===h.rider&&p.mounted&&!p.dead)){h.rider=null}if(!h.rider){const nx=Math.max(25,Math.min(W-25,h.x+h.vx*dt));if(Math.abs(floorAt(nx)-h.y)<20)h.x=nx;h.y=floorAt(h.x);h.vx*=Math.exp(-3*dt)}}const roster=[...players.values()].filter(p=>p.chosen);
+const bodies=[...players.values()].filter(p=>!p.dead&&p.chosen);chooseBodyPasses(bodies);function shiftBody(p,dx){const nx=gateLimit(p,Math.max(25,Math.min(W-25,p.x+dx)));if(floorAt(nx)>p.y+5)return 0;const moved=nx-p.x;p.x=nx;return moved}for(let pass=0;pass<3;pass++)for(let a=0;a<bodies.length;a++)for(let b=a+1;b<bodies.length;b++){const p=bodies[a],q=bodies[b],dx=q.x-p.x,dy=q.y-p.y;if(!sharesBodyLayer(p,q)||battleTick<(p.bodyPassUntil||0)||battleTick<(q.bodyPassUntil||0))continue;const hostile=p.team!==q.team||p.team===undefined,span=bodySpacing(p,q);if(Math.abs(dy)>54||Math.abs(dx)>=span||p.down>.35||q.down>.35)continue;const sign=dx>=0?1:-1,overlap=span-Math.abs(dx),pm=p.mounted?.22:p.block?.45:1,qm=q.mounted?.22:q.block?.45:1;const breakthrough=hostile&&p.mounted!==q.mounted&&((p.mounted&&p.team!==undefined)||(q.mounted&&q.team!==undefined));const mp=breakthrough?0:shiftBody(p,-sign*overlap*pm/(pm+qm)),mq=breakthrough?0:shiftBody(q,sign*overlap*qm/(pm+qm));const remaining=Math.max(0,overlap-Math.abs(mp)-Math.abs(mq));if(remaining&&!breakthrough){if(Math.abs(mp)<Math.abs(mq))shiftBody(q,sign*remaining);else shiftBody(p,-sign*remaining)}if(pass===0){const closing=((p.vx+p.knock)-(q.vx+q.knock))*sign;if(closing>0){if(hostile&&closing>170&&!p.mounted&&!q.mounted){for(const [v,d] of [[p,-sign],[q,sign]])if(battleTick-(v.lastBodyShock||-100)>12){v.lastBodyShock=battleTick;v.impactSeq=(v.impactSeq||0)+1;v.impact=.16;v.impactDir=d;v.impactStrength=Math.min(.55,closing/650);v.impactGuard=!!v.block}}const impulse=closing*(breakthrough?.12:.48);p.vx-=sign*impulse*pm;q.vx+=sign*impulse*qm;if(hostile&&p.mounted!==q.mounted&&closing>135){const rider=p.mounted?p:q,foot=p.mounted?q:p,dir=p.mounted?sign:-sign;if(rider.vx*dir>70&&battleTick-(foot.lastHorseImpact||-100)>24){foot.lastHorseImpact=battleTick;foot.knock+=dir*Math.min(240,closing*.65);foot.stagger=Math.max(foot.stagger||0,.32);foot.staggerDir=dir;foot.impactSeq=(foot.impactSeq||0)+1;foot.impact=.32;foot.impactDir=dir;foot.impactStrength=Math.min(1,closing/420);foot.impactGuard=!!foot.block;foot.vy=Math.max(foot.vy,closing*.12);rider.vx*=foot.block?.75:.94;if(foot.role==='spearman'&&foot.face===-dir&&rider.horse)spearHitsHorse(rider.horse,foot,-dir)}}if(p.knock*sign>0){q.knock+=p.knock*.22;p.knock*=.65}if(q.knock*sign<0){p.knock+=q.knock*.22;q.knock*=.65}}}}for(const p of bodies){const floor=floorAt(p.x);if(p.y<floor){p.y=floor;p.vy=Math.max(0,p.vy)}}for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined&&!horses[j].hp&&horses[j].dead<=0)horses.splice(j,1);for(const h of horses){h.hit=Math.max(0,(h.hit||0)-dt);if(!h.hp){h.dead-=dt;if(h.dead<=0&&h.team!==undefined)continue;if(h.dead<=0){h.x= h.id==='horse-0'?900:3500;h.y=floorAt(h.x);h.hp=100;h.dead=0;h.vx=0}continue}if(h.rider&&![...players.values()].some(p=>p.id===h.rider&&p.mounted&&!p.dead)){h.rider=null}if(!h.rider){const nx=Math.max(25,Math.min(W-25,h.x+h.vx*dt));if(Math.abs(floorAt(nx)-h.y)<20)h.x=nx;h.y=floorAt(h.x);h.vx*=Math.exp(-3*dt)}}const roster=[...players.values()].filter(p=>p.chosen);
  const arenaRoster=roster.filter(p=>p.team===undefined).map(wirePlayer);
  const msg=JSON.stringify({horses:horses.filter(h=>h.team===undefined),arrows:arrows.filter(a=>a.team===undefined),wounds:wounds.filter(a=>a.team===undefined),players:arenaRoster});
  for(const ws of players.keys())if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(msg);
