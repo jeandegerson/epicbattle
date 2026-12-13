@@ -1,7 +1,7 @@
 'use strict';
 
 const ARMY_CAP=14;
-const RECRUIT_COSTS=Object.freeze({knight:30,archer:25,spearman:30,standard:40,cavalry:90,dragon:200,axeman:45});
+const RECRUIT_COSTS=Object.freeze({knight:30,archer:25,spearman:30,standard:40,cavalry:90,dragon:200,axeman:45,giant:180});
 
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const fieldUnit=p=>p.unit!=='dragon';
@@ -122,13 +122,14 @@ function chooseRecruit(own,enemies,home,gold,profile,tick){
  const local=enemies.filter(p=>Math.abs(p.x-home.door)<580);
  const archers=count('archer'),spears=count('spearman'),knights=count('knight'),horse=count('cavalry'),dragon=count('dragon');
  if(local.length){
-  if(local.some(p=>p.unit==='dragon')&&archers<2&&afford('archer'))return 'archer';
+  if(local.some(p=>p.unit==='dragon'||p.unit==='giant')&&archers<2&&afford('archer'))return 'archer';
   if(local.some(p=>p.mounted)&&spears<3&&afford('spearman'))return 'spearman';
   if(knights<2&&afford('knight'))return 'knight';
   if(afford('spearman')&&spears<archers+2)return 'spearman';
   return afford('archer')?'archer':null;
  }
  const line=knights+spears+count('axeman');
+ if(line>=3&&!count('giant')&&afford('giant')&&enemies.filter(p=>p.role!=='archer'&&Math.abs(p.x-home.door)<2150).length>=3)return 'giant';
  if(line>=2&&count('axeman')<2&&afford('axeman')&&(enemies.filter(p=>p.role==='knight').length>=2||own.length>=4))return 'axeman';
  if(line<2&&afford('knight'))return knights>spears?'spearman':'knight';
  if(archers<Math.min(3,Math.max(1,Math.ceil(line/2)))&&afford('archer'))return 'archer';

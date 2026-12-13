@@ -35,7 +35,7 @@ function floorAt(x){
 }
 const INFANTRY_HP_BONUS=12;
 function baseFighterHealth(p){
- return p.unit==='dragon'?285:p.role==='archer'?75:p.role==='spearman'?90:p.role==='axeman'?110:100;
+ return p.unit==='giant'?360:p.unit==='dragon'?285:p.role==='archer'?75:p.role==='spearman'?90:p.role==='axeman'?110:100;
 }
 function frontlineInfantry(p){
  return p.team!==undefined&&(p.unit==='knight'||p.unit==='spearman'||p.unit==='axeman');
@@ -51,7 +51,7 @@ const PUBLIC_STATE=['burn','fire','dragonMode','dragonAge','dragonBeat','dragonO
  'attack','attackTotal','block','bowAim','bowRetreat','charge','charging','clashSeq','clashX','clashY','climbing',
  'crouch','braced','dead','down','downDir','grounded','hitZone','horse','impact','impactDir','impactGuard','impactSeq',
  'impactStrength','inv','land','mounted','power','retreatAim','shieldAngle','spearAim','stagger','staggerDir',
- 'struck','swing','windup','shieldHealth','shieldBroken','bodyArrows','shieldArrows'];
+ 'struck','swing','windup','shieldHealth','shieldBroken','bodyArrows','shieldArrows','giantPhase','giantAge','giantCarry','giantThump','stompX','grabbedBy','hurled'];
 const POSITION_KEYS=new Set(['x','y','vx','vy','clashX','clashY']);
 function wirePlayer(p){
  const result={};
@@ -71,7 +71,7 @@ function wirePlayer(p){
 }
 const dt=1/30;
 const commanders=new Map();const cpuKey={};let victory=null;const castles=[{x:100,door:360,gate:360,capture:0,occupants:0},{x:4700,door:4440,gate:360,capture:0,occupants:0}];function commanderName(raw){return cleanDisplayName(raw)}
-function conquestJoin(ws,p,m){const name=commanderName(m.name);if(!name||blockedDisplayName(name)){const error=name?'Choose a different commander name.':'Commander name required';ws.send(JSON.stringify({error}));ws.close(1008,error);return}if(commanders.size>=2||(m.mode==='conquest-cpu'&&commanders.size)){ws.send(JSON.stringify({error:'Conquest is full'}));ws.close();return}const team=commanders.size===0?0:1-[...commanders.values()][0].team;players.delete(ws);commanders.set(ws,{team,name,gold:240,order:'advance',next:0});if(m.mode==='conquest-cpu')commanders.set(cpuKey,{team:1,name:'Computer',gold:240,order:'advance',next:0,cpu:true,think:0});ws.send(JSON.stringify({conquest:true,team,cpu:commanders.has(cpuKey),recruits:{costs,cap:ARMY_CAP}}));}function recruit(c,role){if(victory!==null||commanders.size<2||!Object.hasOwn(costs,role)||c.gold<costs[role]||[...players.values()].filter(p=>p.team===c.team&&!p.dead).length>=ARMY_CAP)return;if(role==='dragon'&&[...players.values()].some(p=>p.team===c.team&&p.unit==='dragon'&&!p.dead))return;c.gold-=costs[role];const p={id:randomUUID(),name:role,role:role==='cavalry'?'knight':role,unit:role,team:c.team,deployedAt:battleTick,bot:true,chosen:true,kills:0};spawn(p);if(role==='dragon'){p.dragonMode='walk';p.dragonAge=0;p.dragonOpen=.23;}p.x=c.team===0?390:4410;p.y=floorAt(p.x);p.face=c.team===0?1:-1;if(role==='cavalry'){const horse={id:randomUUID(),team:c.team,x:p.x,y:p.y,vx:0,face:p.face,hp:100,rider:p.id};horses.push(horse);p.horse=horse;p.mounted=true}players.set(p,p);minds.set(p.id,createMind());}function cpuCommand(){const c=commanders.get(cpuKey);if(!c||battleTick<(c.think||0))return;c.think=battleTick+30+Math.floor(Math.random()*45);const own=[...players.values()].filter(p=>p.team===1&&!p.dead),enemy=[...players.values()].filter(p=>p.team===0&&!p.dead);const squad=squadPlans[1],role=chooseRecruit(own,enemy,castles[1],c.gold,.63,battleTick);
+function conquestJoin(ws,p,m){const name=commanderName(m.name);if(!name||blockedDisplayName(name)){const error=name?'Choose a different commander name.':'Commander name required';ws.send(JSON.stringify({error}));ws.close(1008,error);return}if(commanders.size>=2||(m.mode==='conquest-cpu'&&commanders.size)){ws.send(JSON.stringify({error:'Conquest is full'}));ws.close();return}const team=commanders.size===0?0:1-[...commanders.values()][0].team;players.delete(ws);commanders.set(ws,{team,name,gold:240,order:'advance',next:0});if(m.mode==='conquest-cpu')commanders.set(cpuKey,{team:1,name:'Computer',gold:240,order:'advance',next:0,cpu:true,think:0});ws.send(JSON.stringify({conquest:true,team,cpu:commanders.has(cpuKey),recruits:{costs,cap:ARMY_CAP}}));}function recruit(c,role){if(victory!==null||commanders.size<2||!Object.hasOwn(costs,role)||c.gold<costs[role]||[...players.values()].filter(p=>p.team===c.team&&!p.dead).length>=ARMY_CAP)return;if((role==='dragon'||role==='giant')&&[...players.values()].some(p=>p.team===c.team&&p.unit===role&&!p.dead))return;c.gold-=costs[role];const p={id:randomUUID(),name:role,role:role==='cavalry'?'knight':role,unit:role,team:c.team,deployedAt:battleTick,bot:true,chosen:true,kills:0};spawn(p);if(role==='giant'){p.giantPhase='walk';p.giantAge=0}if(role==='dragon'){p.dragonMode='walk';p.dragonAge=0;p.dragonOpen=.23;}p.x=c.team===0?390:4410;p.y=floorAt(p.x);p.face=c.team===0?1:-1;if(role==='cavalry'){const horse={id:randomUUID(),team:c.team,x:p.x,y:p.y,vx:0,face:p.face,hp:100,rider:p.id};horses.push(horse);p.horse=horse;p.mounted=true}players.set(p,p);minds.set(p.id,createMind());}function cpuCommand(){const c=commanders.get(cpuKey);if(!c||battleTick<(c.think||0))return;c.think=battleTick+30+Math.floor(Math.random()*45);const own=[...players.values()].filter(p=>p.team===1&&!p.dead),enemy=[...players.values()].filter(p=>p.team===0&&!p.dead);const squad=squadPlans[1],role=chooseRecruit(own,enemy,castles[1],c.gold,.63,battleTick);
 c.order=squad?.stage||'press';if(role&&c.gold>=costs[role])recruit(c,role);
 }function reward(team,amount){if(team===undefined)return;const c=[...commanders.values()].find(c=>c.team===team);if(c)c.gold+=amount}function gateLimit(p,x){if(p.team===undefined)return x;const c=castles[1-p.team];if(c.gate<=0)return x;return p.team===0?Math.min(x,c.door-18):Math.max(x,c.door+18)}
 const OUTPOST_HP=280;
@@ -190,7 +190,7 @@ function resolveGateStrikes(castle,enemy,defenders,dir){
 // Passing affects only the body solver. Weapon/arrow tests, floor, and gate
 // boundaries are resolved independently, so a passing fighter can still be hit.
 function sharesBodyLayer(p,q){
- if((p.team===undefined)!==(q.team===undefined))return false;
+ if((p.team===undefined)!==(q.team===undefined)||p.unit==='giant'||q.unit==='giant'||p.grabbedBy||q.grabbedBy||p.hurled||q.hurled)return false;
  if(p.team===undefined||p.team!==q.team)return true;
  const goal=castles[1-p.team];
  return !(p.role==='standard'||q.role==='standard'||(p.role==='archer')!==(q.role==='archer')||
@@ -248,7 +248,7 @@ function conquestTick(){
   resolveGateStrikes(castle,enemy,field[t],t===0?-1:1);
   castle.occupants=enemy.filter(p=>{
    const depth=(p.x-castle.door)*(t===0?-1:1);
-   return depth>=55&&depth<=300&&p.y<=floorAt(p.x)+25;
+   return depth>=55&&depth<=300&&!p.grabbedBy&&!p.hurled&&p.y<=floorAt(p.x)+25;
   }).length;
   if(castle.gate<=0&&castle.occupants>=5){
    castle.capture+=dt;if(castle.capture>=10)victory=1-t;
@@ -743,6 +743,139 @@ function dragonTick(p){
  p.grounded=p.y<=ny+2;
  if(p.hp<=0)p.dead=3;
 }
+// Giants know only the nearest grounded threat, visible walls and the
+// direction of the siege. They commit in place and never track mid-strike.
+const GIANT_SPEED=84, GIANT_STOMP=.60, GIANT_GRAB=.47, GIANT_RELEASE=1.00;
+const giantEase=v=>{const u=Math.max(0,Math.min(1,v));return u*u*(3-2*u)};
+function giantGrip(age){
+ if(age<=GIANT_GRAB)return [48,35];
+ const u=giantEase((age-GIANT_GRAB)/(GIANT_RELEASE-GIANT_GRAB));
+ return [48+25*u,35+105*u];
+}
+function giantFoe(p,q,range,height=42){
+ return q!==p&&q.team!==undefined&&q.team!==p.team&&!q.dead&&!q.inv&&!q.grabbedBy&&!q.hurled&&
+  Math.abs(q.x-p.x)<=range&&Math.abs(q.y-p.y)<=height;
+}
+function giantCanGrab(p,q){
+ return giantFoe(p,q,85,30)&&!q.mounted&&q.unit!=='dragon'&&q.unit!=='giant'&&
+  (q.x-p.x)*p.face>=12&&(q.grounded||q.down>.15)&&!q.braced;
+}
+function giantImpact(q,p,dmg,impulse){
+ const dir=Math.sign(q.x-p.x)||p.face;
+ applyDamage(q,dmg,q.x,q.y+(q.mounted?65:28),dir,false,false,p);
+ q.impactSeq=(q.impactSeq||0)+1;q.impact=.39;q.impactDir=dir;q.impactGuard=false;
+ q.impactStrength=Math.min(1.25,dmg/38);q.charging=false;q.charge=0;q.attack=0;q.block=false;
+ if(impulse&&q.unit!=='giant'){
+  q.knock=dir*impulse;q.vy=Math.max(q.vy,120);q.stagger=.36;q.staggerDir=dir;q.grounded=false;
+  if(!q.mounted&&q.unit!=='dragon')q.down=Math.max(q.down||0,.39);
+ }
+ if(q.hp<=0)awardDefeat(q,p,p.team);
+}
+function stompGiant(p){
+ const cx=p.x+p.face*53;
+ p.giantThump=battleTick;p.stompX=cx;p.lastCombatTick=battleTick;
+ const foes=[...players.values()].filter(q=>giantFoe(p,q,151,42)&&
+  (q.x-p.x)*p.face>=-31&&Math.abs(q.x-cx)<96)
+  .sort((a,b)=>Math.abs(a.x-cx)-Math.abs(b.x-cx)).slice(0,5);
+ for(const q of foes){
+  const close=Math.abs(q.x-cx)<42;
+  const brace=q.braced||q.block&&q.face===-p.face;
+  giantImpact(q,p,(close?55:30)-(brace?12:0),close?225:128);
+ }
+ const keep=castles[1-p.team],watch=outposts[1-p.team];
+ if(keep.gate>0&&Math.abs(cx-keep.door)<108&&p.face===Math.sign(keep.door-p.x)){
+  keep.gate=Math.max(0,keep.gate-29);
+ }
+ if(watch.hp&&Math.abs(cx-watch.x)<102)watchHit(watch,34);
+}
+function releaseGiantGrip(p,toss){
+ const q=fighterById(p.giantCarry);
+ p.giantCarry=undefined;
+ if(!q||q.grabbedBy!==p.id)return;
+ q.grabbedBy=undefined;if(q.dead)return;
+ q.grounded=false;
+ if(toss){
+  giantImpact(q,p,32,0);
+  const dir=p.face;
+  q.vx=dir*455;q.vy=295;q.knock=0;q.down=.60;q.downDir=dir;q.impactDir=dir;
+  // The same throw arc carries a defeated fighter until they land.
+  q.hurled=true;
+ }else{q.vx=0;q.vy=-45;q.knock=0;q.down=.4;q.hurled=true}
+}
+function tickGiantVictim(q){
+ if(q.grabbedBy){
+  const giant=fighterById(q.grabbedBy);
+  if(giant&&!giant.dead&&giant.giantCarry===q.id){q.lastCombatTick=battleTick;return true}
+  q.grabbedBy=undefined;q.hurled=true;q.vy=-45;
+ }
+ q.vy-=1030*dt;
+ const next=Math.max(25,Math.min(W-25,q.x+q.vx*dt));
+ const nx=gateLimit(q,next);
+ if(Math.abs(nx-q.x)<Math.abs(q.vx*dt)*.2)q.vx=0;
+ q.x=nx;q.y+=q.vy*dt;q.impact=Math.max(0,q.impact-dt);q.lastCombatTick=battleTick;
+ if(q.y<=floorAt(q.x)){
+  q.y=floorAt(q.x);q.vy=0;q.vx=0;q.grounded=true;q.hurled=undefined;
+  q.land=.24;q.down=.40;q.impact=.16;q.stagger=.12;
+ }
+ return true;
+}
+function giantTick(p){
+ const team=p.team,keep=castles[1-team],watch=outposts[1-team],forward=team===0?1:-1;
+ p.inv=Math.max(0,p.inv-dt);p.impact=Math.max(0,p.impact-dt);p.stagger=Math.max(0,p.stagger-dt);
+ p.grounded=true;p.vy=0;p.knock=0;p.down=0;
+ if(victory!==null){if(p.giantCarry)releaseGiantGrip(p,false);p.vx=0;return}
+ p.giantAge=(p.giantAge||0)+dt;
+ const mode=p.giantPhase||'walk';
+ if(mode!=='walk'){
+  p.vx=0;
+  if(mode==='stomp'){
+   if(!p.giantDone&&p.giantAge>=GIANT_STOMP){
+    p.giantDone=true;stompGiant(p);
+   }
+   if(p.giantAge>=1.28){p.giantPhase='walk';p.giantAge=0;p.giantRest=battleTick+14}
+  }else if(mode==='grab'){
+   if(!p.giantDone&&p.giantAge>=GIANT_GRAB){
+    p.giantDone=true;const q=fighterById(p.giantTarget);
+    if(q&&giantCanGrab(p,q)){
+     p.giantCarry=q.id;q.grabbedBy=p.id;q.grounded=false;q.block=false;q.charging=false;q.attack=0;q.crouch=false;
+     q.vx=0;q.vy=0;q.knock=0;
+    }
+   }
+   if(p.giantCarry){
+    const q=fighterById(p.giantCarry);
+    if(!q||q.dead)releaseGiantGrip(p,false);
+    else{
+     const [x,y]=giantGrip(p.giantAge);
+     q.x=gateLimit(q,Math.max(25,Math.min(W-25,p.x+p.face*x)));
+     q.y=Math.max(floorAt(q.x),p.y+y-34);q.lastCombatTick=battleTick;
+    }
+   }
+   if(p.giantAge>=GIANT_RELEASE&&p.giantCarry)releaseGiantGrip(p,true);
+   if(p.giantAge>=1.43){p.giantPhase='walk';p.giantAge=0;p.giantRest=battleTick+20}
+  }
+  return;
+ }
+ const foes=[...players.values()].filter(q=>giantFoe(p,q,250,42));
+ const front=foes.filter(q=>(q.x-p.x)*p.face>=-8);
+ const nearest=list=>list.reduce((a,q)=>!a||Math.abs(q.x-p.x)<Math.abs(a.x-p.x)?q:a,null);
+ const foe=nearest(front)||nearest(foes);
+ const house=watch.hp&&(watch.x-p.x)*forward>=0&&Math.abs(watch.x-p.x)<190?watch.x:keep.gate>0?keep.door:keep.door+forward*175;
+ const goal=foe?.x??house,gap=Math.abs(goal-p.x),dir=Math.sign(goal-p.x)||p.face;
+ if(dir!==p.face&&gap>13&&battleTick>=(p.giantTurnAt||0)){p.face=dir;p.giantTurnAt=battleTick+18}
+ const structure=!foe&&(house===watch.x||keep.gate>0&&house===keep.door);
+ if(dir===p.face&&battleTick>=(p.giantRest||0)&&((foe&&gap<=115)||(structure&&gap<=100))){
+  const close=front.filter(q=>Math.abs(q.x-p.x)<122).length;
+  const grab=foe&&close<3&&giantCanGrab(p,foe)&&battleTick>=(p.giantGrabAt||0)&&Math.random()<.56;
+  p.giantPhase=grab?'grab':'stomp';p.giantAge=0;p.giantDone=false;p.giantTarget=grab?foe.id:undefined;
+  if(grab)p.giantGrabAt=battleTick+133;
+  p.lastCombatTick=battleTick;p.vx=0;return;
+ }
+ const target=gap<(foe?54:structure?44:22)?0:dir*GIANT_SPEED;
+ p.vx+=Math.max(-13,Math.min(13,target-p.vx));
+ const nx=gateLimit(p,Math.max(43,Math.min(W-43,p.x+p.vx*dt)));
+ if(nx===p.x&&target)p.vx=0;
+ p.x=nx;p.y=floorAt(nx);
+}
 function tickBots(){
  if(!commanders.size&&![...players.values()].some(p=>p.chosen&&!p.bot)){for(const [key,p] of players)if(p.bot){players.delete(key);minds.delete(p.id)}return;}
  if(!minds.size)return;
@@ -767,7 +900,7 @@ function tickBots(){
    const reaction=(soloShots.length||mind?.missileReaction)&&reactToMissile(p,soloShots,mind);
    p.input=reaction||decide(p,solo,soloShots,mind,dt,floorAt,W);
   }
-  else p.input=p.unit==='dragon'?{}:armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
+  else p.input=p.unit==='dragon'||p.unit==='giant'||p.grabbedBy||p.hurled?{}:armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
  }
 }
 function earnedStars(kills){
@@ -863,7 +996,7 @@ function recoverFighters(bodies){
  for(const p of bodies){
   const conquest=p.team!==undefined;
   if(p.attack||p.charging||p.impact>0||p.stagger>.12||p.burn>0||p.fire>0||p.input?.hit||
-    p.dragonMode==='gather'||p.dragonMode==='breath'||!conquest&&(p.guardHeld||p.input?.block)){
+    p.dragonMode==='gather'||p.dragonMode==='breath'||p.giantPhase&&p.giantPhase!=='walk'||p.grabbedBy||p.hurled||!conquest&&(p.guardHeld||p.input?.block)){
    p.lastCombatTick=battleTick;continue;
   }
   const max=maxFighterHealth(p),front=frontlineInfantry(p);
@@ -871,7 +1004,7 @@ function recoverFighters(bodies){
   if(p.hp>=max||battleTick-(p.lastCombatTick||0)<delay)continue;
   if(conquest&&(!p.grounded||p.unit==='dragon'&&p.dragonMode!=='walk'||bodies.some(q=>q.team!==undefined&&q.team!==p.team&&
      Math.abs(q.x-p.x)<(q.unit==='dragon'?245:140)&&Math.abs(q.y-p.y)<(q.unit==='dragon'?220:76))))continue;
-  const rate=front?3.2:p.unit==='dragon'?.9:1.2;
+  const rate=front?3.2:p.unit==='dragon'||p.unit==='giant'?.9:1.2;
   p.hp=Math.min(max,p.hp+rate*dt);
  }
 }
@@ -1005,7 +1138,8 @@ function resolveArrowImpact(a,ox,oy){
    continue;
   }
   const base=q.y+(q.mounted?58:0);
-  const body=segmentBoxEntry(ox,oy,dx,dy,q.x-13,q.x+13,base+5,base+(q.down>.35?25:q.crouch?52:76));
+  const giant=q.unit==='giant',half=giant?34:13;
+  const body=segmentBoxEntry(ox,oy,dx,dy,q.x-half,q.x+half,base+5,base+(giant?175:q.down>.35?25:q.crouch?52:76));
   const shield=arrowShieldEntry(q,ox,oy,dx,dy);
   const axe=arrowAxeEntry(q,ox,oy,dx,dy),t=Math.min(body,shield,axe);
   if(t<best){best=t;target=q;kind=axe<=Math.min(shield,body)?'axe':shield<=body?'shield':'body'}
@@ -1036,8 +1170,8 @@ function resolveArrowImpact(a,ox,oy){
   pinArrow(q,'bodyArrows',(ix-q.x)*face,iy-q.y,localAngle(face),dragon.zone);
  }else{
   const height=iy-q.y-(q.mounted?58:0);
-  const tall=q.down>.35?25:q.crouch?52:76;
-  pinArrow(q,'bodyArrows',Math.max(-10,Math.min(10,(ix-q.x)*face)),height*76/tall,localAngle(face));
+  const giant=q.unit==='giant',tall=giant?175:q.down>.35?25:q.crouch?52:76,side=giant?24:10;
+  pinArrow(q,'bodyArrows',Math.max(-side,Math.min(side,(ix-q.x)*face)),giant?height:height*76/tall,localAngle(face));
  }
  const height=iy-q.y-(q.mounted?58:0);
  if(!isDragon)q.hitZone=guard?'shield':height>58?'head':height<29?'legs':'torso';
@@ -1048,7 +1182,8 @@ function resolveArrowImpact(a,ox,oy){
  q.impact=isDragon&&dragon.zone!=='head'?.32:guard?.26:.42;
  q.impactSeq=(q.impactSeq||0)+1;if(critical)q.criticalSeq=q.impactSeq;
  q.impactDir=dir;q.impactStrength=damage/36;
- if(!isDragon){
+ if(q.unit==='giant')q.impactGuard=false;
+ if(!isDragon&&q.unit!=='giant'){
   q.impactGuard=guard;
   q.stagger=guard?.10:.28;q.staggerDir=dir;
   if(guard){q.st=Math.max(0,q.st-12);if(q.st<=5){q.guardExhausted=true;q.block=false}}
@@ -1141,7 +1276,7 @@ function strikeDrive(player,elapsed){
  if(u<0||u>1)return 0;
  return [30,70,116][player.power]*Math.sin(Math.PI*u)**1.25;
 }
-function swordPose(power,t){const k=Math.max(0,Math.min(2,power||0)),u=Math.max(0,Math.min(1,t));const frames=[[ [0, -12,-47,-2.85, .72],[.24,2,-51,-1.65,.84],[.48,20,-49,-.25,1],[.76,23,-40,.48,.94],[1,12,-35,1.05,.82] ],[[0,-8,-65,-2.65,.9],[.22,0,-69,-1.9,.96],[.46,17,-58,-.65,1],[.72,25,-40,.65,1],[1,13,-29,1.65,.87]],[[0,-17,-57,-3.05,.65],[.25,-7,-72,-2.25,.86],[.48,12,-66,-1.1,1],[.7,25,-42,.45,1],[1,8,-28,1.95,.8]]][k];let j=0;while(j<frames.length-2&&u>frames[j+1][0])j++;const A=frames[j],B=frames[j+1],z=(u-A[0])/(B[0]-A[0]),e=z,m=n=>{const P=frames[Math.max(0,j-1)],Q=frames[Math.min(frames.length-1,j+2)],span=B[0]-A[0],v0=j===0?0:(B[n]-P[n])/(B[0]-P[0]),v1=j===frames.length-2?0:(Q[n]-A[n])/(Q[0]-A[0]);return (2*e**3-3*e**2+1)*A[n]+(e**3-2*e**2+e)*span*v0+(-2*e**3+3*e**2)*B[n]+(e**3-e**2)*span*v1};const x=m(1),y=m(2),a=m(3),length=55*m(4),sx=-7+5*Math.sin(Math.PI*u),sy=-50,dx=x-sx,dy=y-sy,d=Math.max(.01,Math.hypot(dx,dy)),bend=Math.sqrt(Math.max(0,225-Math.min(30,d)**2/4));return {a,x,y,length,sx,sy,ex:(sx+x)/2-dy/d*bend,ey:(sy+y)/2+dx/d*bend}}function weaponContacts(p,elapsed){const contacts=[];for(let sample=0;sample<=4;sample++){const t=Math.max(0,Math.min(1,(elapsed-dt+dt*sample/4-p.windup)/p.swing));let angle,inner,outer,originY,originX=0;if(p.mounted&&p.unit==='cavalry'){angle=-.30;inner=65;outer=182+18*Math.sin(Math.PI*t);originY=103;originX=18}else if(p.role==='spearman'||p.unit==='cavalry'){angle=p.spearAim||0;const extension=spearReach(t);inner=12+extension+45;outer=12+extension+(p.unit==='cavalry'?165:112);originY=p.crouch?22:43}else{const pose=swordPose(p.power,t);angle=-pose.a;inner=5;outer=p.role==='axeman'?pose.length*1.18:pose.length;originY=-pose.y-(p.crouch?21:0);originX=pose.x}const cos=Math.cos(angle),sin=Math.sin(angle);for(let d=inner;d<=outer;d+=5){const x=p.x+p.face*(originX+cos*d),y=p.y+originY+sin*d;if(y<floorAt(x))break;contacts.push({x,y})}}return contacts}function clash(p,q,c){const diff=p.power-q.power,dir=Math.sign(q.x-p.x)||p.face;for(const [v,other,sign] of [[p,q,-dir],[q,p,dir]]){const weaker=v.power<other.power;v.clashSeq=(v.clashSeq||0)+1;v.clashX=c.x;v.clashY=c.y;v.impactSeq=(v.impactSeq||0)+1;v.impact=.24;v.impactDir=sign;v.impactGuard=true;v.impactStrength=.5;v.knock+=sign*(weaker?145:65);v.stagger=weaker?.32:.12;v.staggerDir=sign;v.st=Math.max(0,v.st-(weaker?12:5));v.hitIds=v.hitIds||[];if(!v.hitIds.includes(other.id))v.hitIds.push(other.id);if(weaker||diff===0){v.attack=Math.max(.06,v.attackTotal-v.windup-v.swing-.01);v.struck=true}}}setInterval(()=>{battleTick++;tickBots();conquestTick();resolveBracedCharges();while(wounds.length&&battleTick-wounds[0].tick>14)wounds.shift();for(const p of players.values()){if(p.dead){p.mounted=false;if(p.horse){p.horse.rider=null;p.horse=null;p.mounted=false}p.dead-=dt;p.burn=Math.max(0,(p.burn||0)-dt);p.grounded=false;p.x=Math.max(25,Math.min(W-25,p.x+p.knock*dt));p.knock*=Math.exp(-7*dt);p.vy-=1350*dt;p.y=Math.max(floorAt(p.x),p.y+p.vy*dt);if(p.y<=floorAt(p.x)){p.vy=0;p.grounded=true}if(p.dead<=0){
+function swordPose(power,t){const k=Math.max(0,Math.min(2,power||0)),u=Math.max(0,Math.min(1,t));const frames=[[ [0, -12,-47,-2.85, .72],[.24,2,-51,-1.65,.84],[.48,20,-49,-.25,1],[.76,23,-40,.48,.94],[1,12,-35,1.05,.82] ],[[0,-8,-65,-2.65,.9],[.22,0,-69,-1.9,.96],[.46,17,-58,-.65,1],[.72,25,-40,.65,1],[1,13,-29,1.65,.87]],[[0,-17,-57,-3.05,.65],[.25,-7,-72,-2.25,.86],[.48,12,-66,-1.1,1],[.7,25,-42,.45,1],[1,8,-28,1.95,.8]]][k];let j=0;while(j<frames.length-2&&u>frames[j+1][0])j++;const A=frames[j],B=frames[j+1],z=(u-A[0])/(B[0]-A[0]),e=z,m=n=>{const P=frames[Math.max(0,j-1)],Q=frames[Math.min(frames.length-1,j+2)],span=B[0]-A[0],v0=j===0?0:(B[n]-P[n])/(B[0]-P[0]),v1=j===frames.length-2?0:(Q[n]-A[n])/(Q[0]-A[0]);return (2*e**3-3*e**2+1)*A[n]+(e**3-2*e**2+e)*span*v0+(-2*e**3+3*e**2)*B[n]+(e**3-e**2)*span*v1};const x=m(1),y=m(2),a=m(3),length=55*m(4),sx=-7+5*Math.sin(Math.PI*u),sy=-50,dx=x-sx,dy=y-sy,d=Math.max(.01,Math.hypot(dx,dy)),bend=Math.sqrt(Math.max(0,225-Math.min(30,d)**2/4));return {a,x,y,length,sx,sy,ex:(sx+x)/2-dy/d*bend,ey:(sy+y)/2+dx/d*bend}}function weaponContacts(p,elapsed){const contacts=[];for(let sample=0;sample<=4;sample++){const t=Math.max(0,Math.min(1,(elapsed-dt+dt*sample/4-p.windup)/p.swing));let angle,inner,outer,originY,originX=0;if(p.mounted&&p.unit==='cavalry'){angle=-.30;inner=65;outer=182+18*Math.sin(Math.PI*t);originY=103;originX=18}else if(p.role==='spearman'||p.unit==='cavalry'){angle=p.spearAim||0;const extension=spearReach(t);inner=12+extension+45;outer=12+extension+(p.unit==='cavalry'?165:112);originY=p.crouch?22:43}else{const pose=swordPose(p.power,t);angle=-pose.a;inner=5;outer=p.role==='axeman'?pose.length*1.18:pose.length;originY=-pose.y-(p.crouch?21:0);originX=pose.x}const cos=Math.cos(angle),sin=Math.sin(angle);for(let d=inner;d<=outer;d+=5){const x=p.x+p.face*(originX+cos*d),y=p.y+originY+sin*d;if(y<floorAt(x))break;contacts.push({x,y})}}return contacts}function clash(p,q,c){const diff=p.power-q.power,dir=Math.sign(q.x-p.x)||p.face;for(const [v,other,sign] of [[p,q,-dir],[q,p,dir]]){const weaker=v.power<other.power;v.clashSeq=(v.clashSeq||0)+1;v.clashX=c.x;v.clashY=c.y;v.impactSeq=(v.impactSeq||0)+1;v.impact=.24;v.impactDir=sign;v.impactGuard=true;v.impactStrength=.5;v.knock+=sign*(weaker?145:65);v.stagger=weaker?.32:.12;v.staggerDir=sign;v.st=Math.max(0,v.st-(weaker?12:5));v.hitIds=v.hitIds||[];if(!v.hitIds.includes(other.id))v.hitIds.push(other.id);if(weaker||diff===0){v.attack=Math.max(.06,v.attackTotal-v.windup-v.swing-.01);v.struck=true}}}setInterval(()=>{battleTick++;tickBots();conquestTick();resolveBracedCharges();while(wounds.length&&battleTick-wounds[0].tick>14)wounds.shift();for(const p of players.values()){if(p.dead){if(p.hurled){p.dead-=dt;tickGiantVictim(p);continue}if(p.giantCarry)releaseGiantGrip(p,false);p.grabbedBy=undefined;p.hurled=undefined;p.mounted=false;if(p.horse){p.horse.rider=null;p.horse=null;p.mounted=false}p.dead-=dt;p.burn=Math.max(0,(p.burn||0)-dt);p.grounded=false;p.x=Math.max(25,Math.min(W-25,p.x+p.knock*dt));p.knock*=Math.exp(-7*dt);p.vy-=1350*dt;p.y=Math.max(floorAt(p.x),p.y+p.vy*dt);if(p.y<=floorAt(p.x)){p.vy=0;p.grounded=true}if(p.dead<=0){
  if(p.team!==undefined){players.delete(p);minds.delete(p.id);continue}spawn(p);
  if(p.bot){
   const others=[...players.values()].filter(q=>q!==p&&q.chosen&&!q.dead);
@@ -1149,11 +1284,11 @@ function swordPose(power,t){const k=Math.max(0,Math.min(2,power||0)),u=Math.max(
     others.find(q=>q.bot)||others[0];
   if(target)setBotStartingPoint(p,target,others);
  }
-}continue}if(p.burn>0){p.burn=Math.max(0,p.burn-dt);if(battleTick>=(p.burnNext||0)){p.burnNext=battleTick+15;const owner=fighterById(p.burnOwner);applyDamage(p,9,p.x,p.y+35,p.face,false,false,owner);if(!p.hp){awardDefeat(p,owner,p.burnTeam);continue}}}if(p.unit==='dragon'){dragonTick(p);continue}p.impact=Math.max(0,(p.impact||0)-dt);p.stagger=Math.max(0,(p.stagger||0)-dt);if(p.down>0&&p.grounded)p.down=Math.max(0,p.down-dt);if(Date.now()-(p.last||0)>1000)p.input={};if(p.pendingInputSeq!==undefined)p.inputSeq=p.pendingInputSeq;
+}continue}if(p.burn>0){p.burn=Math.max(0,p.burn-dt);if(battleTick>=(p.burnNext||0)){p.burnNext=battleTick+15;const owner=fighterById(p.burnOwner);applyDamage(p,9,p.x,p.y+35,p.face,false,false,owner);if(!p.hp){awardDefeat(p,owner,p.burnTeam);continue}}}if(p.unit==='dragon'){dragonTick(p);continue}if(p.unit==='giant'){giantTick(p);continue}if((p.grabbedBy||p.hurled)&&tickGiantVictim(p))continue;p.impact=Math.max(0,(p.impact||0)-dt);p.stagger=Math.max(0,(p.stagger||0)-dt);if(p.down>0&&p.grounded)p.down=Math.max(0,p.down-dt);if(Date.now()-(p.last||0)>1000)p.input={};if(p.pendingInputSeq!==undefined)p.inputSeq=p.pendingInputSeq;
 if(p.burn>0&&p.bot&&p.unit!=='dragon'){const source=[...players.values()].find(q=>q.id===p.burnOwner);p.input={axis:source?Math.sign(p.x-source.x)||-p.face:-p.face,jump:p.grounded&&Math.random()<.025};}const i=p.down>0?{axis:0,aimY:0,hit:false,jump:false,block:false}:p.stagger>.12?{...p.input,hit:false,jump:false}:p.input;p.braced=i.brace&&p.grounded&&p.st>5&&!p.attack?true:undefined;p.crouch=!!i.crouch&&p.grounded&&!p.down&&!p.mounted;if(i.mount&&!p.mountHeld&&!p.attack){if(p.mounted&&p.horse){p.horse.rider=null;p.horse.vx=p.vx;p.mounted=false;p.horse=null;p.vx*=.3}else{const h=horses.filter(h=>h.team===p.team&&!h.rider&&h.hp>0&&Math.abs(h.y-p.y)<35&&Math.abs(h.x-p.x)<70).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];if(h){h.rider=p.id;p.horse=h;p.mounted=true;p.x=h.x;p.y=h.y;p.vx=h.vx;p.face=h.face}}}p.mountHeld=!!i.mount; p.inv=Math.max(0,p.inv-dt);p.attack=Math.max(0,p.attack-dt);const wasGuard=p.guardHeld;p.guardHeld=!!i.block&&p.role!=='axeman'&&!p.shieldBroken;if(p.guardHeld&&!wasGuard){p.guardFace=p.face;p.retreatAim=false;p.guardExhausted=false;p.shieldAngle=p.face===1?0:Math.PI}if(p.guardHeld){p.face=p.guardFace;if(p.st<=5)p.guardExhausted=true;const ax=i.axis||0,ay=i.aimY||0;if(ax*p.face<-.15)p.retreatAim=true;else if(ax*p.face>.15||Math.hypot(ax,ay)<.12)p.retreatAim=false;if(i.aimX!==undefined||Math.hypot(ax,ay)>.15&&(!p.retreatAim||Math.abs(ay)>.12))p.shieldAngle=Math.atan2(i.aimX===undefined&&p.retreatAim?-ay:ay,p.face*(i.aimX??Math.abs(ax)));}else{p.guardExhausted=false;p.retreatAim=false;p.shieldAngle=p.face===1?0:Math.PI}p.block=p.guardHeld&&!p.guardExhausted&&p.st>5&&!p.attack;if(p.guardHeld){p.charging=false;p.charge=0}const bowHeld=p.role==='archer'&&!p.guardHeld&&(i.hit||p.charging);if(bowHeld&&!p.bowLocked){p.bowFace=p.face;p.bowLocked=true;p.bowRetreat=false}if(bowHeld)p.face=p.bowFace;else p.bowLocked=false;const d=bowHeld?((i.axis||0)*p.face<-.025?i.axis:0):p.guardHeld?(Math.abs(i.axis||0)>.08?i.axis:0):i.axis||0;p.bodyMove=d;p.land=Math.max(0,p.land-dt);const backstep=!p.guardHeld&&(i.aimY||0)<(p.backstep?-.055:-.10)&&d*p.face<-.025;p.backstep=backstep;if(p.bot&&p.role==='archer')updateArcherFacing(p,i,d,backstep,bowHeld);else if(Math.abs(d)>.08&&!p.attack&&!p.guardHeld&&!backstep&&!bowHeld){const wanted=Math.sign(d);if(p.bot&&(p.role==='spearman'||p.unit==='cavalry'&&!p.mounted||p.team!==undefined&&p.unit==='knight')){const knight=p.unit==='knight';if(wanted===p.face){p.turnCandidate=0;p.turnSince=battleTick}else{if(p.turnCandidate!==wanted){p.turnCandidate=wanted;p.turnSince=battleTick}if(!p.charging&&battleTick-(p.turnSince||0)>=(knight?4:6)&&battleTick-(p.lastTurn||-100)>=(knight?10:12)){p.face=wanted;p.lastTurn=battleTick;p.turnCandidate=0}}}else p.face=wanted;}else if(!p.charging){p.turnCandidate=0;}let target=(p.down>0?0:p.stagger>.08&&p.grounded?(p.staggerDir||0)*Math.min(1,p.stagger*2):d)*(p.mounted?(p.guardHeld?220:p.charging||p.attack?430:560):(p.guardHeld?(d*p.face>0?(p.unit==='knight'?148:115):85):backstep?125:p.attack?(p.attack>p.attackTotal-p.windup?70:p.attack>p.attackTotal-p.windup-p.swing?160:95):bowHeld?145:p.charging?120:p.role==='archer'?335:p.role==='spearman'?305:p.role==='axeman'?250:290))*(p.crouch?.38:1)*(p.land>0?.65:1)*(p.stagger>.08?.65:1)*((p.impact||0)>.12?(p.impactGuard?.45:.12):1),acc=p.mounted?480:!p.grounded?480:p.attack?(p.impactGuard?1050:680):Math.abs(d)<.05?1480:Math.sign(d)!==Math.sign(p.vx)?880:1060;if(p.attack&&!p.down&&!p.block&&p.role!=='archer'&&!i.gateStrike&&(p.impact||0)<.12){
  target+=p.face*strikeDrive(p,p.attackTotal-p.attack)*(p.grounded?1:.35)*(p.crouch?.42:1);
 }
-const delta=target-p.vx;p.vx+=Math.sign(delta)*Math.min(Math.abs(delta),acc*dt);p.knock*=Math.exp(-(!p.grounded?1.8:p.impactGuard?8:4.8)*dt);const wasGround=p.grounded,oldX=p.x,oldFloor=floorAt(oldX);if(i.jump&&!p.jumpHeld&&wasGround&&!p.crouch&&!p.climbing&&!p.guardHeld&&!bowHeld){p.vy=440+Math.min(55,Math.abs(p.vx)*.18);p.grounded=false}p.jumpHeld=!!i.jump;const travel=(p.vx+p.knock)*dt,steps=Math.max(1,Math.ceil(Math.abs(travel)/5));p.climbing=false;for(let k=0;k<steps;k++){const nx=Math.max(25,Math.min(W-25,p.x+travel/steps)),nf=floorAt(nx),cf=floorAt(p.x);if(nf>p.y+Math.max(5,p.vy*dt)){if(!p.crouch&&!p.guardHeld&&!bowHeld&&Math.abs(d)>.15&&Math.abs(p.knock)<100){p.climbing=true;p.y=Math.min(nf,p.y+145*dt);p.vy=0}else{p.vx=0;p.knock*=-.18}break}p.x=gateLimit(p,nx);if(p.grounded&&p.vy<=0&&Math.abs(nf-cf)<6)p.y=nf;else if(nf<p.y-1)p.grounded=false}const floor=floorAt(p.x);if(!p.climbing){p.vy-=1350*dt;p.y+=p.vy*dt;if(p.y<=floor){const impact=-p.vy;p.y=floor;if(!wasGround||impact>100){p.land=Math.min(.28,.08+impact/1800);if(p.impactBounce>0&&impact>110){p.vy=impact*(p.impactGuard?.15:.38);p.impactBounce--;p.knock*=.65}else{p.vy=0;p.impactBounce=0}}else p.vy=0}}p.grounded=!p.climbing&&p.y<=floor+.001&&p.vy<=0;if(p.mounted&&p.horse){Object.assign(p.horse,{x:p.x,y:p.y,vx:p.vx,face:p.face})}p.phase+=p.vx*dt/19;p.st=Math.min(100,Math.max(0,p.st+(p.block?-(p.role==='archer'?18:p.role==='spearman'?12:8):20)*dt));if(p.role==='archer'){if(i.hit&&!p.guardHeld&&!p.attack&&p.st>=10){p.charging=true;p.charge=Math.min(1.2,p.charge+dt);const ax=i.axis||0,ay=i.aimY||0;if(ax*p.face<-.16)p.bowRetreat=true;else if(ax*p.face>.16)p.bowRetreat=false;if(i.aimX!==undefined||Math.hypot(ax,ay)>.20&&(!p.bowRetreat||Math.abs(ay)>.16)){const target=Math.atan2(i.aimX===undefined&&p.bowRetreat?-ay:ay,i.aimX??Math.abs(ax));if(Math.abs(target-(p.bowAim||0))>.035)p.bowAim=target}}else if(p.charging){const power=Math.min(1,p.charge/1.2),angle=p.bowAim||0,v=650+power*650;p.charging=false;p.charge=0;p.st=Math.max(0,p.st-10);p.attack=p.attackTotal=.42;arrows.push({id:randomUUID(),owner:p.id,team:p.team,x:p.x+p.face*Math.cos(angle)*26,y:p.y+(p.mounted?103:p.crouch?24:45)+Math.sin(angle)*26,vx:p.face*Math.cos(angle)*v,vy:Math.sin(angle)*v,damage:12+Math.round(power*24),honor:p.honor||0,life:3})}}else{if(i.hit&&!p.attack&&!p.guardHeld&&p.st>=12){p.charging=true;p.charge=Math.min(1.1,p.charge+dt);if(p.role==='spearman'||p.unit==='cavalry')p.spearAim=Math.max(-.65,Math.min(.65,(i.aimY||0)*(i.aimX===undefined&&(i.axis||0)*p.face<0?-1:1)))}else if(p.charging){const held=p.charge;p.charging=false;p.charge=0;if(!p.guardHeld&&!p.attack){const tier=held<.23?0:held<.8?1:2;const cost=(p.role==='axeman'?[18,29,43]:[12,23,38])[tier];if(p.st>=cost){p.st-=cost;p.power=tier;p.windup=(p.role==='axeman'?[.18,.25,.34]:[.055,.09,.13])[tier];p.swing=(p.role==='axeman'?[.19,.25,.32]:[.12,.18,.24])[tier];p.attackTotal=p.windup+p.swing+(p.role==='axeman'?[.32,.48,.72]:[.14,.29,.55])[tier];p.attack=p.attackTotal;p.struck=false;p.hitIds=[]}}}if(p.attack>0){const elapsed=p.attackTotal-p.attack;if(elapsed>=p.windup&&elapsed<=p.windup+p.swing+dt){if(!p.struck){p.struck=true;p.hitIds=p.hitIds||[];p.knock+=p.face*[16,32,56][p.power]*(p.grounded?1:.4)}const contacts=weaponContacts(p,elapsed);for(const q of players.values()){if(q===p||q.team!==undefined&&q.team===p.team||(q.team===undefined)!==(p.team===undefined)||q.dead||q.inv||!q.chosen||Math.abs(q.x-p.x)>290||Math.abs(q.y-p.y)>210||p.hitIds.includes(q.id))continue;if(q.role!=='archer'&&q.attack>0&&Math.abs(q.x-p.x)<290){const qe=q.attackTotal-q.attack;if(qe>=q.windup-dt&&qe<=q.windup+q.swing){const other=weaponContacts(q,qe),contact=contacts.find(c=>other.some(o=>Math.abs(c.x-o.x)<8&&Math.abs(c.y-o.y)<8));if(contact){clash(p,q,contact);if(p.power<=q.power)break;continue}}}const sx=q.x+Math.cos(q.shieldAngle)*25,sy=q.y+(q.crouch?22:43)+Math.sin(q.shieldAngle)*25;const guard=q.block&&!q.shieldBroken&&(p.x-q.x)*q.face>=0&&contacts.some(c=>Math.hypot(c.x-sx,c.y-sy)<(q.role==='archer'?10:q.role==='spearman'?15:22));const body=contacts.find(c=>Math.abs(c.x-q.x)<(q.unit==='dragon'?36:15)&&c.y>q.y+4&&c.y<q.y+(q.mounted?136:q.down>.35?25:q.crouch?52:78));if(!guard&&!body)continue;p.hitIds.push(q.id);q.hitZone=guard?'shield':body.y-q.y>(q.crouch?36:58)?'head':body.y-q.y<29?'legs':'torso';const damage=(guard?(q.role==='archer'?[8,19,35]:q.role==='spearman'?[5,12,24]:(p.role==='axeman'?[5,12,22]:[1,4,9]))[p.power]:((p.role==='spearman'||p.unit==='cavalry'&&!p.mounted)?(Math.abs(q.x-p.x)<65?[7,12,19]:[14,28,40]):p.role==='axeman'?[18,34,54]:[12,26,46])[p.power]+mountedStrikeBonus(p,guard));
+const delta=target-p.vx;p.vx+=Math.sign(delta)*Math.min(Math.abs(delta),acc*dt);p.knock*=Math.exp(-(!p.grounded?1.8:p.impactGuard?8:4.8)*dt);const wasGround=p.grounded,oldX=p.x,oldFloor=floorAt(oldX);if(i.jump&&!p.jumpHeld&&wasGround&&!p.crouch&&!p.climbing&&!p.guardHeld&&!bowHeld){p.vy=440+Math.min(55,Math.abs(p.vx)*.18);p.grounded=false}p.jumpHeld=!!i.jump;const travel=(p.vx+p.knock)*dt,steps=Math.max(1,Math.ceil(Math.abs(travel)/5));p.climbing=false;for(let k=0;k<steps;k++){const nx=Math.max(25,Math.min(W-25,p.x+travel/steps)),nf=floorAt(nx),cf=floorAt(p.x);if(nf>p.y+Math.max(5,p.vy*dt)){if(!p.crouch&&!p.guardHeld&&!bowHeld&&Math.abs(d)>.15&&Math.abs(p.knock)<100){p.climbing=true;p.y=Math.min(nf,p.y+145*dt);p.vy=0}else{p.vx=0;p.knock*=-.18}break}p.x=gateLimit(p,nx);if(p.grounded&&p.vy<=0&&Math.abs(nf-cf)<6)p.y=nf;else if(nf<p.y-1)p.grounded=false}const floor=floorAt(p.x);if(!p.climbing){p.vy-=1350*dt;p.y+=p.vy*dt;if(p.y<=floor){const impact=-p.vy;p.y=floor;if(!wasGround||impact>100){p.land=Math.min(.28,.08+impact/1800);if(p.impactBounce>0&&impact>110){p.vy=impact*(p.impactGuard?.15:.38);p.impactBounce--;p.knock*=.65}else{p.vy=0;p.impactBounce=0}}else p.vy=0}}p.grounded=!p.climbing&&p.y<=floor+.001&&p.vy<=0;if(p.mounted&&p.horse){Object.assign(p.horse,{x:p.x,y:p.y,vx:p.vx,face:p.face})}p.phase+=p.vx*dt/19;p.st=Math.min(100,Math.max(0,p.st+(p.block?-(p.role==='archer'?18:p.role==='spearman'?12:8):20)*dt));if(p.role==='archer'){if(i.hit&&!p.guardHeld&&!p.attack&&p.st>=10){p.charging=true;p.charge=Math.min(1.2,p.charge+dt);const ax=i.axis||0,ay=i.aimY||0;if(ax*p.face<-.16)p.bowRetreat=true;else if(ax*p.face>.16)p.bowRetreat=false;if(i.aimX!==undefined||Math.hypot(ax,ay)>.20&&(!p.bowRetreat||Math.abs(ay)>.16)){const target=Math.atan2(i.aimX===undefined&&p.bowRetreat?-ay:ay,i.aimX??Math.abs(ax));if(Math.abs(target-(p.bowAim||0))>.035)p.bowAim=target}}else if(p.charging){const power=Math.min(1,p.charge/1.2),angle=p.bowAim||0,v=650+power*650;p.charging=false;p.charge=0;p.st=Math.max(0,p.st-10);p.attack=p.attackTotal=.42;arrows.push({id:randomUUID(),owner:p.id,team:p.team,x:p.x+p.face*Math.cos(angle)*26,y:p.y+(p.mounted?103:p.crouch?24:45)+Math.sin(angle)*26,vx:p.face*Math.cos(angle)*v,vy:Math.sin(angle)*v,damage:12+Math.round(power*24),honor:p.honor||0,life:3})}}else{if(i.hit&&!p.attack&&!p.guardHeld&&p.st>=12){p.charging=true;p.charge=Math.min(1.1,p.charge+dt);if(p.role==='spearman'||p.unit==='cavalry')p.spearAim=Math.max(-.65,Math.min(.65,(i.aimY||0)*(i.aimX===undefined&&(i.axis||0)*p.face<0?-1:1)))}else if(p.charging){const held=p.charge;p.charging=false;p.charge=0;if(!p.guardHeld&&!p.attack){const tier=held<.23?0:held<.8?1:2;const cost=(p.role==='axeman'?[18,29,43]:[12,23,38])[tier];if(p.st>=cost){p.st-=cost;p.power=tier;p.windup=(p.role==='axeman'?[.18,.25,.34]:[.055,.09,.13])[tier];p.swing=(p.role==='axeman'?[.19,.25,.32]:[.12,.18,.24])[tier];p.attackTotal=p.windup+p.swing+(p.role==='axeman'?[.32,.48,.72]:[.14,.29,.55])[tier];p.attack=p.attackTotal;p.struck=false;p.hitIds=[]}}}if(p.attack>0){const elapsed=p.attackTotal-p.attack;if(elapsed>=p.windup&&elapsed<=p.windup+p.swing+dt){if(!p.struck){p.struck=true;p.hitIds=p.hitIds||[];p.knock+=p.face*[16,32,56][p.power]*(p.grounded?1:.4)}const contacts=weaponContacts(p,elapsed);for(const q of players.values()){if(q===p||q.team!==undefined&&q.team===p.team||(q.team===undefined)!==(p.team===undefined)||q.dead||q.inv||!q.chosen||Math.abs(q.x-p.x)>290||Math.abs(q.y-p.y)>210||p.hitIds.includes(q.id))continue;if(q.role!=='archer'&&q.attack>0&&Math.abs(q.x-p.x)<290){const qe=q.attackTotal-q.attack;if(qe>=q.windup-dt&&qe<=q.windup+q.swing){const other=weaponContacts(q,qe),contact=contacts.find(c=>other.some(o=>Math.abs(c.x-o.x)<8&&Math.abs(c.y-o.y)<8));if(contact){clash(p,q,contact);if(p.power<=q.power)break;continue}}}const sx=q.x+Math.cos(q.shieldAngle)*25,sy=q.y+(q.crouch?22:43)+Math.sin(q.shieldAngle)*25;const guard=q.block&&!q.shieldBroken&&(p.x-q.x)*q.face>=0&&contacts.some(c=>Math.hypot(c.x-sx,c.y-sy)<(q.role==='archer'?10:q.role==='spearman'?15:22));const body=contacts.find(c=>Math.abs(c.x-q.x)<(q.unit==='giant'?33:q.unit==='dragon'?36:15)&&c.y>q.y+4&&c.y<q.y+(q.unit==='giant'?175:q.mounted?136:q.down>.35?25:q.crouch?52:78));if(!guard&&!body)continue;p.hitIds.push(q.id);q.hitZone=guard?'shield':body.y-q.y>(q.crouch?36:58)?'head':body.y-q.y<29?'legs':'torso';const damage=(guard?(q.role==='archer'?[8,19,35]:q.role==='spearman'?[5,12,24]:(p.role==='axeman'?[5,12,22]:[1,4,9]))[p.power]:((p.role==='spearman'||p.unit==='cavalry'&&!p.mounted)?(Math.abs(q.x-p.x)<65?[7,12,19]:[14,28,40]):p.role==='axeman'?[18,34,54]:[12,26,46])[p.power]+mountedStrikeBonus(p,guard));
 const strike=weaponDamage(damage,p.honor,!guard);
 applyDamage(q,strike.damage,body?.x??(q.x-p.face*5),body?.y??(q.y+(q.crouch?24:43)),p.face,guard,strike.critical,p);
 const runningTransfer=Math.max(0,p.vx*p.face)*[.10,.16,.22][p.power];
