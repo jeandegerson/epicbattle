@@ -12,7 +12,7 @@ function game(){
    if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
    return require(mod.startsWith('./')?path.join(root,mod):mod);
   }});
- vm.runInContext(read('server.js')+'\ncriticalRoll=takeRoll;globalThis.api={players,wounds,spawn,weaponDamage,awardDefeat,resolveArrowImpact,wirePlayer,resetConquest,outposts};',ctx);
+ vm.runInContext(read('server.js')+'\ncriticalRoll=takeRoll;globalThis.api={players,commanders,wounds,spawn,weaponDamage,awardDefeat,resolveArrowImpact,wirePlayer,resetConquest,outposts};',ctx);
  return {...ctx.api,setRoll(v){roll=v},rollCount:()=>rolls};
 }
 test('only clean contacts may crit, with six percent odds and a capped damage bonus',()=>{
@@ -82,4 +82,29 @@ test('a critical wound paints more ink even on a nearly dead target and plays on
  draw.recordWounds([{...hit,id:2,critical:true},{...hit,id:2,critical:true}]);
  assert.ok(draw.redInk.length-n>n*2);
  assert.deepEqual(ctx.tones,['critical']);
+});
+test('Conquest pays thirty gold plus ten per defeated enemy star, once to the right side',()=>{
+ const a=game(),red={team:0,gold:0},blue={team:1,gold:0};
+ a.commanders.set('red',red);a.commanders.set('blue',blue);
+ for(const [honor,expected] of [[undefined,30],[1,40],[2,50],[3,60]]){
+  const unit={team:1,honor},start=red.gold;
+  a.awardDefeat(unit,{team:0},0);
+  a.awardDefeat(unit,{team:0},0);
+  assert.equal(red.gold-start,expected);
+  assert.equal(blue.gold,0);
+ }
+ a.awardDefeat({honor:3},{},undefined);
+ assert.equal(red.gold,180);
+ assert.equal(blue.gold,0);
+});
+test('gilt honor marks keep the same horizontal center as new stars stack upward',()=>{
+ const html=read('index.html'),centers=[];
+ const paint=vm.runInNewContext(html.slice(html.indexOf('function drawHonorStars'),html.indexOf('function folioGarrison'))+'\ndrawHonorStars',{
+  g:{save(){},restore(){},translate(){},scale(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},stroke(){},
+   fillRect(x,y,w,h){centers.push([x+w/2,y+h/2])}}
+ });
+ for(let n=1;n<=3;n++){
+  centers.length=0;paint(n,100,200);
+  assert.deepEqual(centers,[[0,0],[0,-13],[0,-26]].slice(0,n));
+ }
 });
