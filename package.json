@@ -1,6 +1,6 @@
 {
   "name": "epicbattle",
-  "version": "0.1.99",
+  "version": "0.2.31",
   "private": true,
   "scripts": {
     "start": "node server.js",
