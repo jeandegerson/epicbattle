@@ -357,8 +357,68 @@ function mountedFormation(p,allies,nearest,dir,m,tick){
  }
  return {position:line.x+dir*95,speed:ahead>195?.63:.46};
 }
+// Read the nearest active threat and the whole roster. A token archer in a
+// mixed army is not an archer rush, and fresh spear screens cancel the charge.
+function archerPressure(enemies,anchor,dir){
+ const army=enemies.filter(q=>!q.dead&&q.chosen!==false&&q.unit!==undefined);
+ const near=army.filter(q=>Math.abs(q.x-anchor)<1030);
+ const pool=near.length>=4?near:army;
+ const bows=pool.filter(q=>q.role==='archer');
+ const spears=pool.filter(q=>q.role==='spearman'&&!q.down&&!q.moraleRetreat);
+ const close=bows.some(q=>Math.abs(q.x-anchor)<660);
+ const screened=spears.length>=2&&spears.some(s=>bows.some(a=>(a.x-s.x)*dir>-45&&Math.abs(a.x-s.x)<230));
+ return {bows,close,screened,heavy:bows.length>=3&&bows.length/pool.length>=.60};
+}
+function antiBowRecruit(own,enemies,home,gold){
+ const dir=home.door<1000?1:-1,field=own.filter(q=>!q.down&&!q.moraleRetreat);
+ const front=field.reduce((x,p)=>p.x*dir>x*dir?p.x:x,home.door);
+ const threat=archerPressure(enemies,front,dir);
+ if(!threat.heavy||threat.screened)return undefined;
+ const shields=field.filter(q=>q.unit==='knight'&&!q.shieldBroken&&q.hp>35).length;
+ const riders=field.filter(q=>q.unit==='cavalry'&&q.mounted&&q.hp>26).length;
+ const n=threat.bows.length;
+ const maxRiders=Math.min(4,Math.max(1,Math.ceil(n/4)));
+ const minShields=Math.min(7,2+Math.floor(n/3));
+ const afford=r=>gold>=RECRUIT_COSTS[r];
+ const urgent=threat.bows.some(q=>Math.abs(q.x-home.door)<650);
+ // Buy cheap cover without waiting for a champion. A cavalry priority
+ // only applies to live horses, not lancers who were already dismounted.
+ if(shields<2&&afford('knight'))return 'knight';
+ if(riders<maxRiders&&afford('cavalry'))return 'cavalry';
+ if(shields<minShields&&(shields<3||riders>0||urgent)&&afford('knight'))return 'knight';
+ if(!urgent&&shields>=3&&riders<maxRiders&&gold>=48)return null;
+ if(shields>=3&&riders>=Math.min(2,maxRiders)&&n>=7&&!own.some(p=>p.unit==='wizard')&&afford('wizard'))return 'wizard';
+ if(shields>=4&&riders>0&&!own.some(p=>p.unit==='standard')&&afford('standard'))return 'standard';
+ if(shields<minShields+2&&afford('knight'))return 'knight';
+ // Keep enough resources to replace lost horses instead of mirroring bow spam.
+ if(!urgent&&riders<maxRiders)return null;
+ return undefined;
+}
+function addBowOrders(plan,team,allies,enemies,castles){
+ const dir=team===0?1:-1,home=castles[team],away=castles[1-team];
+ const ready=allies.filter(p=>!p.down&&!p.moraleRetreat&&!p.wizardCaught);
+ const front=ready.reduce((x,p)=>p.x*dir>x*dir?p.x:x,home.door);
+ const threat=archerPressure(enemies,front,dir);
+ if(!threat.heavy||threat.screened||!threat.close||plan.stage==='occupy')return plan;
+ const marchers=ready.filter(p=>p.unit==='knight'&&!p.shieldBroken);
+ const candidates=threat.bows.filter(q=>![home,away].some(c=>c.gate>0&&(front-c.door)*(q.x-c.door)<0));
+ if(!candidates.length)return plan;
+ for(const p of ready){
+  if(p.unit!=='knight'&&!(p.unit==='cavalry'&&p.mounted))continue;
+  const target=candidates.reduce((best,q)=>!best||Math.abs(q.x-p.x)<Math.abs(best.x-p.x)?q:best,null);
+  if(Math.abs(target.x-p.x)>700||![home,away].every(c=>c.gate<=0||(p.x-c.door)*(target.x-c.door)>=0))continue;
+  const heading=Math.sign(target.x-p.x)||dir;
+  const supporting=marchers.some(q=>q!==p&&Math.abs(q.x-p.x)<310&&(q.x-p.x)*heading>-220)||
+   ready.some(q=>q!==p&&q.unit==='cavalry'&&q.mounted&&Math.abs(q.x-p.x)<225);
+  if(p.mounted&&!supporting&&Math.abs(target.x-p.x)>230)continue;
+  const order=plan.orders.get(p.id)||{};
+  plan.orders.set(p.id,{...order,target:target.id,bowRush:true});
+ }
+ return plan;
+}
 function chooseRecruit(own,enemies,home,gold,profile,tick,history={}){
  if(own.length>=ARMY_CAP)return null;
+ const bowCounter=antiBowRecruit(own,enemies,home,gold);if(bowCounter!==undefined)return bowCounter;
  const roles=Object.keys(RECRUIT_COSTS),count=(list,role)=>list.filter(p=>p.unit===role).length;
  const local=enemies.filter(p=>Math.abs(p.x-home.door)<650);
  const threat=Object.fromEntries(roles.map(role=>[role,count(enemies,role)+.65*count(local,role)+.45*(history[role]||0)]));
@@ -392,7 +452,7 @@ function chooseRecruit(own,enemies,home,gold,profile,tick,history={}){
  if(a>.55&&best==='cavalry'&&own.length>=2&&gold<RECRUIT_COSTS.cavalry&&!urgent)return null;
  return affordable||null;
 }
-module.exports={planSquad,chooseRecruit,mountedFormation,RECRUIT_COSTS,ARMY_CAP};
+module.exports={planSquad,chooseRecruit,mountedFormation,addBowOrders,RECRUIT_COSTS,ARMY_CAP};
 
 return module.exports})(), nameModule=(()=>{const module={exports:{}};
 (function(factory){
@@ -448,7 +508,7 @@ self.onmessage=({data:m})=>{
 };
 const {clean:cleanDisplayName,rejected:blockedDisplayName}=require('./name-policy');
 const {PROFILES,createMind,decide,incomingArrow,arrowGuardAim}=require('./bot-ai');
-const {planSquad,chooseRecruit,mountedFormation,RECRUIT_COSTS:costs,ARMY_CAP}=require('./squad-ai');
+const {planSquad,chooseRecruit,mountedFormation,addBowOrders,RECRUIT_COSTS:costs,ARMY_CAP}=require('./squad-ai');
 const squadPlans=[null,null];
 let nextSquadTick=0;
 const players=new Map(), arrows=[], W=4800;const terrain=[[0,58],[360,58],[465,58],[535,65],[626,84],[719,120],[795,132],[874,124],[944,97],[1030,65],[1085,48],[1225,48],[1305,57],[1360,82],[1415,99],[1555,99],[1645,129],[1740,159],[1780,177],[1920,177],[1960,181],[2045,161],[2125,127],[2220,84],[2295,62],[2385,58],[2455,64],[2545,62],[2625,85],[2700,112],[2795,146],[2880,175],[3020,175],[3090,145],[3160,116],[3245,99],[3385,99],[3450,81],[3540,54],[3575,49],[3715,49],[3735,55],[3830,96],[3900,126],[3990,137],[4090,120],[4175,92],[4260,62],[4335,58],[4440,58],[4800,58]];const floorIndex=new Uint8Array(W+1);
@@ -501,8 +561,8 @@ function wirePlayer(p){
 }
 const dt=1/30;
 const commanders=new Map();const cpuKey={};let victory=null;const castles=[{x:100,door:360,gate:360,capture:0,occupants:0},{x:4700,door:4440,gate:360,capture:0,occupants:0}];function commanderName(raw){return cleanDisplayName(raw)}
-function conquestJoin(ws,p,m){const name=commanderName(m.name);if(!name||blockedDisplayName(name)){const error=name?'Choose a different commander name.':'Commander name required';ws.send(JSON.stringify({error}));ws.close(1008,error);return}if(commanders.size>=2||(m.mode==='conquest-cpu'&&commanders.size)){ws.send(JSON.stringify({error:'Conquest is full'}));ws.close();return}const team=commanders.size===0?0:1-[...commanders.values()][0].team;players.delete(ws);commanders.set(ws,{team,name,gold:240,order:'advance',next:0});if(m.mode==='conquest-cpu')commanders.set(cpuKey,{team:1,name:'Computer',gold:240,order:'advance',next:0,cpu:true,think:0});ws.send(JSON.stringify({conquest:true,team,cpu:commanders.has(cpuKey),recruits:{costs,cap:ARMY_CAP}}));}function recruit(c,role){if(victory!==null||commanders.size<2||!Object.hasOwn(costs,role)||c.gold<costs[role]||[...players.values()].filter(p=>p.team===c.team&&!p.dead).length>=ARMY_CAP)return;if((role==='dragon'||role==='giant'||role==='wizard')&&[...players.values()].some(p=>p.team===c.team&&p.unit===role&&!p.dead))return;c.gold-=costs[role];const p={id:randomUUID(),name:role,role:role==='cavalry'?'knight':role,unit:role,team:c.team,deployedAt:battleTick,bot:true,chosen:true,kills:0};spawn(p);if(role==='giant'){p.giantPhase='walk';p.giantAge=0}if(role==='dragon'){p.dragonMode='walk';p.dragonAge=0;p.dragonOpen=.23;}p.x=c.team===0?390:4410;p.y=floorAt(p.x);p.face=c.team===0?1:-1;if(role==='cavalry'){const horse={id:randomUUID(),team:c.team,x:p.x,y:p.y,vx:0,face:p.face,hp:160,rider:p.id};horses.push(horse);p.horse=horse;p.mounted=true}players.set(p,p);minds.set(p.id,createMind());}function cpuCommand(){const c=commanders.get(cpuKey);if(!c||battleTick<(c.think||0))return;c.think=battleTick+30+Math.floor(Math.random()*45);const own=[...players.values()].filter(p=>p.team===1&&!p.dead),enemy=[...players.values()].filter(p=>p.team===0&&!p.dead);c.enemyHistory??={};for(const role of Object.keys(costs))c.enemyHistory[role]=(c.enemyHistory[role]||0)*.85+enemy.filter(p=>p.unit===role).length*.15;
-const squad=squadPlans[1],role=chooseRecruit(own,enemy,castles[1],c.gold,.63,battleTick,c.enemyHistory);
+function conquestJoin(ws,p,m){const name=commanderName(m.name);if(!name||blockedDisplayName(name)){const error=name?'Choose a different commander name.':'Commander name required';ws.send(JSON.stringify({error}));ws.close(1008,error);return}if(commanders.size>=2||(m.mode==='conquest-cpu'&&commanders.size)){ws.send(JSON.stringify({error:'Conquest is full'}));ws.close();return}const team=commanders.size===0?0:1-[...commanders.values()][0].team;players.delete(ws);commanders.set(ws,{team,name,gold:240,order:'advance',next:0});if(m.mode==='conquest-cpu')commanders.set(cpuKey,{team:1,name:'Computer',gold:240,order:'advance',next:0,cpu:true,think:0});ws.send(JSON.stringify({conquest:true,team,cpu:commanders.has(cpuKey),recruits:{costs,cap:ARMY_CAP}}));}function recruit(c,role){if(victory!==null||commanders.size<2||!Object.hasOwn(costs,role)||c.gold<costs[role]||[...players.values()].filter(p=>p.team===c.team&&!p.dead).length>=ARMY_CAP)return;if((role==='dragon'||role==='giant'||role==='wizard')&&[...players.values()].some(p=>p.team===c.team&&p.unit===role&&!p.dead))return;c.gold-=costs[role];const p={id:randomUUID(),name:role,role:role==='cavalry'?'knight':role,unit:role,team:c.team,deployedAt:battleTick,bot:true,chosen:true,kills:0};spawn(p);if(role==='giant'){p.giantPhase='walk';p.giantAge=0}if(role==='dragon'){p.dragonMode='walk';p.dragonAge=0;p.dragonOpen=.23;}p.x=c.team===0?390:4410;p.y=floorAt(p.x);p.face=c.team===0?1:-1;if(role==='cavalry'){const horse={id:randomUUID(),team:c.team,x:p.x,y:p.y,vx:0,face:p.face,hp:160,rider:p.id};horses.push(horse);p.horse=horse;p.mounted=true}players.set(p,p);minds.set(p.id,createMind());}function cpuCommand(){const c=commanders.get(cpuKey);if(!c||battleTick<(c.think||0))return;const team=c.team;const own=[...players.values()].filter(p=>p.team===team&&!p.dead),enemy=[...players.values()].filter(p=>p.team===1-team&&!p.dead);c.think=battleTick+(own.length<3?15:28)+Math.floor(Math.random()*(own.length<3?9:29));c.enemyHistory??={};for(const role of Object.keys(costs))c.enemyHistory[role]=(c.enemyHistory[role]||0)*.85+enemy.filter(p=>p.unit===role).length*.15;
+const squad=squadPlans[team],role=chooseRecruit(own,enemy,castles[team],c.gold,.63,battleTick,c.enemyHistory);
 c.order=squad?.stage||'press';if(role&&c.gold>=costs[role])recruit(c,role);
 }function reward(team,amount){if(team===undefined)return;const c=[...commanders.values()].find(c=>c.team===team);if(c)c.gold+=amount}function gateLimit(p,x){if(p.team===undefined)return x;const c=castles[1-p.team];if(c.gate<=0)return x;return p.team===0?Math.min(x,c.door-18):Math.max(x,c.door+18)}
 const OUTPOST_HP=280,OUTPOST_PRIZE=150,GOLD_PER_SECOND=2;
@@ -838,7 +898,8 @@ function armyDecision(p,allies,enemies,shots,m,squad){
  const nearest=enemies.reduce((best,q)=>q.unit==='dragon'&&q.y-p.y>80&&!archer?best:!best||Math.abs(q.x-p.x)<Math.abs(best.x-p.x)?q:best,null),gap=nearest?Math.abs(nearest.x-p.x):Infinity;
  if(shots.length||m.missileReaction){
   const reaction=reactToMissile(p,shots,m,nearest);
-  if(reaction)return reaction;
+  if(reaction)return order?.bowRush&&reaction.block?
+   {...reaction,axis:p.face*(p.mounted?.96:.88),pass:true}:reaction;
  }
  const tactical=()=>{if(archer&&nearest&&gap<65&&Math.abs(nearest.y-p.y)<65&&!p.attack){p.charging=false;p.charge=0;return {axis:(Math.sign(p.x-nearest.x)||-dir)*.9};}const action=decide(p.unit==='cavalry'&&!p.mounted?{...p,role:'spearman'}:p,enemies,shots,m,dt,floorAt,W,order?.target);if(p.role==='axeman'&&action.block){action.block=false;action.hit=false;action.axis=-p.face*.45;}return action;};
  const march=(target,speed=.46)=>{const dx=target-p.x,axis=archer?archerMarchAxis(p,m,target,speed):Math.abs(dx)<18?0:Math.sign(dx)*Math.min(speed,Math.max(.19,Math.abs(dx)/110));return {axis,jump:!!axis&&p.grounded&&floorAt(p.x+Math.sign(axis)*24)>p.y+20}};
@@ -928,7 +989,14 @@ function armyDecision(p,allies,enemies,shots,m,squad){
   const approach=march(castle.door-dir*Math.max(27,reach-33),p.mounted?.53:.56);
   return inQueue?{...approach,pass:true}:approach;
  }
- const formation=mountedFormation(p,allies,nearest,dir,m,battleTick);
+ // The screen closes instead of freezing at arrow range. Mounted units
+ // still use the real charge, braced spears, shields and stamina systems.
+ const bow=order?.bowRush&&enemies.find(q=>q.id===order.target);
+ const clearBow=bow&&!p.attack&&!p.charging&&!p.down&&
+  !enemies.some(q=>q.role!=='archer'&&q.unit!=='dragon'&&q!==bow&&Math.abs(q.x-p.x)<155);
+ if(clearBow&&!p.mounted&&gap>69&&Math.abs(bow.x-p.x)>75)
+  return {...march(bow.x,.96),pass:true};
+ const formation=clearBow?null:mountedFormation(p,allies,nearest,dir,m,battleTick);
  if(formation){m.rideMode=null;return march(formation.position,formation.speed);}
  const homeDepth=-dir*(p.x-home.door),inHome=home.gate<=0&&homeDepth>=-35&&homeDepth<=340;
  if((siege&&castle.gate<=0||inHome)&&nearest&&(gap<(archer?490:p.role==='spearman'?245:205)||p.attack||p.charging)){
@@ -1776,7 +1844,10 @@ function tickBots(){
  const solo=contenders.filter(p=>p.team===undefined),soloShots=arrows.filter(a=>a.team===undefined);
  if(commanders.size===2&&battleTick>=nextSquadTick){
   nextSquadTick=battleTick+7;
-  for(const t of [0,1])squadPlans[t]=planSquad(t,field[t],field[1-t],castles[t],castles[1-t],battleTick,squadPlans[t]);
+  for(const t of [0,1]){
+   const plan=planSquad(t,field[t],field[1-t],castles[t],castles[1-t],battleTick,squadPlans[t]);
+   squadPlans[t]=commanders.get(cpuKey)?.team===t?addBowOrders(plan,t,field[t],field[1-t],castles):plan;
+  }
  }
  for(const p of contenders)if(p.bot){
   p.last=Date.now();
