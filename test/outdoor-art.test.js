@@ -22,11 +22,12 @@ test('active outdoor cuttings fit in the same transparent WebP atlas',()=>{
 
 test('the outdoor renderer handles camera jumps, long sessions and phone aspect ratios',()=>{
  let draws=0,cases=0,depth=0;
- const g=new Proxy({createLinearGradient:()=>({addColorStop(){}}),createPattern:()=>null,
+ const g=new Proxy({createLinearGradient:()=>({addColorStop(){}}),createPattern:()=>null,getTransform:()=>({a:1.16}),
    save(){depth++},restore(){depth--},drawImage(image,...args){
-    assert.equal(args.length,8);
+    assert.ok(args.length===8||args.length===4);
     assert.ok(args.every(Number.isFinite));
-    assert.ok(args[6]>0&&args[7]>0);
+    assert.ok(args.at(-2)>0&&args.at(-1)>0);
+    if(args.length===4)assert.ok(image.width>0&&image.height>0);
     draws++;
    }},{get:(o,k)=>o[k]??(()=>{})});
  const env={g,folioStamp:()=>true,Image:class {naturalWidth=1024},document:{createElement:()=>({getContext:()=>g})},performance:{now:()=>0},folioHash:n=>(Math.sin(n)*.5+.5)};
