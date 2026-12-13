@@ -263,6 +263,23 @@ function armyDecision(p,allies,enemies,shots,m,squad){
  const tactical=()=>decide(p.unit==='cavalry'&&!p.mounted?{...p,role:'spearman'}:p,enemies,shots,m,dt,floorAt,W,order?.target);
  const march=(target,speed=.46)=>{const dx=target-p.x,axis=archer?archerMarchAxis(p,m,target,speed):Math.abs(dx)<18?0:Math.sign(dx)*Math.min(speed,Math.max(.19,Math.abs(dx)/110));return {axis,jump:!!axis&&p.grounded&&floorAt(p.x+Math.sign(axis)*24)>p.y+20}};
  const depth=dir*(p.x-castle.door),siege=depth>-220&&depth<330;const dragon=enemies.filter(q=>q.unit==='dragon'&&Math.abs(q.x-p.x)<600).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];if(archer&&dragon&&Math.abs(dragon.x-p.x)<550){const dx=dragon.x-p.x,dist=Math.abs(dx),d=dist<36||p.charging?p.face:Math.sign(dx)||p.face;if(!p.charging&&p.face!==d)return {axis:d*.4};const v=650+Math.min(1,Math.max(.65,p.charge)/1.2)*650;let t=dist/v;for(let j=0;j<4;j++)t=Math.max(.03,Math.hypot(dx+dragon.vx*t,dragon.y+45-p.y-45+dragon.vy*t+190*t*t)/v);const angle=Math.atan2(dragon.y-p.y+dragon.vy*t+190*t*t,Math.max(15,Math.abs(dx+dragon.vx*t)));return {axis:d*Math.cos(angle),aimY:Math.sin(angle),hit:!p.attack&&p.charge<.85}}if(dragon&&dragon.fire>0&&Math.abs(dragon.x-p.x)<245&&!p.attack&&!p.charging){const courage=m.profile.pressure;if(p.mounted||courage<.75)return march(p.x+(Math.sign(p.x-dragon.x)||-dir)*150,.95);}
+ // Occupation is a strategic objective, not a cavalry charge or formation waypoint.
+ if(castle.gate<=0&&depth>=-260){
+  m.rideMode=null;m.retreating=false;
+  const ordered=allies.filter(q=>q.unit!=='dragon').slice().sort((a,b)=>a.id.localeCompare(b.id));
+  const slot=Math.max(0,ordered.indexOf(p)),targetDepth=85+(slot%7)*28+Math.floor(slot/7)*8;
+  const target=castle.door+dir*targetDepth;
+  if(nearest&&gap<(archer?380:p.mounted?165:145)&&depth>=65&&depth<=265){
+   const action=tactical(),axis=action.axis||0;
+   if((depth<90&&axis*dir<0)||(depth>245&&axis*dir>0))action.axis=0;
+   return {...action,pass:true};
+  }
+  const delta=target-p.x,velocity=p.vx||0;
+  const stopping=velocity*Math.abs(velocity)/(2*(p.mounted?480:850));
+  const error=delta-stopping;
+  if(Math.abs(delta)<16&&Math.abs(velocity)<25)return {axis:0,pass:true};
+  return {axis:Math.abs(error)<10?0:Math.sign(error)*Math.min(p.mounted?.42:.58,Math.max(.12,Math.abs(error)/105)),pass:true};
+ }
  if(order?.recall&&!p.attack&&!p.charging&&gap>145&&Math.abs(order.position-p.x)>26)return march(order.position,p.mounted?1:.86);
  if(siege&&castle.gate>0&&!archer&&depth<0){
   const reach=gateStrikeReach(p),dist=-depth;
