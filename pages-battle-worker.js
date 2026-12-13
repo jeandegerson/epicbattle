@@ -477,7 +477,7 @@ const PUBLIC_STATE=['burn','fire','dragonMode','dragonAge','dragonBeat','dragonO
  'attack','attackTotal','block','bowAim','bowRetreat','charge','charging','clashSeq','clashX','clashY','climbing',
  'crouch','braced','dead','down','downDir','grounded','hitZone','horse','impact','impactDir','impactGuard','impactSeq',
  'impactStrength','inv','land','mounted','power','retreatAim','shieldAngle','spearAim','stagger','staggerDir',
- 'struck','swing','windup','shieldHealth','shieldBroken','bodyArrows','shieldArrows','giantPhase','giantAge','giantReach','giantCarry','giantLine','giantStride','giantFootfall','giantFootX','giantThump','stompX','grabbedBy','hurled'];
+ 'struck','swing','windup','shieldHealth','shieldBroken','bodyArrows','shieldArrows','giantPhase','giantAge','giantReach','giantCarry','giantLine','giantPropHeld','giantStride','giantFootfall','giantFootX','giantThump','stompX','grabbedBy','hurled'];
 const POSITION_KEYS=new Set(['x','y','vx','vy','clashX','clashY','giantStride','giantFootX']);
 function wirePlayer(p){
  const result={};
@@ -681,7 +681,7 @@ function conquestTick(){
   }else castle.capture=0;
  }
 }
-function resetConquest(){squadPlans[0]=squadPlans[1]=null;nextSquadTick=0;for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined)horses.splice(j,1);for(const [k,p] of players)if(p.team!==undefined){players.delete(k);minds.delete(p.id)}for(let j=arrows.length-1;j>=0;j--)if(arrows[j].team!==undefined)arrows.splice(j,1);victory=null;for(const c of castles){c.gate=360;c.capture=0;c.occupants=0;for(const post of c.towers)for(const a of post.archers)clearTowerArcher(a)}for(const t of outposts){t.hp=OUTPOST_HP;t.damaged=0;t.fell=0;for(const a of t.archers)clearTowerArcher(a)}for(const c of commanders.values()){c.gold=240;c.order='advance';c.next=0;c.think=0}}
+function resetConquest(){resetGiantProps();squadPlans[0]=squadPlans[1]=null;nextSquadTick=0;for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined)horses.splice(j,1);for(const [k,p] of players)if(p.team!==undefined){players.delete(k);minds.delete(p.id)}for(let j=arrows.length-1;j>=0;j--)if(arrows[j].team!==undefined)arrows.splice(j,1);victory=null;for(const c of castles){c.gate=360;c.capture=0;c.occupants=0;for(const post of c.towers)for(const a of post.archers)clearTowerArcher(a)}for(const t of outposts){t.hp=OUTPOST_HP;t.damaged=0;t.fell=0;for(const a of t.archers)clearTowerArcher(a)}for(const c of commanders.values()){c.gold=240;c.order='advance';c.next=0;c.think=0}}
 const minds=new Map();
 let nextBotRole=0,nextBotProfile=0,lastLobbySpawn=0;
 const roles=['knight','archer','spearman'];
@@ -1174,6 +1174,97 @@ function dragonTick(p){
 const GIANT_SPEED=84, GIANT_STOMP=.60, GIANT_GRAB=.47, GIANT_RELEASE=1.00;
 const GIANT_STEP_LENGTH=50.5, GIANT_THROW_SPEED=455, GIANT_THROW_GRAVITY=1030;
 const giantFlights=new WeakMap();
+// These are the exact foreground cutouts, not the parallax trees.
+const GIANT_TREES=[[626,118,0],[1170,69,0],[1775,101,1],[2142,117,0],[2612,121,0],[3095,83,1],[3536,115,1],[4054,126,1]];
+const GIANT_ROCKS=[490,890,1320,1600,1940,2390,2780,3150,3405,3690,4260];
+const giantProps=[];
+function resetGiantProps(){
+ giantProps.length=0;
+ const add=(kind,x,h,oak=0,tower=null)=>giantProps.push({id:giantProps.length+1,kind,root:x,x,y:floorAt(x),h,oak,tower,state:'ready'});
+ for(const [x,h,oak] of GIANT_TREES)add('tree',x,h,oak);
+ for(const x of GIANT_ROCKS)add('stone',x,27);
+ for(const t of outposts){add('rubble',t.x-37,36,0,t);add('rubble',t.x+44,32,0,t);}
+}
+function propReady(a){
+ return a.state==='ready'&&(!a.tower||!a.tower.hp&&a.tower.fell>0&&battleTick-(a.tower.fell||0)>=40);
+}
+function giantObjectTarget(p,from=p.x){
+ let best=null,bestDist=Infinity;
+ for(const q of players.values()){
+  const d=(q.x-from)*p.face;
+  if(d<56||d>415||d>=bestDist||!giantFoe(p,q,470,110)||gateLimit(p,q.x)!==q.x)continue;
+  best=q;bestDist=d;
+ }
+ return best;
+}
+function giantObjectNear(p){
+ let best=null,distance=Infinity;
+ for(const a of giantProps){
+  const forward=(a.root-p.x)*p.face,dist=Math.abs(forward);
+  if(forward< -12||forward>91||dist>=distance||Math.abs(floorAt(a.root)-p.y)>41||gateLimit(p,a.root)!==a.root||!propReady(a))continue;
+  best=a;distance=dist;
+ }
+ return best;
+}
+function dropOrThrowProp(p,throwIt){
+ const a=p.giantObject;p.giantObject=null;p.giantPropHeld=undefined;
+ if(!a||a.state!=='held'||a.owner!==p)return;
+ a.state='air';a.turn=0;a.hit=new Set();a.flight=0;a.dir=p.face;
+ if(!throwIt){a.vx=0;a.vy=-35;a.safe=true;return;}
+ a.vx=p.face*(a.kind==='tree'?405:a.kind==='rubble'?470:500);
+ const aim=giantObjectTarget(p,a.x);
+ const t=aim?Math.max(.14,Math.min(.85,(aim.x-a.x)*p.face/Math.max(255,Math.abs(a.vx)-(aim.vx||0)*p.face))):.5;
+ a.vy=aim?Math.max(-238,Math.min(265,(aim.y+(aim.mounted?94:37)-a.y)/t+425*t)):110;
+ a.safe=false;
+}
+function tickGiantProps(){
+ for(const a of giantProps){
+  if(a.state==='held'&&(a.owner.dead||a.owner.giantObject!==a))dropOrThrowProp(a.owner,false);
+  if(a.state!=='air')continue;
+  const ox=a.x,oy=a.y,owner=a.owner,dir=a.dir;
+  a.flight+=dt;a.vy-=850*dt;
+  const nx=Math.max(25,Math.min(W-25,ox+a.vx*dt));
+  a.x=gateLimit(owner,ox)===ox?gateLimit(owner,nx):nx;
+  a.y+=a.vy*dt;a.turn+=dir*dt*(a.kind==='tree'?5.4:9.6);
+  const dx=a.x-ox,dy=a.y-oy,r=a.kind==='tree'?25:a.h*.37;
+  if(!a.safe&&victory===null&&dx*dir>0){
+   const targets=[];
+   for(const q of players.values()){
+    if(!q.chosen||q.team===undefined||q.team===owner.team||q.dead||q.inv||q.grabbedBy||q.hurled||a.hit.has(q))continue;
+    const half=q.unit==='giant'?33:15;
+    if(q.x<Math.min(ox,a.x)-half-r||q.x>Math.max(ox,a.x)+half+r)continue;
+    const h=q.unit==='giant'?172:q.unit==='dragon'?102:q.mounted?132:q.down>.35?25:q.crouch?52:76;
+    const t=segmentBoxEntry(ox,oy,dx,dy,q.x-half-r,q.x+half+r,q.y-r,q.y+h+r);
+    if(t!==Infinity)targets.push([t,q]);
+   }
+   targets.sort((a,b)=>a[0]-b[0]);
+   for(const [t,q] of targets){
+    a.hit.add(q);
+    const shield=q.block&&q.face===-dir&&!q.shieldBroken;
+    const damage=(a.kind==='tree'?29:a.kind==='rubble'?38:33)-(shield?11:0);
+    giantImpact(q,owner,damage,shield?101:165);
+    q.impactDir=dir;if(q.unit!=='giant'&&q.unit!=='dragon'){q.knock=dir*(shield?101:165);q.downDir=dir;}
+    if(q.down>0)q.down=Math.max(q.down,shield?.38:.67);
+    if(a.kind!=='tree'||a.hit.size>=2){a.x=ox+dx*t;a.y=oy+dy*t;a.safe=true;a.vx*=.25;a.vy=Math.min(a.vy,42);break}
+    a.vx*=.76;
+   }
+  }
+  if(a.x!==nx&&Math.abs(dx)<Math.abs(a.vx*dt)*.45){a.vx=0;a.safe=true}
+  if(a.y<=floorAt(a.x)+a.h*.18||a.flight>2.4){
+   a.y=floorAt(a.x)+a.h*.18;a.state='spent';a.land=battleTick;
+  }
+ }
+}
+function wireGiantProps(){
+ const cut=[],draw=[];
+ for(const a of giantProps){
+  if(a.kind==='tree'&&a.state!=='ready')cut.push(a.root);
+  if(a.kind==='tree'&&a.state==='ready'||a.state==='ready'&&!propReady(a))continue;
+  if(a.state==='spent'&&battleTick-(a.land||0)>16)continue;
+  draw.push([a.id,a.kind,Math.round(a.x),Math.round(a.y),a.h,a.oak,a.state,Math.round((a.turn||0)*100),a.land||0]);
+ }
+ return {cut,draw};
+}
 const giantEase=v=>{const u=Math.max(0,Math.min(1,v));return u*u*(3-2*u)};
 function giantGrip(age,reach=48,lined=false){
  const u=giantEase((age-GIANT_GRAB)/(GIANT_RELEASE-GIANT_GRAB));
@@ -1202,7 +1293,7 @@ function giantStep(p,target,accel=10){
 }
 function startGiantAction(p,action,target){
  p.giantPhase=action;p.giantAge=0;p.giantDone=false;p.giantTarget=target?.id;
- p.giantReach=undefined;p.giantLine=undefined;
+ p.giantReach=undefined;p.giantLine=undefined;p.giantPropGoal=undefined;
  p.giantStep=target?Math.min(31,Math.max(0,(target.x-p.x)*p.face-59)):0;
  p.giantStepOrigin=p.x;p.lastCombatTick=battleTick;
  if(action==='stomp')p.vx=0;
@@ -1319,7 +1410,7 @@ function giantTick(p){
  const team=p.team,keep=castles[1-team],watch=outposts[1-team],forward=team===0?1:-1;
  p.inv=Math.max(0,p.inv-dt);p.impact=Math.max(0,p.impact-dt);p.stagger=Math.max(0,p.stagger-dt);
  p.grounded=true;p.vy=0;p.knock=0;p.down=0;
- if(victory!==null){if(p.giantCarry)releaseGiantGrip(p,false);p.vx=0;return}
+ if(victory!==null){if(p.giantCarry)releaseGiantGrip(p,false);if(p.giantObject)dropOrThrowProp(p,false);p.vx=0;return}
  p.giantAge=(p.giantAge||0)+dt;
  const mode=p.giantPhase||'walk';
  if(mode!=='walk'){
@@ -1337,8 +1428,14 @@ function giantTick(p){
    }else p.vx=0;
    if(!p.giantDone&&p.giantAge>=GIANT_GRAB){
     p.giantDone=true;
+    const prop=p.giantPropGoal;
+    if(prop&&propReady(prop)&&Math.abs(prop.root-p.x)<=95){
+     prop.state='held';prop.owner=p;p.giantObject=prop;p.giantPropHeld=true;
+     p.giantLine=true;p.giantReach=Math.max(29,Math.min(87,(prop.root-p.x)*p.face));
+     p.giantPropAt=battleTick+140;
+    }
     const intended=fighterById(p.giantTarget);
-    const q=intended&&giantCanGrab(p,intended)?intended:
+    const q=prop?null:intended&&giantCanGrab(p,intended)?intended:
      [...players.values()].find(q=>giantCanGrab(p,q,76));
     // A sidestep or a braced spear can spoil the reach. Retry is
     // brief after a miss, but a landed throw has a longer recovery.
@@ -1359,8 +1456,16 @@ function giantTick(p){
      q.y=Math.max(floorAt(q.x),p.y+y-34);q.lastCombatTick=battleTick;
     }
    }
+   if(p.giantObject){
+    const a=p.giantObject,[x,y]=giantGrip(p.giantAge,p.giantReach,true);
+    a.x=gateLimit(p,Math.max(25,Math.min(W-25,p.x+p.face*x)));
+    a.y=Math.max(floorAt(a.x)+a.h*.18,p.y+y+(a.kind==='tree'?21:6));
+    a.turn=p.face*1.05*giantEase((p.giantAge-GIANT_GRAB)/.53);
+    p.lastCombatTick=battleTick;
+   }
    if(p.giantAge>=GIANT_RELEASE&&p.giantCarry)releaseGiantGrip(p,true);
-   if(p.giantAge>=1.43||p.giantDone&&p.giantAge>=.68&&!p.giantCarry&&p.giantReach===undefined){p.giantPhase='walk';p.giantAge=0;p.giantRest=battleTick+14}
+   if(p.giantAge>=GIANT_RELEASE&&p.giantObject)dropOrThrowProp(p,true);
+   if(p.giantAge>=1.43||p.giantDone&&p.giantAge>=.68&&!p.giantCarry&&!p.giantObject&&p.giantReach===undefined){p.giantPhase='walk';p.giantAge=0;p.giantRest=battleTick+14}
   }
   return;
  }
@@ -1379,6 +1484,12 @@ function giantTick(p){
   const crowd=foes.filter(q=>Math.abs(q.x-p.x)<=129).length;
   const canReach=foe&&crowd<3&&battleTick>=(p.giantGrabAt||0)&&giantCanGrab(p,foe,117);
   if(canReach){startGiantAction(p,'grab',foe);return}
+  const prop=gap>=111&&battleTick>=(p.giantPropAt||0)&&giantObjectTarget(p)?giantObjectNear(p):null;
+  if(prop){
+   startGiantAction(p,'grab',null);p.giantPropGoal=prop;
+   p.giantStep=Math.max(0,Math.min(27,(prop.root-p.x)*p.face-60));
+   return;
+  }
   if((foe&&gap<=115)||(structure&&gap<=100)){
    startGiantAction(p,'stomp');return;
   }
@@ -1412,6 +1523,7 @@ function tickBots(){
   else p.input=p.unit==='dragon'||p.unit==='giant'||p.grabbedBy||p.hurled?{}:armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
  }
 }
+resetGiantProps();
 function earnedStars(kills){
  return kills>=7?3:kills>=4?2:kills>=2?1:0;
 }
@@ -1787,7 +1899,7 @@ function strikeDrive(player,elapsed){
  if(u<0||u>1)return 0;
  return [30,70,116][player.power]*Math.sin(Math.PI*u)**1.25;
 }
-function swordPose(power,t){const k=Math.max(0,Math.min(2,power||0)),u=Math.max(0,Math.min(1,t));const frames=[[ [0, -12,-47,-2.85, .72],[.24,2,-51,-1.65,.84],[.48,20,-49,-.25,1],[.76,23,-40,.48,.94],[1,12,-35,1.05,.82] ],[[0,-8,-65,-2.65,.9],[.22,0,-69,-1.9,.96],[.46,17,-58,-.65,1],[.72,25,-40,.65,1],[1,13,-29,1.65,.87]],[[0,-17,-57,-3.05,.65],[.25,-7,-72,-2.25,.86],[.48,12,-66,-1.1,1],[.7,25,-42,.45,1],[1,8,-28,1.95,.8]]][k];let j=0;while(j<frames.length-2&&u>frames[j+1][0])j++;const A=frames[j],B=frames[j+1],z=(u-A[0])/(B[0]-A[0]),e=z,m=n=>{const P=frames[Math.max(0,j-1)],Q=frames[Math.min(frames.length-1,j+2)],span=B[0]-A[0],v0=j===0?0:(B[n]-P[n])/(B[0]-P[0]),v1=j===frames.length-2?0:(Q[n]-A[n])/(Q[0]-A[0]);return (2*e**3-3*e**2+1)*A[n]+(e**3-2*e**2+e)*span*v0+(-2*e**3+3*e**2)*B[n]+(e**3-e**2)*span*v1};const x=m(1),y=m(2),a=m(3),length=55*m(4),sx=-7+5*Math.sin(Math.PI*u),sy=-50,dx=x-sx,dy=y-sy,d=Math.max(.01,Math.hypot(dx,dy)),bend=Math.sqrt(Math.max(0,225-Math.min(30,d)**2/4));return {a,x,y,length,sx,sy,ex:(sx+x)/2-dy/d*bend,ey:(sy+y)/2+dx/d*bend}}function weaponContacts(p,elapsed){const contacts=[];for(let sample=0;sample<=4;sample++){const t=Math.max(0,Math.min(1,(elapsed-dt+dt*sample/4-p.windup)/p.swing));let angle,inner,outer,originY,originX=0;if(p.mounted&&p.unit==='cavalry'){angle=-.30;inner=65;outer=182+18*Math.sin(Math.PI*t);originY=103;originX=18}else if(p.role==='spearman'||p.unit==='cavalry'){angle=p.spearAim||0;const extension=spearReach(t);inner=12+extension+45;outer=12+extension+(p.unit==='cavalry'?165:112);originY=p.crouch?22:43}else{const pose=swordPose(p.power,t);angle=-pose.a;inner=5;outer=p.role==='axeman'?pose.length*1.18:pose.length;originY=-pose.y-(p.crouch?21:0);originX=pose.x}const cos=Math.cos(angle),sin=Math.sin(angle);for(let d=inner;d<=outer;d+=5){const x=p.x+p.face*(originX+cos*d),y=p.y+originY+sin*d;if(y<floorAt(x))break;contacts.push({x,y})}}return contacts}function clash(p,q,c){const diff=p.power-q.power,dir=Math.sign(q.x-p.x)||p.face;for(const [v,other,sign] of [[p,q,-dir],[q,p,dir]]){const weaker=v.power<other.power;v.clashSeq=(v.clashSeq||0)+1;v.clashX=c.x;v.clashY=c.y;v.impactSeq=(v.impactSeq||0)+1;v.impact=.24;v.impactDir=sign;v.impactGuard=true;v.impactStrength=.5;v.knock+=sign*(weaker?145:65);v.stagger=weaker?.32:.12;v.staggerDir=sign;v.st=Math.max(0,v.st-(weaker?12:5));v.hitIds=v.hitIds||[];if(!v.hitIds.includes(other.id))v.hitIds.push(other.id);if(weaker||diff===0){v.attack=Math.max(.06,v.attackTotal-v.windup-v.swing-.01);v.struck=true}}}setInterval(()=>{battleTick++;tickBots();conquestTick();resolveBracedCharges();while(wounds.length&&battleTick-wounds[0].tick>14)wounds.shift();for(const p of players.values()){if(p.dead){if(p.hurled){p.dead-=dt;tickGiantVictim(p);continue}if(p.giantCarry)releaseGiantGrip(p,false);p.grabbedBy=undefined;p.hurled=undefined;p.mounted=false;if(p.horse){p.horse.rider=null;p.horse=null;p.mounted=false}p.dead-=dt;p.burn=Math.max(0,(p.burn||0)-dt);p.grounded=false;p.x=Math.max(25,Math.min(W-25,p.x+p.knock*dt));p.knock*=Math.exp(-7*dt);p.vy-=1350*dt;p.y=Math.max(floorAt(p.x),p.y+p.vy*dt);if(p.y<=floorAt(p.x)){p.vy=0;p.grounded=true}if(p.dead<=0){
+function swordPose(power,t){const k=Math.max(0,Math.min(2,power||0)),u=Math.max(0,Math.min(1,t));const frames=[[ [0, -12,-47,-2.85, .72],[.24,2,-51,-1.65,.84],[.48,20,-49,-.25,1],[.76,23,-40,.48,.94],[1,12,-35,1.05,.82] ],[[0,-8,-65,-2.65,.9],[.22,0,-69,-1.9,.96],[.46,17,-58,-.65,1],[.72,25,-40,.65,1],[1,13,-29,1.65,.87]],[[0,-17,-57,-3.05,.65],[.25,-7,-72,-2.25,.86],[.48,12,-66,-1.1,1],[.7,25,-42,.45,1],[1,8,-28,1.95,.8]]][k];let j=0;while(j<frames.length-2&&u>frames[j+1][0])j++;const A=frames[j],B=frames[j+1],z=(u-A[0])/(B[0]-A[0]),e=z,m=n=>{const P=frames[Math.max(0,j-1)],Q=frames[Math.min(frames.length-1,j+2)],span=B[0]-A[0],v0=j===0?0:(B[n]-P[n])/(B[0]-P[0]),v1=j===frames.length-2?0:(Q[n]-A[n])/(Q[0]-A[0]);return (2*e**3-3*e**2+1)*A[n]+(e**3-2*e**2+e)*span*v0+(-2*e**3+3*e**2)*B[n]+(e**3-e**2)*span*v1};const x=m(1),y=m(2),a=m(3),length=55*m(4),sx=-7+5*Math.sin(Math.PI*u),sy=-50,dx=x-sx,dy=y-sy,d=Math.max(.01,Math.hypot(dx,dy)),bend=Math.sqrt(Math.max(0,225-Math.min(30,d)**2/4));return {a,x,y,length,sx,sy,ex:(sx+x)/2-dy/d*bend,ey:(sy+y)/2+dx/d*bend}}function weaponContacts(p,elapsed){const contacts=[];for(let sample=0;sample<=4;sample++){const t=Math.max(0,Math.min(1,(elapsed-dt+dt*sample/4-p.windup)/p.swing));let angle,inner,outer,originY,originX=0;if(p.mounted&&p.unit==='cavalry'){angle=-.30;inner=65;outer=182+18*Math.sin(Math.PI*t);originY=103;originX=18}else if(p.role==='spearman'||p.unit==='cavalry'){angle=p.spearAim||0;const extension=spearReach(t);inner=12+extension+45;outer=12+extension+(p.unit==='cavalry'?165:112);originY=p.crouch?22:43}else{const pose=swordPose(p.power,t);angle=-pose.a;inner=5;outer=p.role==='axeman'?pose.length*1.18:pose.length;originY=-pose.y-(p.crouch?21:0);originX=pose.x}const cos=Math.cos(angle),sin=Math.sin(angle);for(let d=inner;d<=outer;d+=5){const x=p.x+p.face*(originX+cos*d),y=p.y+originY+sin*d;if(y<floorAt(x))break;contacts.push({x,y})}}return contacts}function clash(p,q,c){const diff=p.power-q.power,dir=Math.sign(q.x-p.x)||p.face;for(const [v,other,sign] of [[p,q,-dir],[q,p,dir]]){const weaker=v.power<other.power;v.clashSeq=(v.clashSeq||0)+1;v.clashX=c.x;v.clashY=c.y;v.impactSeq=(v.impactSeq||0)+1;v.impact=.24;v.impactDir=sign;v.impactGuard=true;v.impactStrength=.5;v.knock+=sign*(weaker?145:65);v.stagger=weaker?.32:.12;v.staggerDir=sign;v.st=Math.max(0,v.st-(weaker?12:5));v.hitIds=v.hitIds||[];if(!v.hitIds.includes(other.id))v.hitIds.push(other.id);if(weaker||diff===0){v.attack=Math.max(.06,v.attackTotal-v.windup-v.swing-.01);v.struck=true}}}setInterval(()=>{battleTick++;tickBots();conquestTick();resolveBracedCharges();while(wounds.length&&battleTick-wounds[0].tick>14)wounds.shift();for(const p of players.values()){if(p.dead){if(p.hurled){p.dead-=dt;tickGiantVictim(p);continue}if(p.giantCarry)releaseGiantGrip(p,false);if(p.giantObject)dropOrThrowProp(p,false);p.grabbedBy=undefined;p.hurled=undefined;p.mounted=false;if(p.horse){p.horse.rider=null;p.horse=null;p.mounted=false}p.dead-=dt;p.burn=Math.max(0,(p.burn||0)-dt);p.grounded=false;p.x=Math.max(25,Math.min(W-25,p.x+p.knock*dt));p.knock*=Math.exp(-7*dt);p.vy-=1350*dt;p.y=Math.max(floorAt(p.x),p.y+p.vy*dt);if(p.y<=floorAt(p.x)){p.vy=0;p.grounded=true}if(p.dead<=0){
  if(p.team!==undefined){players.delete(p);minds.delete(p.id);continue}spawn(p);
  if(p.bot){
   const others=[...players.values()].filter(q=>q!==p&&q.chosen&&!q.dead);
@@ -1813,6 +1925,7 @@ p.stagger=.14;p.staggerDir=-p.face}q.vy=Math.max(q.vy,axeBash?[0,73,138][axeBash
  const a=arrows[j],ox=a.x,oy=a.y;a.life-=dt;a.vy-=380*dt;a.x+=a.vx*dt;a.y+=a.vy*dt;
  if(resolveArrowImpact(a,ox,oy)||arrowWatchHit(a,ox,oy)||a.life<=0||a.y<floorAt(a.x)||a.x<0||a.x>W)arrows.splice(j,1);
 }
+if(commanders.size===2)tickGiantProps();
 const bodies=[...players.values()].filter(p=>!p.dead&&p.chosen);recoverFighters(bodies);chooseBodyPasses(bodies);function shiftBody(p,dx){const nx=gateLimit(p,Math.max(25,Math.min(W-25,p.x+dx)));if(floorAt(nx)>p.y+5)return 0;const moved=nx-p.x;p.x=nx;return moved}for(let pass=0;pass<3;pass++)for(let a=0;a<bodies.length;a++)for(let b=a+1;b<bodies.length;b++){const p=bodies[a],q=bodies[b],dx=q.x-p.x,dy=q.y-p.y;if(!sharesBodyLayer(p,q)||battleTick<(p.bodyPassUntil||0)||battleTick<(q.bodyPassUntil||0))continue;const hostile=p.team!==q.team||p.team===undefined,span=bodySpacing(p,q);if(Math.abs(dy)>54||Math.abs(dx)>=span||p.down>.35||q.down>.35)continue;const sign=dx>=0?1:-1,overlap=span-Math.abs(dx),pm=p.mounted?.22:p.block?.45:1,qm=q.mounted?.22:q.block?.45:1;const breakthrough=hostile&&p.mounted!==q.mounted&&((p.mounted&&p.team!==undefined)||(q.mounted&&q.team!==undefined));const mp=breakthrough?0:shiftBody(p,-sign*overlap*pm/(pm+qm)),mq=breakthrough?0:shiftBody(q,sign*overlap*qm/(pm+qm));const remaining=Math.max(0,overlap-Math.abs(mp)-Math.abs(mq));if(remaining&&!breakthrough){if(Math.abs(mp)<Math.abs(mq))shiftBody(q,sign*remaining);else shiftBody(p,-sign*remaining)}if(pass===0){const closing=((p.vx+p.knock)-(q.vx+q.knock))*sign;if(closing>0){if(hostile&&closing>170&&!p.mounted&&!q.mounted){for(const [v,d] of [[p,-sign],[q,sign]])if(battleTick-(v.lastBodyShock||-100)>12){v.lastBodyShock=battleTick;v.impactSeq=(v.impactSeq||0)+1;v.impact=.16;v.impactDir=d;v.impactStrength=Math.min(.55,closing/650);v.impactGuard=!!v.block}}const impulse=closing*(breakthrough?.12:.48);p.vx-=sign*impulse*pm;q.vx+=sign*impulse*qm;if(hostile&&p.mounted!==q.mounted&&closing>135){const rider=p.mounted?p:q,foot=p.mounted?q:p,dir=p.mounted?sign:-sign;if(rider.vx*dir>70&&battleTick-(foot.lastHorseImpact||-100)>24){foot.lastHorseImpact=battleTick;foot.knock+=dir*Math.min(240,closing*.65);foot.stagger=Math.max(foot.stagger||0,.32);foot.staggerDir=dir;foot.impactSeq=(foot.impactSeq||0)+1;foot.impact=.32;foot.impactDir=dir;foot.impactStrength=Math.min(1,closing/420);foot.impactGuard=!!foot.block;foot.vy=Math.max(foot.vy,closing*.12);rider.vx*=foot.block?.75:.94;if(foot.role==='spearman'&&foot.face===-dir&&rider.horse)spearHitsHorse(rider.horse,foot,-dir)}}if(p.knock*sign>0){q.knock+=p.knock*.22;p.knock*=.65}if(q.knock*sign<0){p.knock+=q.knock*.22;q.knock*=.65}}}}for(const p of bodies){const floor=floorAt(p.x);if(p.y<floor){p.y=floor;p.vy=Math.max(0,p.vy)}}for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined&&!horses[j].hp&&horses[j].dead<=0)horses.splice(j,1);for(const h of horses){h.hit=Math.max(0,(h.hit||0)-dt);if(!h.hp){h.dead-=dt;if(h.dead<=0&&h.team!==undefined)continue;if(h.dead<=0){h.x= h.id==='horse-0'?900:3500;h.y=floorAt(h.x);h.hp=100;h.dead=0;h.vx=0;h.bodyArrows=undefined}continue}if(h.rider&&![...players.values()].some(p=>p.id===h.rider&&p.mounted&&!p.dead)){h.rider=null}if(!h.rider){const nx=Math.max(25,Math.min(W-25,h.x+h.vx*dt));if(Math.abs(floorAt(nx)-h.y)<20)h.x=nx;h.y=floorAt(h.x);h.vx*=Math.exp(-3*dt)}}const roster=[...players.values()].filter(p=>p.chosen);
  const arenaRoster=roster.filter(p=>p.team===undefined).map(wirePlayer);
  const msg=JSON.stringify({horses:horses.filter(h=>h.team===undefined),arrows:arrows.filter(a=>a.team===undefined),wounds:wounds.filter(a=>a.team===undefined),players:arenaRoster});
@@ -1821,7 +1934,7 @@ const bodies=[...players.values()].filter(p=>!p.dead&&p.chosen);recoverFighters(
   const count=[0,0],warPlayers=[],names=[null,null];
   for(const c of commanders.values())names[c.team]=c.name;
   for(const p of roster)if(p.team!==undefined){if(!p.dead)count[p.team]++;warPlayers.push(wirePlayer(p));}
-  const warFrame={horses:horses.filter(h=>h.team!==undefined),players:warPlayers,arrows:arrows.filter(a=>a.team!==undefined),wounds:wounds.filter(a=>a.team!==undefined)};
+  const warFrame={giantProps:wireGiantProps(),horses:horses.filter(h=>h.team!==undefined),players:warPlayers,arrows:arrows.filter(a=>a.team!==undefined),wounds:wounds.filter(a=>a.team!==undefined)};
   for(const [ws,c] of commanders)if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(JSON.stringify({...warFrame,war:{team:c.team,names,count:count[c.team],cap:ARMY_CAP,gold:Math.floor(c.gold),order:c.order,castles,outposts,tick:battleTick,victory,cpu:commanders.has(cpuKey),ready:commanders.size===2}}));
  }
 },1000/30);

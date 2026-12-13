@@ -16,7 +16,7 @@ function fixture(){
    if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
    return require(mod.startsWith('./')?resolve(root,mod):mod);
   }});
- vm.runInContext(source+'\nglobalThis.api={commanders,players,castles,outposts,spawn,recruit,floorAt,wirePlayer,resolveArrowImpact,awardDefeat};',ctx);
+ vm.runInContext(source+'\nglobalThis.api={commanders,players,castles,outposts,spawn,recruit,floorAt,wirePlayer,resolveArrowImpact,awardDefeat,giantProps,wireGiantProps,resetGiantProps,watchHit};',ctx);
  const a=ctx.api,red={gold:550,team:0},blue={gold:550,team:1};
  a.commanders.set({},red);a.commanders.set({},blue);
  for(const t of a.outposts)t.hp=0;
@@ -178,4 +178,60 @@ test('each networked step cues sound once and a gentler tremor than a stomp',()=
  assert.equal(render([p],0,400,1300,1),0);
  assert.equal(render([p],0,400,1316,1),0);
  assert.deepEqual(cues,[['giantStep',90],['giantStomp',100],['giantStep',90]]);
+});
+
+for(const [kind,root,start,enemyX] of [
+ ['tree',626,582,794],['stone',2390,2345,2545],['rubble',3273,3230,3450]
+])test('the giant picks up and throws '+kind+' from the battlefield',()=>{
+ const a=fixture(),p=a.giant;
+ const prop=a.giantProps.find(q=>q.kind===kind&&q.root===root);
+ assert.ok(prop);
+ if(kind==='rubble'){
+  assert.ok(!a.wireGiantProps().draw.some(q=>q[0]===prop.id));
+  const tower=a.outposts[1];tower.hp=42;a.tick();a.watchHit(tower,42);a.tick(41);
+  assert.ok(a.wireGiantProps().draw.some(q=>q[0]===prop.id));
+ }
+ a.place(p,start);const q=a.unit(enemyX,1),friend=a.unit(start+130,0);
+ a.tick(17);assert.equal(prop.state,'held');assert.equal(a.wirePlayer(p).giantPropHeld,true);
+ if(kind==='tree')assert.ok(a.wireGiantProps().cut.includes(root),'the upright source tree is removed');
+ a.tick(20);assert.equal(prop.state,'air');assert.ok(prop.vx>250&&!prop.safe);
+ a.tick(23);assert.ok(q.hp<112,'swept prop hits enemy in its path');assert.equal(friend.hp,112);
+ assert.equal(a.wirePlayer(p).giantPropHeld,undefined);
+ const hit=q.hp;assert.ok(hit>=74&&hit<=101,'one hit per prop');
+ p.giantRest=Infinity;a.tick(74);assert.equal(prop.state,'spent');
+ assert.equal(q.hp,hit,'no repeat damage after the first hit');
+ a.resetGiantProps();
+ assert.equal(a.wireGiantProps().cut.length,0);
+ assert.equal(a.giantProps.find(x=>x.id===prop.id).state,'ready');
+});
+test('a grabbed tree falls harmlessly if the carrier is defeated',()=>{
+ const a=fixture(),p=a.place(a.giant,582),q=a.unit(794,1);
+ a.tick(17);const prop=a.giantProps.find(v=>v.root===626);
+ assert.equal(prop.state,'held');
+ a.awardDefeat(p,null,1);a.tick(2);
+ assert.ok(prop.safe);assert.equal(p.giantPropHeld,undefined);assert.equal(q.hp,112);
+});
+test('the giant corpse seeds from his live pose, falls on articulated limbs and settles against the terrain',()=>{
+ const html=readFileSync(resolve(root,'index.html'),'utf8');
+ const {newGiantFall,settleGiantFall,giantFallLinks}=vm.runInNewContext(html.slice(html.indexOf('const giantFallLinks'),html.indexOf('function drawGiantFall('))+'\n({newGiantFall,settleGiantFall,giantFallLinks})');
+ for(const face of [1,-1]){
+  const p={x:680,y:97,face,vx:60*face,impactDir:-face};
+  const defaultRig=newGiantFall(p);
+  p.giantLiveRig=defaultRig.nodes.map(n=>[(n.x-p.x)*face,p.y-n.y]);
+  p.giantLiveRig[16]=[63,-105];
+  const rag=newGiantFall(p);
+  assert.equal(rag.nodes[16].x,p.x+face*63);
+  assert.equal(rag.nodes[16].y,202);
+  const floor=x=>97+(x-680)*.12;
+  let impacts=0;
+  for(let i=0;i<120;i++)if(settleGiantFall(rag,1/60,floor))impacts++;
+  assert.ok(impacts>0);
+  assert.ok(rag.nodes[1].y-floor(rag.nodes[1].x)<35);
+  assert.ok(Math.abs(rag.nodes[1].x-rag.nodes[0].x)>28,'the torso tipped rather than staying vertical');
+  assert.ok(rag.nodes.every(n=>Number.isFinite(n.x+n.y)&&n.y>=floor(n.x)));
+  for(let i=0;i<giantFallLinks.length;i++){
+   const [j,k]=giantFallLinks[i],a=rag.nodes[j],b=rag.nodes[k];
+   assert.ok(Math.abs(Math.hypot(a.x-b.x,a.y-b.y)-rag.rest[i])<8);
+  }
+ }
 });
