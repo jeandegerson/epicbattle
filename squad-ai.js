@@ -85,6 +85,33 @@ function planSquad(team,allies,enemies,home,goal,tick,previous){
  }
  return {stage,since,rallyCooldown,orders:assigned};
 }
+// Mounted speed should build a useful screen, not split the army. The horse
+// can still commit to contact, but an uncommitted rider rejoins reachable
+// allies before riding off on its own.
+function mountedFormation(p,allies,nearest,dir,m,tick){
+ if(!p.mounted||p.attack||p.charging)return null;
+ const gap=nearest?Math.abs(p.x-nearest.x):Infinity;
+ if(gap<215){m.rideAssembly=null;return null;}
+ const support=allies.filter(a=>a.id!==p.id&&!a.dead&&a.unit!=='dragon'&&a.hp>25
+   &&Math.abs(p.y-a.y)<118&&Math.abs(p.x-a.x)<720);
+ if(!support.length){m.rideAssembly=null;return null;}
+ // Screen the leading infantry where available; only then use another
+ // reachable ally as anchor. Favor the front rather than trailing units.
+ const infantry=support.filter(foot),group=infantry.length?infantry:support;
+ const line=group.reduce((best,q)=>dir*(q.x-best.x)>0?q:best);
+ const ahead=dir*(p.x-line.x);
+ if(gap<560&&Math.abs(ahead)<175){m.rideAssembly=null;return null;}
+ if(tick<(m.rideAssemblyCooldown||0))return null;
+ const hold=m.rideAssembly;
+ if(!hold||hold.id!==line.id||dir*(line.x-hold.x)>30){
+  m.rideAssembly={id:line.id,x:line.x,tick};
+ }else if(tick-hold.tick>140&&Math.abs(ahead)>125){
+  // An unreachable/stationary anchor must not freeze the rider indefinitely.
+  m.rideAssembly=null;m.rideAssemblyCooldown=tick+115;
+  return null;
+ }
+ return {position:line.x+dir*95,speed:ahead>195?.63:.46};
+}
 function chooseRecruit(own,enemies,home,gold,profile,tick){
  const dir=home.door<1000?1:-1,count=(kind,field='unit')=>own.filter(p=>p[field]===kind).length;
  const local=enemies.filter(p=>Math.abs(p.x-home.door)<580);
@@ -112,4 +139,4 @@ function chooseRecruit(own,enemies,home,gold,profile,tick){
  if(gold>=30)return 'spearman';
  return gold>=25&&archers<3?'archer':null;
 }
-module.exports={planSquad,chooseRecruit};
+module.exports={planSquad,chooseRecruit,mountedFormation};

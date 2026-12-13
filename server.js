@@ -1,5 +1,5 @@
 const {PROFILES,createMind,decide}=require('./bot-ai');
-const {planSquad,chooseRecruit}=require('./squad-ai');
+const {planSquad,chooseRecruit,mountedFormation}=require('./squad-ai');
 const squadPlans=[null,null];
 let nextSquadTick=0;
 const http=require('node:http'),fs=require('node:fs'),{WebSocketServer}=require('ws'),{randomUUID}=require('node:crypto');
@@ -177,15 +177,32 @@ function addBot(owner){
  spawn(p);setBotStartingPoint(p,owner,others);
  players.set(p,p);minds.set(p.id,createMind(Math.random,profileIndex));
 }
+// Travel orders may move slightly on every squad update. Brake inside the
+// arrival band, and require a sustained reversal before turning to follow it.
+function archerMarchAxis(p,m,target,speed){
+ const dx=target-p.x,sign=Math.sign(dx),distance=Math.abs(dx);
+ const braking=(p.vx||0)*sign>0?(p.vx||0)**2/(2*1480):0;
+ if(distance<22+braking*.65){m.archerSettled=true;m.archerReverseTicks=0;return 0;}
+ if(m.archerSettled&&distance<42)return 0;
+ m.archerSettled=false;
+ if(m.archerMarchDir&&sign!==m.archerMarchDir&&distance<108){
+  m.archerReverseTicks=(m.archerReverseTicks||0)+1;
+  if(m.archerReverseTicks<6)return 0;
+ }
+ m.archerReverseTicks=0;m.archerMarchDir=sign;
+ return sign*Math.min(speed,Math.max(.18,distance/146));
+}
 function armyDecision(p,allies,enemies,shots,m,squad){
  if(p.dead||!m||commanders.size<2||victory!==null)return {};
  const dir=p.team===0?1:-1,castle=castles[1-p.team],home=castles[p.team],melee=allies.filter(q=>q.role!=='archer'&&q.unit!=='dragon'),archer=p.role==='archer',progress=q=>dir*q.x;
  const order=squad?.orders.get(p.id);
  const nearest=enemies.reduce((best,q)=>q.unit==='dragon'&&q.y-p.y>80&&!archer?best:!best||Math.abs(q.x-p.x)<Math.abs(best.x-p.x)?q:best,null),gap=nearest?Math.abs(nearest.x-p.x):Infinity;
  const tactical=()=>decide(p.unit==='cavalry'&&!p.mounted?{...p,role:'spearman'}:p,enemies,shots,m,dt,floorAt,W,order?.target);
- const march=(target,speed=.46)=>{const dx=target-p.x,axis=Math.abs(dx)<18?0:Math.sign(dx)*Math.min(speed,Math.max(.19,Math.abs(dx)/110));return {axis,jump:!!axis&&p.grounded&&floorAt(p.x+Math.sign(axis)*24)>p.y+20}};
- const depth=dir*(p.x-castle.door),siege=depth>-220&&depth<330;const dragon=enemies.filter(q=>q.unit==='dragon'&&Math.abs(q.x-p.x)<600).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];if(archer&&dragon&&Math.abs(dragon.x-p.x)<550){const dx=dragon.x-p.x,d=Math.sign(dx)||p.face,dist=Math.abs(dx);if(!p.charging&&p.face!==d)return {axis:d*.4};const v=650+Math.min(1,Math.max(.65,p.charge)/1.2)*650;let t=dist/v;for(let j=0;j<4;j++)t=Math.max(.03,Math.hypot(dx+dragon.vx*t,dragon.y+45-p.y-45+dragon.vy*t+190*t*t)/v);const angle=Math.atan2(dragon.y-p.y+dragon.vy*t+190*t*t,Math.max(15,Math.abs(dx+dragon.vx*t)));return {axis:d*Math.cos(angle),aimY:Math.sin(angle),hit:!p.attack&&p.charge<.85}}if(dragon&&dragon.fire>0&&Math.abs(dragon.x-p.x)<245&&!p.attack&&!p.charging){const courage=m.profile.pressure;if(p.mounted||courage<.75)return march(p.x+(Math.sign(p.x-dragon.x)||-dir)*150,.95);}
+ const march=(target,speed=.46)=>{const dx=target-p.x,axis=archer?archerMarchAxis(p,m,target,speed):Math.abs(dx)<18?0:Math.sign(dx)*Math.min(speed,Math.max(.19,Math.abs(dx)/110));return {axis,jump:!!axis&&p.grounded&&floorAt(p.x+Math.sign(axis)*24)>p.y+20}};
+ const depth=dir*(p.x-castle.door),siege=depth>-220&&depth<330;const dragon=enemies.filter(q=>q.unit==='dragon'&&Math.abs(q.x-p.x)<600).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];if(archer&&dragon&&Math.abs(dragon.x-p.x)<550){const dx=dragon.x-p.x,dist=Math.abs(dx),d=dist<36||p.charging?p.face:Math.sign(dx)||p.face;if(!p.charging&&p.face!==d)return {axis:d*.4};const v=650+Math.min(1,Math.max(.65,p.charge)/1.2)*650;let t=dist/v;for(let j=0;j<4;j++)t=Math.max(.03,Math.hypot(dx+dragon.vx*t,dragon.y+45-p.y-45+dragon.vy*t+190*t*t)/v);const angle=Math.atan2(dragon.y-p.y+dragon.vy*t+190*t*t,Math.max(15,Math.abs(dx+dragon.vx*t)));return {axis:d*Math.cos(angle),aimY:Math.sin(angle),hit:!p.attack&&p.charge<.85}}if(dragon&&dragon.fire>0&&Math.abs(dragon.x-p.x)<245&&!p.attack&&!p.charging){const courage=m.profile.pressure;if(p.mounted||courage<.75)return march(p.x+(Math.sign(p.x-dragon.x)||-dir)*150,.95);}
  if(order?.recall&&!p.attack&&!p.charging&&gap>145&&Math.abs(order.position-p.x)>26)return march(order.position,p.mounted?1:.86);
+ const formation=mountedFormation(p,allies,nearest,dir,m,battleTick);
+ if(formation){m.rideMode=null;return march(formation.position,formation.speed);}
  if(siege&&castle.gate>0&&!archer&&gap>105){if(depth< -65)return march(castle.door-dir*20,.65);return {axis:p.face!==dir?dir*.4:0,hit:!p.attack&&(!p.charging||p.charge<.65)}}
  const homeDepth=-dir*(p.x-home.door),inHome=home.gate<=0&&homeDepth>=-35&&homeDepth<=340;
  if((siege&&castle.gate<=0||inHome)&&nearest&&(gap<(archer?490:p.role==='spearman'?245:205)||p.attack||p.charging)){
@@ -218,8 +235,14 @@ function armyDecision(p,allies,enemies,shots,m,squad){
   const d=Math.sign(watch.x-p.x)||dir;
   if(archer){
    const targetY=floorAt(watch.x)+100,dx=watch.x-p.x;
-   if(!p.charging&&p.face!==d)return {axis:d*.53};
-   if(watchDist<130&&!p.charging)return march(watch.x-d*165,.54);
+   if(!p.charging){
+    if(!m.watchBacking&&watchDist<132)m.watchBacking=true;
+    if(m.watchBacking&&watchDist>=171)m.watchBacking=false;
+    if(p.face!==d)return {axis:d*.44};
+    // Retreat with the bow still towards the tower. Turning to walk back
+    // here caused the aim branch to turn them forwards again next tick.
+    if(m.watchBacking)return {axis:-d*.67,aimY:-.55};
+   }
    const flight=Math.max(.07,watchDist/990),angle=Math.atan2(targetY-p.y-47+190*flight*flight,Math.max(15,Math.abs(dx)));
    return {axis:d*Math.cos(angle),aimY:Math.sin(angle),hit:!p.charging||p.charge<.61};
   }
@@ -228,6 +251,7 @@ function armyDecision(p,allies,enemies,shots,m,squad){
   if(!p.charging&&p.face!==d)return {axis:d*.42};
   return {axis:0,hit:!p.charging||p.charge<.68};
  }
+ m.watchBacking=false;
  const atGate=castle.gate>0&&Math.abs(p.x-castle.door)<75,inside=castle.gate<=0&&dir*(p.x-castle.door)>-90;
  if(p.mounted&&!siege&&!atGate&&nearest&&(gap<650||m.rideMode)){
  const limit=x=>Math.max(400,Math.min(W-400,x)),heading=Math.sign(nearest.x-p.x)||dir;

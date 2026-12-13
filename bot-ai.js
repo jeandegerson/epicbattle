@@ -28,7 +28,7 @@ function chooseTarget(p, contenders, m, preferred){
   if(!hostile.length)return null;
   const locked=hostile.find(q=>q.id===m.target);
   if(locked&&(p.attack||p.charging))return locked;
-  const danger=hostile.find(q=>q!==locked&&busy(q)&&Math.abs(q.x-p.x)<82&&q.face===Math.sign(p.x-q.x));
+  const danger=hostile.find(q=>q!==locked&&(p.role!=='archer'||!locked||Math.abs(locked.x-p.x)>130)&&busy(q)&&Math.abs(q.x-p.x)<82&&q.face===Math.sign(p.x-q.x));
   if(danger)return danger;
   if(locked&&m.now<m.nextPick&&Math.abs(locked.x-p.x)<450)return locked;
   const score=q=>{
@@ -90,7 +90,7 @@ function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
     incoming=incomingArrow(p,arrows,m.now);
   }
   const q=m.seen;if(!q)return {};
-  const dx=q.x-p.x,dir=Math.sign(dx)||p.face,gap=Math.abs(dx);
+  const dx=q.x-p.x,gap=Math.abs(dx),dir=p.role==='archer'&&gap<31?p.face:Math.sign(dx)||p.face;
   const low=clamp(min*m.desired,min*.85,min*1.20);
   const high=clamp(max*m.desired,max*.86,max*1.12);
   const nextGap=gap-clamp((p.vx-q.vx)*dir*.15,-35,42);
