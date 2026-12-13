@@ -91,7 +91,15 @@ function armyDecision(p,roster,shots,m){
  const march=(target,speed=.46)=>{const dx=target-p.x,axis=Math.abs(dx)<18?0:Math.sign(dx)*Math.min(speed,Math.max(.19,Math.abs(dx)/110));return {axis,jump:!!axis&&p.grounded&&floorAt(p.x+Math.sign(axis)*24)>p.y+20}};
  const depth=dir*(p.x-castle.door),siege=depth>-220&&depth<330;
  if(siege&&castle.gate>0&&!archer&&gap>105){if(depth< -65)return march(castle.door-dir*20,.65);return {axis:p.face!==dir?dir*.4:0,hit:!p.attack&&(!p.charging||p.charge<.65)}}
- if(siege&&castle.gate<=0&&gap>105){const ordered=allies.slice().sort((a,b)=>a.id.localeCompare(b.id)),slot=ordered.indexOf(p),target=castle.door+dir*(78+slot*22);if(depth<60||Math.abs(target-p.x)>12)return march(target,p.mounted?.36:.52);return {}}
+ const homeDepth=-dir*(p.x-home.door),inHome=home.gate<=0&&homeDepth>=-35&&homeDepth<=340;
+ if((siege&&castle.gate<=0||inHome)&&nearest&&(gap<(archer?490:p.role==='spearman'?245:205)||p.attack||p.charging)){
+ m.rideMode=null;
+ const action=tactical(),court=siege&&castle.gate<=0?castle:home, inward=court===castle?dir:-dir,local=inward*(p.x-court.door);
+ if(local>55&&local<300&&action.axis*inward<0&&local<85&&gap>65&&!p.charging&&!action.hit)action.axis=0;
+ if(local>275&&action.axis*inward>0)action.axis=0;
+ return action;
+ }
+ if(siege&&castle.gate<=0){m.rideMode=null;const ordered=allies.slice().sort((a,b)=>a.id.localeCompare(b.id)),slot=ordered.indexOf(p),target=castle.door+dir*(78+slot*22);if(depth<60||Math.abs(target-p.x)>18)return march(target,p.mounted?.36:.52);return {}}
  const nearby=allies.filter(q=>q!==p&&Math.abs(q.x-p.x)<250),foes=enemies.filter(q=>Math.abs(q.x-p.x)<250),maxHP=archer?75:p.role==='spearman'?90:100;
  if(m.morale===undefined){m.courage=.85+Math.random()*.3;m.morale=.85;m.lastHP=p.hp;m.lastAllies=nearby.map(q=>q.id);m.retreating=false}
  const losses=m.lastAllies.filter(id=>!allies.some(q=>q.id===id)).length;m.lastAllies=nearby.map(q=>q.id);
