@@ -43,3 +43,23 @@ test('two local CPU games have independent battle state; Friend is never handled
  assert.equal(a.war().war.count,1);assert.equal(b.war().war.count,0);
  assert.equal(a.war().war.tick,24);assert.equal(b.war().war.tick,7);
 });
+test('Arena practice is private, keeps keyboard and combat inputs, and can add a bot',()=>{
+ const a=start(), b=start();
+ a.send({mode:'arena',name:'Online'});a.tick(2);
+ assert(!a.frames.some(r=>r.you),'online Arena never joins a local worker');
+ a.send({mode:'arena-practice',role:'spearman',name:'Test player'});
+ b.send({mode:'arena-practice',role:'archer',name:'Other player'});
+ const frame=s=>s.frames.filter(f=>f.players).at(-1);
+ a.tick(2);b.tick(2);
+ const p=frame(a).players[0],x=p.x;
+ assert.equal(p.role,'spearman');
+ a.send({axis:x>2400?-1:1,seq:2});
+ a.tick(14);
+ assert(frame(a).sentAt>100000);
+ assert.equal(frame(a).players[0].inputSeq,2);
+ assert(Math.abs(frame(a).players[0].x-x)>30);
+ a.send({addAI:true});a.tick(2);b.tick(2);
+ assert(frame(a).players.some(q=>q.bot));
+ assert.equal(frame(b).players.length,1);
+ assert.equal(frame(b).players[0].name,'Other player');
+});

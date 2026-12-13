@@ -38,7 +38,7 @@ class CpuSocket {
 self.onmessage=({data})=>{
   if(typeof data!=='string'||data.length>2048)return;
   if(!localSocket){
-    try{if(JSON.parse(data)?.mode!=='conquest-cpu')return}catch{return}
+    try{if(!['conquest-cpu','arena-practice'].includes(JSON.parse(data)?.mode))return}catch{return}
     localSocket=new CpuSocket();
     connectToBattle(localSocket);
   }
