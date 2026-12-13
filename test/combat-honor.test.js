@@ -12,7 +12,7 @@ function game(){
    if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
    return require(mod.startsWith('./')?path.join(root,mod):mod);
   }});
- vm.runInContext(read('server.js')+'\ncriticalRoll=takeRoll;globalThis.api={players,commanders,wounds,spawn,weaponDamage,awardDefeat,resolveArrowImpact,wirePlayer,resetConquest,outposts};',ctx);
+ vm.runInContext(read('server.js')+'\ncriticalRoll=takeRoll;globalThis.api={players,commanders,wounds,spawn,applyDamage,resolveBracedCharges,recruit,floorAt,setTick:n=>battleTick=n,weaponDamage,awardDefeat,resolveArrowImpact,wirePlayer,resetConquest,outposts};',ctx);
  return {...ctx.api,setRoll(v){roll=v},rollCount:()=>rolls};
 }
 test('only clean contacts may crit, with six percent odds and a capped damage bonus',()=>{
@@ -107,4 +107,58 @@ test('gilt honor marks keep the same horizontal center as new stars stack upward
   centers.length=0;paint(n,100,200);
   assert.deepEqual(centers,[[0,0],[0,-13],[0,-26]].slice(0,n));
  }
+});
+
+function soldier(id,role,team=0){
+ return {id,role,team,chosen:true,hp:100,vx:0,vy:0,knock:0,st:100};
+}
+test('Conquest: melee assists win a close award race without adding kills or duplicate gold',()=>{
+ const a=game(),red={team:0,gold:0};a.commanders.set('r',red);
+ const melee=soldier('front','knight'),ranged=soldier('bow','archer'),finisher=soldier('finish','archer');
+ for(let i=0;i<4;i++){
+  const victim=soldier('enemy'+i,'knight',1);
+  a.applyDamage(victim,23,0,0,1,false,false,melee);
+  a.applyDamage(victim,39,0,0,1,false,false,ranged);
+  a.applyDamage(victim,45,0,0,1,false,false,finisher);
+  a.awardDefeat(victim,finisher,0);
+  a.awardDefeat(victim,finisher,0);
+ }
+ assert.equal(melee.honorAssists,4);assert.equal(melee.honor,1);
+ assert.equal(melee.kills,undefined);
+ assert.equal(ranged.honorAssists,undefined);
+ assert.equal(finisher.kills,4);assert.equal(finisher.honor,2);
+ assert.equal(finisher.honorAssists,undefined);
+ assert.equal(red.gold,120);
+});
+test('honor excludes stale damage, chip damage, dead allies and opponents; meaningful ranged help can still qualify',()=>{
+ const a=game(),stale=soldier('stale','knight'),chip=soldier('chip','knight'),dead=soldier('dead','knight');
+ const passer=soldier('shot','archer'),finisher=soldier('finish','knight'),enemy=soldier('enemy','knight',1);
+ const victim={...soldier('victim','knight',1),hp:180};
+ a.applyDamage(victim,29,0,0,1,false,false,stale);a.setTick(300);
+ a.applyDamage(victim,4,0,0,1,false,false,stale);
+ a.applyDamage(victim,32,0,0,1,true,false,chip);
+ a.applyDamage(victim,24,0,0,1,false,false,dead);dead.dead=3;
+ a.applyDamage(victim,27,0,0,1,false,false,enemy);
+ a.applyDamage(victim,25,0,0,1,false,false,passer);
+ a.awardDefeat(victim,finisher,0);
+ assert.equal(passer.honorAssists,1);
+ for(const unit of [stale,chip,dead,enemy,finisher])assert.equal(unit.honorAssists,undefined);
+ const arena={id:'arena',hp:100};
+ a.applyDamage(arena,60,0,0,1,false,false,passer);a.awardDefeat(arena,finisher,undefined);
+ assert.equal(passer.honorAssists,1);
+});
+test('stopping a real mounted charge can earn a half-point even without hurting the rider',()=>{
+ const a=game(),red={team:0,gold:400},blue={team:1,gold:400};
+ a.commanders.set('r',red);a.commanders.set('b',blue);
+ a.recruit(red,'spearman');a.recruit(blue,'cavalry');
+ const [spear,lancer]=[...a.players.values()];
+ Object.assign(spear,{x:1450,y:a.floorAt(1450),inv:0,face:1,input:{brace:true},grounded:true,honorKills:1,honorAssists:1});
+ Object.assign(lancer,{x:1510,y:a.floorAt(1510),inv:0,face:-1,vx:-330});
+ a.resolveBracedCharges();
+ assert.equal(lancer.horse.hp,70);
+ assert.equal(lancer.hp,100);
+ a.awardDefeat(lancer,soldier('finish','archer'),0);
+ assert.equal(spear.honorAssists,2);
+ assert.equal(spear.honor,1);
+ assert.equal(spear.kills,0);
 });
