@@ -44,17 +44,24 @@ function chooseTarget(p, contenders, m, preferred){
   return best;
 }
 
-function incomingArrow(p,arrows,now){
-  let soonest=null;
-  for(const a of arrows){
-    if(a.owner===p.id||Math.abs(a.vx)<1)continue;
-    const t=(p.x-a.x)/a.vx;
-    if(t<.06||t>.29)continue;
-    const y=a.y+a.vy*t-190*t*t,lo=p.y+(p.crouch?8:12);
-    if(y<lo||y>p.y+(p.crouch?46:73))continue;
-    if(!soonest||t<soonest.t)soonest={t,y,dir:-Math.sign(a.vx),arrives:now+t};
-  }
-  return soonest;
+function arrowGuardAim(p,y){
+ const center=p.y+(p.mounted?96:p.crouch?22:39);
+ const ay=clamp((y-center)/27,-.95,.95);
+ return {aimX:Math.sqrt(1-ay*ay),aimY:ay};
+}
+function incomingArrow(p,arrows,now,shieldOnly=false){
+ let soonest=null;
+ for(const a of arrows){
+  if(a.owner===p.id||Math.abs(a.vx)<1||(shieldOnly&&a.vx*p.face>=0))continue;
+  const rider=p.mounted?58:0, shieldX=p.x+p.face*(p.mounted?25:29);
+  const t=(p.x-a.x)/a.vx;
+  if(t<.035||t>.29)continue;
+  const y=a.y+a.vy*t-190*t*t,lo=p.y+rider+(p.crouch?8:9);
+  if(y<lo||y>p.y+rider+(p.crouch?49:75))continue;
+  const ts=clamp((shieldX-a.x)/a.vx,0,t),targetY=a.y+a.vy*ts-190*ts*ts;
+  if(!soonest||t<soonest.t)soonest={t,y:targetY,dir:-Math.sign(a.vx),arrives:now+t};
+ }
+ return soonest;
 }
 
 function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
@@ -110,7 +117,7 @@ function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
   const riposte=(m.openUntil||0)>m.now&&canAct&&p.st>21&&nextGap<high+19&&Math.abs(dy)<49;
   if(riposte&&!archer&&!p.charging&&['brace','give ground','probe','observe','advance','recover'].includes(m.mode))m.until=m.now;
   const backedOff=(mode)=>mode==='give ground'||mode==='probe'||mode==='regroup'||mode==='kite';
-  let axis=0,aimY=0,hit=false,block=false,jump=false;
+  let axis=0,aimY=0,aimX,hit=false,block=false,jump=false;
 
   if(p.attack>0){
     if(!m.hadAttack){m.hadAttack=true;m.until=m.now;m.mode='recover';m.openUntil=0}
@@ -194,7 +201,9 @@ function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
     case 'duck': return {crouch:true};
     case 'catch':
       if(m.intercept&&m.now<=m.intercept.arrives+.11){
-        block=true;axis=dir*.5;aimY=clamp((m.intercept.y-p.y-43)/31,-.8,.8);
+        block=true;axis=dir*.35;
+        if(spear)aimY=clamp((m.intercept.y-p.y-43)/31,-.8,.8);
+        else ({aimX,aimY}=arrowGuardAim(p,m.intercept.y));
       }break;
     case 'kite':
     case 'give ground':
@@ -220,7 +229,7 @@ function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
      floorAt(clamp(p.x+Math.sign(axis)*24,25,width-25))>p.y+21){
     jump=true;m.edgeJumpAt=m.now+duration(r,.62,.93);
   }
-  return {axis,aimY,hit,block,jump};
+  return {axis,aimY,aimX,hit,block,jump};
 }
 
-module.exports={PROFILES,createMind,decide};
+module.exports={PROFILES,createMind,decide,incomingArrow,arrowGuardAim};

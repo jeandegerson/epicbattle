@@ -1,0 +1,108 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const {EventEmitter}=require('node:events');
+const root=path.join(__dirname,'..');
+const source=fs.readFileSync(path.join(root,'server.js'),'utf8');
+
+function game(){
+ let step,clock=100000,id=0;
+ const ctx=vm.createContext({Date:{now:()=>clock},Math,process:{env:{}},__dirname:root,
+  setInterval:f=>{step=f},require:mod=>{
+   if(mod==='node:http')return {createServer:()=>({listen(){}})};
+   if(mod==='ws')return {WebSocketServer:EventEmitter};
+   if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
+   return require(mod.startsWith('./')?path.join(root,mod):mod);
+  }});
+ vm.runInContext(source+'\n globalThis.api={players,commanders,castles,outposts,arrows,wounds,minds,horses,spawn,floorAt,armyDecision,resolveArrowImpact};',ctx);
+ const api=ctx.api;
+ api.outposts.forEach(t=>t.hp=0);
+ for(const c of api.castles)c.towers=[];
+ function unit({x=2400,face=1,role='knight',team,block=true}={}){
+  const p={id:'fighter-'+(++id),role,team,chosen:true,kills:0};
+  api.spawn(p);
+  Object.assign(p,{x,y:api.floorAt(x),face,inv:0,grounded:true,input:{block},last:1e8});
+  api.players.set({readyState:0},p);
+  return p;
+ }
+ function fire(p,{side=p.face,distance=65,height=40,speed=900,vy=0,team}={}){
+  api.arrows.push({id:'arrow-'+(++id),owner:'archer',team,x:p.x+side*distance,y:p.y+height,vx:-side*speed,vy,damage:24,life:2});
+ }
+ return {...api,unit,fire,tick(n=1){while(n--){clock+=1000/30;step()}}};
+}
+
+for(const face of [1,-1]){
+ test('a frontal arrow hits the raised shield before reaching the knight, facing '+face,()=>{
+  const a=game(),p=a.unit({face});
+  a.fire(p);
+  a.tick();
+  assert.equal(a.arrows.length,0,'interception happens out in front, not on the body');
+  assert.equal(p.hp,100);
+  assert.equal(p.impactGuard,true);
+  assert.equal(p.hitZone,'shield');
+  assert.ok(p.st<89,'blocking still costs stamina');
+  assert.equal(a.wounds.length,0);
+ });
+}
+test('raised shields cannot stop rear shots, uncovered feet or arrows below an upward guard',()=>{
+ for(const fixture of [{side:-1},{height:12},{height:32,aimX:.6,aimY:.8}]){
+  const a=game(),p=a.unit();
+  Object.assign(p.input,{aimX:fixture.aimX,aimY:fixture.aimY||0});
+  a.fire(p,fixture);a.tick(5);
+  assert.equal(p.hp,76,JSON.stringify(fixture));
+  assert.equal(p.impactGuard,false);
+  assert.equal(a.wounds.length,1);
+ }
+});
+test('a high tower shot can be intercepted by aiming the shield upward',()=>{
+ const a=game(),p=a.unit();Object.assign(p.input,{aimX:.8,aimY:.6});
+ a.fire(p,{height:85,vy:-365,speed:1000});a.tick(4);
+ assert.equal(p.hp,100);
+ assert.equal(p.hitZone,'shield');
+ assert.equal(a.arrows.length,0);
+});
+test('a fast arrow still hits whichever object it crossed first, not insertion order',()=>{
+ const a=game(),behind=a.unit({x:2380,team:0,block:false}),shield=a.unit({x:2420,team:0});
+ a.commanders.set({},{});a.commanders.set({},{});
+ a.fire(shield,{distance:60,speed:4500,team:1});a.tick();
+ assert.equal(shield.hitZone,'shield');
+ assert.equal(shield.hp,100);
+ assert.equal(behind.hp,100);
+ assert.equal(a.arrows.length,0);
+});
+test('dropping the shield or exhausting stamina leaves the knight exposed',()=>{
+ for(const exhausted of [false,true]){
+  const a=game(),p=a.unit({block:false});
+  a.tick();
+  if(exhausted){p.st=5;p.input.block=true;}
+  a.fire(p);a.tick(4);
+  assert.equal(p.hp,76);
+  assert.equal(p.impactGuard,false);
+ }
+});
+test('a mounted shield covers the rider, not the horse underneath',()=>{
+ const a=game(),p=a.unit();
+ const horse={id:'horse',x:p.x,y:p.y,face:p.face,hp:100,vx:0,rider:p.id};
+ a.horses.push(horse);Object.assign(p,{mounted:true,horse});
+ a.fire(p,{height:96});a.tick(3);
+ assert.equal(p.hitZone,'shield');assert.equal(p.hp,100);
+ a.fire(p,{height:44});a.tick(3);
+ assert.equal(horse.hp,76);assert.equal(p.hp,100);
+});
+test('Conquest knights raise their shield for an imminent arrow while marching',()=>{
+ const a=game(),p=a.unit({team:0,block:false});
+ p.unit='knight';
+ a.commanders.set({},{});a.commanders.set({},{});
+ a.fire(p,{distance:142,team:1,height:52,vy:-30});
+ const mind=require('../bot-ai').createMind(()=>.43,1);
+ for(let i=0;i<7;i++){
+  p.input=a.armyDecision(p,[p],[],a.arrows,mind);
+  a.tick();
+ }
+ assert.equal(p.hp,100);
+ assert.equal(p.hitZone,'shield');
+ assert.equal(a.wounds.length,0);
+});
