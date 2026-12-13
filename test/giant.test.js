@@ -16,7 +16,7 @@ function fixture(){
    if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
    return require(mod.startsWith('./')?resolve(root,mod):mod);
   }});
- vm.runInContext(source+'\nglobalThis.api={commanders,players,castles,outposts,spawn,recruit,floorAt,wirePlayer,resolveArrowImpact,awardDefeat,giantProps,wireGiantProps,resetGiantProps,watchHit};',ctx);
+ vm.runInContext(source+'\nglobalThis.api={commanders,players,castles,outposts,spawn,recruit,floorAt,wirePlayer,resolveArrowImpact,awardDefeat,giantProps,wireGiantProps,resetGiantProps,watchHit,propReady};',ctx);
  const a=ctx.api,red={gold:550,team:0},blue={gold:550,team:1};
  a.commanders.set({},red);a.commanders.set({},blue);
  for(const t of a.outposts)t.hp=0;
@@ -198,7 +198,7 @@ for(const [kind,root,start,enemyX] of [
  a.tick(23);assert.ok(q.hp<112,'swept prop hits enemy in its path');assert.equal(friend.hp,112);
  assert.equal(a.wirePlayer(p).giantPropHeld,undefined);
  const hit=q.hp;assert.ok(hit>=74&&hit<=101,'one hit per prop');
- p.giantRest=Infinity;a.tick(74);assert.equal(prop.state,'spent');
+ p.giantRest=Infinity;a.tick(74);assert.equal(prop.state,kind==='tree'?'fallen':'spent');
  assert.equal(q.hp,hit,'no repeat damage after the first hit');
  a.resetGiantProps();
  assert.equal(a.wireGiantProps().cut.length,0);
@@ -234,4 +234,48 @@ test('the giant corpse seeds from his live pose, falls on articulated limbs and 
    assert.ok(Math.abs(Math.hypot(a.x-b.x,a.y-b.y)-rag.rest[i])<8);
   }
  }
+});
+
+test('the same tree remains where it lands and can be picked up and thrown again',()=>{
+ const a=fixture(),p=a.place(a.giant,582),q=a.unit(794,1);
+ const tree=a.giantProps.find(v=>v.root===626);
+ for(const prop of a.giantProps)if(prop!==tree)prop.state='spent';
+ a.tick(17);
+ assert.equal(tree.state,'held');
+ a.tick(20);assert.equal(tree.state,'air');
+ p.giantRest=Infinity;
+ for(let n=0;tree.state==='air'&&n<75;n++)a.tick();
+ assert.equal(tree.state,'fallen');assert.ok(Math.abs(tree.x-tree.root)>75);
+ assert.equal(a.propReady(tree),false,'a tree is not instantly thrown again as it lands');
+ const site=tree.x;
+ const frame=a.wireGiantProps();
+ assert.ok(frame.cut.includes(tree.root));
+ assert.ok(frame.draw.some(v=>v[0]===tree.id&&v[2]===Math.round(site)&&v[6]==='fallen'));
+ a.tick(170);
+ assert.equal(tree.x,site);assert.equal(tree.state,'fallen');assert.ok(a.propReady(tree));
+ assert.equal(a.wireGiantProps().draw.find(v=>v[0]===tree.id)[6],'fallen','the tree is still visible after dust fades');
+ a.place(p,site-44);a.place(q,site+164,-1);q.hp=112;
+ p.giantRest=0;p.giantPropAt=0;
+ a.tick(17);
+ assert.equal(tree.state,'held','he grabs the object at the landing site, not its old root');
+ assert.ok(tree.x>tree.root+50);assert.equal(a.wirePlayer(p).giantPropHeld,true);
+ a.tick(20);assert.equal(tree.state,'air','the same tree can be thrown again');
+ a.tick(74);assert.ok(q.hp<112);
+ const cut=a.wireGiantProps().cut;
+ assert.equal(cut.filter(x=>x===tree.root).length,1);
+ a.resetGiantProps();
+ assert.deepEqual(Array.from(a.wireGiantProps().cut),[],'a rematch restores the original tree, without duplicates');
+});
+test('stone props and small terrain stones use bitmap cutouts with no drawn fallback',()=>{
+ const html=readFileSync(resolve(root,'index.html'),'utf8'),credits=readFileSync(resolve(root,'art/credits.html'),'utf8');
+ const painter=html.slice(html.indexOf('function folioStone('),html.indexOf('// Project all ground-anchored art'));
+ const blits=[];
+ const draw=vm.runInNewContext(painter+'\nfolioStone',{
+  folioArt:{'stone-cuttings':{naturalWidth:384}},manuscriptStoneTiles:[[13,32,70,46],[118,40,52,38],[218,46,43,32],[301,30,70,48]],
+  g:{drawImage:(...args)=>blits.push(args)}
+ });
+ draw(80,25,20,1);
+ assert.equal(blits.length,1);assert.deepEqual(blits[0].slice(1,5),[118,40,52,38]);
+ assert.match(credits,/clevelandart\.org\/art\/1951\.446/);
+ assert.ok(readFileSync(resolve(root,'art/stone-cuttings.webp')).length>2500);
 });

@@ -82,7 +82,7 @@ body[data-game] #arenaKeys,body[data-game] #warKeys{pointer-events:none}
 #pagesConnect[hidden],#pagesConnect [hidden]{display:none}#pagesConnect button,#inviteDialog button{min-height:34px;font-size:13px}#pagesConnect button{margin:5px 0 0;display:block;width:100%}#endInvite{display:block;margin-top:8px;background:transparent;box-shadow:none}
 #queueDialog{width:min(86vw,350px);padding:14px;text-align:center;border:4px double #815538;background:#efd8a8;color:#563725}
 #queueDialog::backdrop{background:#30221985}#queueDialog p{margin:0 0 12px}#queueDialog button{display:inline-block;min-height:38px;font-size:14px}#queueDialog button[hidden]{display:none}
-</style><script src="./name-policy.js?v=0.2.67"></script><script src="./pages-config.js"></script><script src="./pages-online.js?v=0.2.92"></script><script src="./pages-matchmaking.js?v=0.2.86"></script></head><body><canvas id="c" tabindex="-1" aria-label="The Armed Man battlefield"></canvas><div id="arenaKeys" class="desktop-help">A/D or ←/→ move · Space jump · S crouch · Shift pass<br>J / left click attack · K / right click guard · W/S or mouse aim · M mount if available</div><output id="pagePerf" hidden></output><div id="version">v0.2.92 · Pages</div><button inert id="soundToggle" style="position:absolute;top:32px;right:10px;padding:5px 8px;font:12px Georgia;z-index:2">Sound on</button><button inert id="musicToggle" style="position:absolute;top:32px;right:90px;padding:5px 8px;font:12px Georgia;z-index:2">Music off</button><div id="status"></div><button id="pagesInvite" type="button" hidden>Match invite</button><dialog id="inviteDialog"><p>Share this link, then return to this tab. Your friend can wait here while you’re away.</p><input id="inviteUrl" readonly aria-label="Match invitation link"><button id="shareInvite" type="button" hidden>Share link</button> <button id="copyInvite" type="button">Copy link</button> <button id="closeInvite" type="button">Back to match</button><button id="endInvite" type="button">End this invite</button></dialog><dialog id="queueDialog" aria-labelledby="queueTitle"><h2 class="rubric" id="queueTitle">Online Conquest</h2><p id="queueStatus" role="status" aria-live="polite">Looking for an opponent…</p><button id="queueCancel" type="button">Cancel</button> <button id="queueCPU" type="button" hidden>Play vs CPU instead</button></dialog><div id="pagesConnect" hidden><span id="pagesConnectText" role="status" aria-live="polite"></span><button id="hostFromWaiting" type="button" hidden>Host instead</button><button id="leaveConnection" type="button">Back to menu</button></div><button id="addAI" style="display:none;position:absolute;top:62px;right:10px;padding:6px 9px;font:12px Georgia;z-index:2">Add AI character</button><div id="siegeResult" role="status" aria-live="polite" hidden><span id="siegeOutcome"></span><strong id="siegeHeadline"></strong></div><div id="fieldLedger" aria-label="Conquest army size" hidden>
+</style><script src="./name-policy.js?v=0.2.67"></script><script src="./pages-config.js"></script><script src="./pages-online.js?v=0.2.93"></script><script src="./pages-matchmaking.js?v=0.2.86"></script></head><body><canvas id="c" tabindex="-1" aria-label="The Armed Man battlefield"></canvas><div id="arenaKeys" class="desktop-help">A/D or ←/→ move · Space jump · S crouch · Shift pass<br>J / left click attack · K / right click guard · W/S or mouse aim · M mount if available</div><output id="pagePerf" hidden></output><div id="version">v0.2.93 · Pages</div><button inert id="soundToggle" style="position:absolute;top:32px;right:10px;padding:5px 8px;font:12px Georgia;z-index:2">Sound on</button><button inert id="musicToggle" style="position:absolute;top:32px;right:90px;padding:5px 8px;font:12px Georgia;z-index:2">Music off</button><div id="status"></div><button id="pagesInvite" type="button" hidden>Match invite</button><dialog id="inviteDialog"><p>Share this link, then return to this tab. Your friend can wait here while you’re away.</p><input id="inviteUrl" readonly aria-label="Match invitation link"><button id="shareInvite" type="button" hidden>Share link</button> <button id="copyInvite" type="button">Copy link</button> <button id="closeInvite" type="button">Back to match</button><button id="endInvite" type="button">End this invite</button></dialog><dialog id="queueDialog" aria-labelledby="queueTitle"><h2 class="rubric" id="queueTitle">Online Conquest</h2><p id="queueStatus" role="status" aria-live="polite">Looking for an opponent…</p><button id="queueCancel" type="button">Cancel</button> <button id="queueCPU" type="button" hidden>Play vs CPU instead</button></dialog><div id="pagesConnect" hidden><span id="pagesConnectText" role="status" aria-live="polite"></span><button id="hostFromWaiting" type="button" hidden>Host instead</button><button id="leaveConnection" type="button">Back to menu</button></div><button id="addAI" style="display:none;position:absolute;top:62px;right:10px;padding:6px 9px;font:12px Georgia;z-index:2">Add AI character</button><div id="siegeResult" role="status" aria-live="polite" hidden><span id="siegeOutcome"></span><strong id="siegeHeadline"></strong></div><div id="fieldLedger" aria-label="Conquest army size" hidden>
  <div class="ledger-tallies">
   <span id="armyLabel" role="group" aria-label="Army size"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l6-1.5L16 4l-.7 7c-.5 2.7-2.5 4.8-5.3 6.5-2.8-1.7-4.8-3.8-5.3-6.5z" fill="#456087" stroke="#6a4933" stroke-width="1.1"/><path d="M10 4.5v10M6.7 8.3h6.6" fill="none" stroke="#e7c885" stroke-width="1.3"/></svg><span id="fieldArmy">0/14</span></span>
  </div>
@@ -746,9 +746,20 @@ function paintedDragon(p,a,fire,jaw,view){
  g.restore();
  return true;
 }
-const folioArt=Object.fromEntries(['melun','gatehouse','ruling','tree','oak','sprig','parchment','sward'].map(name=>{
+const folioArt=Object.fromEntries(['melun','gatehouse','ruling','tree','oak','sprig','parchment','sward','stone-cuttings'].map(name=>{
   const img=new Image();img.onload=()=>artRevision++; img.src='./art/'+name+'.webp'+(['tree','oak','sward'].includes(name)?'?v=0.2.67':''); return [name,img];
 }));
+// Actual painted edges and shading, alpha-masked from CMA 1951.446
+// and the Melun scan. Never substitute a drawn rock silhouette.
+const manuscriptStoneTiles=[[13,32,70,46],[118,40,52,38],[218,46,43,32],[301,30,70,48]];
+function folioStone(x,base,height,variant,tilt=0,flip=false){
+ const im=folioArt['stone-cuttings'];
+ if(!im.naturalWidth)return;
+ const tile=manuscriptStoneTiles[variant],width=height*tile[2]/tile[3];
+ if(!tilt&&!flip){g.drawImage(im,...tile,x-width/2,base-height,width,height);return;}
+ g.save();g.translate(x,base);g.rotate(tilt);if(flip)g.scale(-1,1);
+ g.drawImage(im,...tile,-width/2,-height,width,height);g.restore();
+}
 // Project all ground-anchored art in the same coordinate space as the terrain.
 // Sample at the root's fixed world coordinate, not a parallax position.
 function folioFoot(worldX,ground,camera,lift=2){
@@ -1175,10 +1186,7 @@ function folioField(w,h,ground,camera,now=performance.now(),base=h-30){
   paintTerrainSections(camera,w,h);
   for(let j=Math.floor(camera/87)-1;j<(camera+w)/87+1;j++){
     const z=folioHash(j+35),wx=j*87+z*62,x=wx-camera,y=ground-floorAt(wx);
-    if(z>.83){
-      g.fillStyle='#a5a080';g.strokeStyle='#55563e';g.lineWidth=1;
-      g.beginPath();g.moveTo(x-10,y+15);g.quadraticCurveTo(x-6,y+7,x+2,y+5);g.lineTo(x+9,y+11);g.quadraticCurveTo(x+6,y+17,x-10,y+15);g.fill();g.stroke();
-    }
+    if(z>.83)folioStone(x,y+12,8+5*z,j%2?1:0,(z-.9)*3,z>.91);
     const [tufts]=terrainDetail(wx);
     for(let k=0;k<tufts;k++){
       const q=folioHash(j*19+k+81),xx=x+q*58,yy=y+30+k*27+q*17;
@@ -1363,15 +1371,11 @@ function fallingWatch(x,y,team,age){
  g.restore();
 }
 function fallenWatch(x,y,team){
- const im=folioArt.melun;if(!im.naturalWidth)return;
  g.save();g.translate(x,y);g.scale(team===0?1:-1,1);
- const iw=im.naturalWidth,ih=im.naturalHeight;
- for(const [ox,oy,w,h,tilt] of [[-48,1,45,27,-.32],[-18,2,41,44,.22],[29,3,48,22,.42],[51,4,19,12,-.28]]){
-  g.save();g.translate(ox,oy);g.rotate(tilt);
-  g.beginPath();g.moveTo(-w*.53,0);g.lineTo(-w*.42,-h*.66);g.lineTo(-w*.10,-h);
-  g.lineTo(w*.51,-h*.79);g.lineTo(w*.55,-h*.10);g.closePath();g.clip();
-  g.drawImage(im,iw*.21,ih*.36,iw*.6,ih*.28,-w*.57,-h,w*1.14,h);g.restore();
- }
+ folioStone(-45,0,18,2,-.26);
+ folioStone(-13,1,30,3,.19);
+ folioStone(18,1,20,2,.43,true);
+ folioStone(44,3,13,3,-.31);
  g.restore();
 }
 function drawFortifications(w,h,ground,now,base=h-30){
@@ -1810,20 +1814,9 @@ function drawGiantProps(ground,camera,w,dt){
   g.save();g.translate(view.x-camera,ground-view.y);g.rotate(view.a);
   if(state==='spent')g.globalAlpha=Math.max(0,1-((war?.tick||0)-land)/17);
   if(kind==='tree'){
-   if(!folioStamp(oak?'oak':'tree',0,h*.53,h,false))line(0,h*.53,0,-h*.4,'#674630',8);
+   folioStamp(oak?'oak':'tree',0,h*.53,h,false);
   }else{
-   const width=kind==='stone'?h*1.42:h*1.28,base=state==='ready'?0:h*.33;
-   g.beginPath();g.moveTo(-width*.50,base);g.lineTo(-width*.47,base-h*.45);
-   g.lineTo(-width*.19,base-h*.74);g.lineTo(width*.24,base-h*.67);g.lineTo(width*.47,base-h*.29);
-   g.lineTo(width*.5,base);g.closePath();
-   g.fillStyle=kind==='stone'?'#a8a58e':'#a3977f';g.fill();g.save();g.clip();
-   const im=folioArt.melun;
-   if(im.naturalWidth){
-    g.globalAlpha*=kind==='stone'?.45:.88;
-    g.drawImage(im,im.naturalWidth*.27,im.naturalHeight*.46,im.naturalWidth*.36,im.naturalHeight*.24,-width*.55,base-h*.79,width*1.1,h*.85);
-   }
-   g.restore();g.strokeStyle='#514b3c';g.lineWidth=1.35;g.stroke();
-   line(-width*.35,base-h*.38,-width*.11,base-h*.51,'#cbc1a5',1.3);
+   folioStone(0,state==='ready'?1:h*.32,h*.79,(kind==='stone'?0:2)+(id%2),0,false);
   }
   g.restore();
  }

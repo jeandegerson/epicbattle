@@ -4,7 +4,7 @@ const {planSquad,chooseRecruit,mountedFormation,RECRUIT_COSTS:costs,ARMY_CAP}=re
 const squadPlans=[null,null];
 let nextSquadTick=0;
 const http=require('node:http'),fs=require('node:fs'),{WebSocketServer}=require('ws'),{randomUUID}=require('node:crypto');
-const artwork = new Map(['melun','gatehouse','ruling','tree','oak','sprig','initial','parchment','cuttings','outdoors'].map(name => [
+const artwork = new Map(['melun','gatehouse','ruling','tree','oak','sprig','initial','parchment','cuttings','outdoors','stone-cuttings'].map(name => [
   '/art/'+name+'.webp', [__dirname+'/art/'+name+'.webp', 'image/webp']
 ]));
 artwork.set('/art/credits.html', [__dirname+'/art/credits.html', 'text/html; charset=utf-8']);
@@ -760,6 +760,7 @@ function resetGiantProps(){
  for(const t of outposts){add('rubble',t.x-37,36,0,t);add('rubble',t.x+44,32,0,t);}
 }
 function propReady(a){
+ if(a.kind==='tree'&&a.state==='fallen')return battleTick-a.land>=22;
  return a.state==='ready'&&(!a.tower||!a.tower.hp&&a.tower.fell>0&&battleTick-(a.tower.fell||0)>=40);
 }
 function giantObjectTarget(p,from=p.x){
@@ -774,8 +775,8 @@ function giantObjectTarget(p,from=p.x){
 function giantObjectNear(p){
  let best=null,distance=Infinity;
  for(const a of giantProps){
-  const forward=(a.root-p.x)*p.face,dist=Math.abs(forward);
-  if(forward< -12||forward>91||dist>=distance||Math.abs(floorAt(a.root)-p.y)>41||gateLimit(p,a.root)!==a.root||!propReady(a))continue;
+  const forward=(a.x-p.x)*p.face,dist=Math.abs(forward);
+  if(forward< -15||forward>91||dist>=distance||Math.abs(floorAt(a.x)-p.y)>41||gateLimit(p,a.x)!==a.x||!propReady(a))continue;
   best=a;distance=dist;
  }
  return best;
@@ -783,7 +784,7 @@ function giantObjectNear(p){
 function dropOrThrowProp(p,throwIt){
  const a=p.giantObject;p.giantObject=null;p.giantPropHeld=undefined;
  if(!a||a.state!=='held'||a.owner!==p)return;
- a.state='air';a.turn=0;a.hit=new Set();a.flight=0;a.dir=p.face;
+ a.state='air';a.hit=new Set();a.flight=0;a.dir=p.face;a.land=0;
  if(!throwIt){a.vx=0;a.vy=-35;a.safe=true;return;}
  a.vx=p.face*(a.kind==='tree'?405:a.kind==='rubble'?470:500);
  const aim=giantObjectTarget(p,a.x);
@@ -825,7 +826,18 @@ function tickGiantProps(){
   }
   if(a.x!==nx&&Math.abs(dx)<Math.abs(a.vx*dt)*.45){a.vx=0;a.safe=true}
   if(a.y<=floorAt(a.x)+a.h*.18||a.flight>2.4){
-   a.y=floorAt(a.x)+a.h*.18;a.state='spent';a.land=battleTick;
+   const floor=floorAt(a.x);
+   a.land=battleTick;a.vx=0;a.vy=0;a.safe=true;
+   if(a.kind==='tree'){
+    // Leave the original cutout where the throw stopped. The root stays
+    // empty, and future pickups reach this position, not its old root.
+    const span=a.h*.32,left=floorAt(Math.max(0,a.x-span)),right=floorAt(Math.min(W,a.x+span));
+    const lean=Math.atan2(left-right,span*2);
+    const end=a.dir>=0?Math.PI/2:-Math.PI/2;
+    a.turn=end+lean+2*Math.PI*Math.round((a.turn-end-lean)/(2*Math.PI));
+    a.y=Math.max(floor,(left+right)*.5)+a.h*.29;a.state='fallen';
+    a.owner=null;
+   }else{a.y=floor+a.h*.18;a.state='spent';}
   }
  }
 }
@@ -1003,9 +1015,10 @@ function giantTick(p){
    if(!p.giantDone&&p.giantAge>=GIANT_GRAB){
     p.giantDone=true;
     const prop=p.giantPropGoal;
-    if(prop&&propReady(prop)&&Math.abs(prop.root-p.x)<=95){
+    if(prop&&propReady(prop)&&Math.abs(prop.x-p.x)<=95){
      prop.state='held';prop.owner=p;p.giantObject=prop;p.giantPropHeld=true;
-     p.giantLine=true;p.giantReach=Math.max(29,Math.min(87,(prop.root-p.x)*p.face));
+     p.giantLine=true;p.giantReach=Math.max(29,Math.min(87,(prop.x-p.x)*p.face));
+     p.giantLiftTurn=prop.turn||0;
      p.giantPropAt=battleTick+140;
     }
     const intended=fighterById(p.giantTarget);
@@ -1034,7 +1047,9 @@ function giantTick(p){
     const a=p.giantObject,[x,y]=giantGrip(p.giantAge,p.giantReach,true);
     a.x=gateLimit(p,Math.max(25,Math.min(W-25,p.x+p.face*x)));
     a.y=Math.max(floorAt(a.x)+a.h*.18,p.y+y+(a.kind==='tree'?21:6));
-    a.turn=p.face*1.05*giantEase((p.giantAge-GIANT_GRAB)/.53);
+    const curl=giantEase((p.giantAge-GIANT_GRAB)/.53),start=p.giantLiftTurn||0;
+    const grip=p.face*1.05+2*Math.PI*Math.round((start-p.face*1.05)/(2*Math.PI));
+    a.turn=start+(grip-start)*curl;
     p.lastCombatTick=battleTick;
    }
    if(p.giantAge>=GIANT_RELEASE&&p.giantCarry)releaseGiantGrip(p,true);
@@ -1061,7 +1076,7 @@ function giantTick(p){
   const prop=gap>=111&&battleTick>=(p.giantPropAt||0)&&giantObjectTarget(p)?giantObjectNear(p):null;
   if(prop){
    startGiantAction(p,'grab',null);p.giantPropGoal=prop;
-   p.giantStep=Math.max(0,Math.min(27,(prop.root-p.x)*p.face-60));
+   p.giantStep=Math.max(0,Math.min(27,(prop.x-p.x)*p.face-60));
    return;
   }
   if((foe&&gap<=115)||(structure&&gap<=100)){
