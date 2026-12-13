@@ -12,8 +12,11 @@ function run({seed=12,x=1450,spacing=105,count=2,facing=1,src=repo+'/server.js',
    if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
    return require(mod.startsWith('./')?repo+'/'+mod:mod);
   }});
- vm.runInContext(fs.readFileSync(src,'utf8')+'\n globalThis.api={players,castles,commanders,recruit,arrows,wounds,floorAt};',ctx);
+ vm.runInContext(fs.readFileSync(src,'utf8')+'\n globalThis.api={players,castles,outposts,commanders,recruit,arrows,wounds,floorAt};',ctx);
  const a=ctx.api;
+ // Isolate the stated match-up; built-in garrisons would add more archers.
+ for(const t of a.outposts)t.hp=0;
+ for(const c of a.castles)c.towers=[];
  const team=facing===1?0:1,off={team,gold:950},def={team:1-team,gold:950};
  a.commanders.set({},off);a.commanders.set({},def);
  a.recruit(off,'dragon');const d=[...a.players.values()][0];
