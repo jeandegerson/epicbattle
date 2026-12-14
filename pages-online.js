@@ -167,6 +167,8 @@
    }else restore();
   }
   // Each delta is relative to a periodic full keyframe, never another delta.
+  let wireBytes=0,wireStart=performance.now();
+  function countWire(payload){wireBytes+=JSON.stringify(payload).length;const now=performance.now();if(now-wireStart>=1000){sock.wireKbps=(wireBytes/(now-wireStart)).toFixed(1);wireBytes=0;wireStart=now;}}
   let peerDelta=false,sendBase=null,receiveBase=null,baseId=0,receiveId=0,lastKey=0;
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   function encodeFrame(data,raw){
@@ -203,6 +205,7 @@
     if(p.kind==='host-left'&&host){close('The host ended the match.');return}
     if(p.kind!=='frame'||typeof p.data!=='string'||p.data.length>240000)return;
     let message;try{message=decodeFrame(p)}catch{return}if(!message)return;
+    countWire(p);
     host=p.from;lastSeen=now;
     gotYou=gotYou||typeof message.you==='string';gotMode=gotMode||message.conquest===true;
     if(gotYou&&gotMode){confirmed=true;peerPaused=false}
@@ -288,7 +291,7 @@
       if(data.you||data.conquest||data.error){welcome.push(m.data);send('frame',{to:peer,data:m.data});return}
       // Limit large snapshots to 10 Hz; small battles retain 15 Hz.
       const stride=m.data.length>48000?4:m.data.length>24000?3:2;
-      if(++frames%stride===0)send('frame',{to:peer,...(mode==='conquest'&&peerDelta?encodeFrame(data,m.data):{data:m.data})});
+      if(++frames%stride===0){const payload={to:peer,...(mode==='conquest'&&peerDelta?encodeFrame(data,m.data):{data:m.data})};countWire(payload);send('frame',payload);}
      };
      worker.onerror=e=>{e.preventDefault();close('The local battle engine could not start.')};
     }
