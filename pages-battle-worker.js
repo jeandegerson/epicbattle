@@ -1277,6 +1277,17 @@ function armyDecision(p,allies,enemies,shots,m,squad){
   const approach=march(castle.door-dir*Math.max(27,reach-33),p.mounted?.53:.56);
   return inQueue?{...approach,pass:true}:approach;
  }
+ // Formation holds must not indefinitely prevent progress on a quiet front.
+ if(!p.attack&&!p.charging&&!p.down&&gap>650&&watchDist>450){
+  if(!m.quietProgress||Math.abs(p.x-m.quietProgress.x)>45)m.quietProgress={x:p.x,tick:battleTick};
+  if(battleTick-m.quietProgress.tick>90){
+   m.formationRelease=battleTick+90;m.quietProgress={x:p.x,tick:battleTick};
+  }
+  if(battleTick<(m.formationRelease||0)){
+   const target=watch?watch.x-dir*(archer?245:48):castle.door-dir*(archer?245:35);
+   return {...march(target,.72),pass:true};
+  }
+ }else{m.quietProgress=null;m.formationRelease=0;}
  // The screen closes instead of freezing at arrow range. Mounted units
  // still use the real charge, braced spears, shields and stamina systems.
  // Take cover at the watchtower only before contact; engaged fighters,
@@ -2597,7 +2608,12 @@ const bodies=[...players.values()].filter(p=>!p.dead&&p.chosen);recoverFighters(
   const span=same?(p.mounted&&q.mounted?58:p.unit==='giant'?64:p.unit==='dragon'?70:36):22;
   const dx=q.x-p.x;if(Math.abs(dx)>=span)continue;
   // Different unit types may cross briefly, but identical ranks must not stack.
-  if(!same&&Math.abs(p.vx-q.vx)>45)continue;
+  if(!same){
+   const movingThrough=(a,b)=>Math.abs(a.vx||0)>18&&((a.vx||0)-(b.vx||0))*Math.sign(b.x-a.x)>12;
+   if(Math.abs(p.vx-q.vx)>45||movingThrough(p,q)||movingThrough(q,p)||
+      p.unit==='wizard'&&Math.abs(p.vx)>12||q.unit==='wizard'&&Math.abs(q.vx)>12||
+      battleTick<(p.bodyPassUntil||0)||battleTick<(q.bodyPassUntil||0))continue;
+  }
   const sign=Math.sign(dx)|| (String(p.id)<String(q.id)?1:-1),overlap=span-Math.abs(dx);
   const mp=shiftBody(p,-sign*overlap*.5),mq=shiftBody(q,sign*overlap*.5);changed=changed||Math.abs(mp)+Math.abs(mq)>.01;
   const rest=Math.max(0,overlap-Math.abs(mp)-Math.abs(mq));
