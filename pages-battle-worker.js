@@ -705,6 +705,7 @@ function resolveGateStrikes(castle,enemy,defenders,dir){
 function sharesBodyLayer(p,q){
  if((p.team===undefined)!==(q.team===undefined)||p.unit==='giant'||q.unit==='giant'||p.grabbedBy||q.grabbedBy||p.hurled||q.hurled||p.wizardCaught||q.wizardCaught)return false;
  if(p.team===undefined||p.team!==q.team)return true;
+ if(p.unit==='wizard'||q.unit==='wizard')return false;
  // Conquest has one horizontal lane. A mounted lancer takes the
  // adjacent friendly lane, without separation forces or knockback.
  if(p.unit==='cavalry'&&p.mounted||q.unit==='cavalry'&&q.mounted)return false;
