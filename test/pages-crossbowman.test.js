@@ -50,3 +50,17 @@ test('crossbow aim leads moving targets and retains a charging target',()=>{
  assert.ok(result.aimY>0);
  assert.equal(decide({...p,charge:.5},[light,heavy],m,1,101).hit,false);
 });
+
+test('crossbow reload seeks shelter behind infantry rather than standing exposed',()=>{
+ const start=worker.indexOf(" if(p.unit==='crossbowman'&&!p.down");
+ const end=worker.indexOf(" if(p.role==='standard')",start);
+ const decide=new Function('p','enemies','m','dir','battleTick','melee',worker.slice(start,end));
+ for(const dir of [1,-1]){
+  const p={x:0,y:0,face:dir,unit:'crossbowman',attack:2,crossbowReloadUntil:190};
+  const screen={x:50*dir,y:0,role:'spearman'};
+  const threat={x:300*dir,y:0,role:'knight'};
+  const result=decide(p,[threat],{},dir,100,[screen]);
+  assert.ok(result.axis*dir<0);
+  assert.equal(result.pass,true);
+ }
+});
