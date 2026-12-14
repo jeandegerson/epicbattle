@@ -1,0 +1,15 @@
+name: Equal gold battles
+on:
+  push:
+    branches: [dev/soft-counters]
+  pull_request:
+    branches: [gh-pages]
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/equal-gold-battles.cjs
