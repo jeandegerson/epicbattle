@@ -1760,20 +1760,35 @@ function giantTick(p){
  if(dir!==p.face&&gap>13&&battleTick>=(p.giantTurnAt||0)){p.face=dir;p.giantStride=11;p.giantTurnAt=battleTick+18}
  const structure=!foe&&(house===watch?.x||keep.gate>0&&house===keep.door);
  if(dir===p.face&&battleTick>=(p.giantRest||0)){
-  // Stomp crowds. Against one or two foot soldiers, try reaching first;
-  // don't stop to stomp just outside grabbing range.
   const crowd=foes.filter(q=>Math.abs(q.x-p.x)<=129).length;
-  const canReach=foe&&crowd<3&&battleTick>=(p.giantGrabAt||0)&&giantCanGrab(p,foe,117);
-  if(foe&&gap>=9&&gap<=122&&!foe.mounted&&!foe.wizardCaught&&foe.unit!=='giant'&&foe.unit!=='dragon'&&battleTick>=(p.giantKickAt||0)){p.giantKickAt=battleTick+85;startGiantAction(p,'kick',foe);return}
-  if(canReach){startGiantAction(p,'grab',foe);return}
-  const prop=gap>=111&&battleTick>=(p.giantPropAt||0)&&giantObjectTarget(p)?giantObjectNear(p):null;
-  if(prop){
-   startGiantAction(p,'grab',null);p.giantPropGoal=prop;
-   p.giantStep=Math.max(0,Math.min(27,(prop.x-p.x)*p.face-60));
+  const choices=[];
+  const add=(kind,weight,target=null)=>choices.push({kind,weight,target});
+  const grabTarget=front.find(q=>giantCanGrab(p,q,117));
+  const kickTarget=front.find(q=>{const d=(q.x-p.x)*p.face;return d>=9&&d<=122&&!q.mounted&&!q.wizardCaught&&q.unit!=='giant'&&q.unit!=='dragon'&&Math.abs(gateLimit(p,q.x)-q.x)<=1});
+  if(grabTarget&&battleTick>=(p.giantGrabAt||0))add('grab',crowd>=3?0.85:1.2,grabTarget);
+  if(kickTarget&&battleTick>=(p.giantKickAt||0))add('kick',1.1,kickTarget);
+  const prop=battleTick>=(p.giantPropAt||0)&&giantObjectTarget(p)?giantObjectNear(p):null;
+  if(prop)add('prop',1.15,prop);
+  if((foe&&gap<=115)||(structure&&gap<=100))add('stomp',crowd>=3?1.65:0.85);
+  if(choices.length){
+   p.giantAttackCounts??={};
+   const min=Math.min(...choices.map(c=>p.giantAttackCounts[c.kind]||0));
+   for(const c of choices){
+    c.weight*=1/(1+.65*((p.giantAttackCounts[c.kind]||0)-min));
+    if(c.kind===p.giantLastAttack)c.weight*=.32;
+   }
+   let roll=Math.random()*choices.reduce((n,c)=>n+c.weight,0);
+   const chosen=choices.find(c=>(roll-=c.weight)<0)||choices[choices.length-1];
+   p.giantAttackCounts[chosen.kind]=(p.giantAttackCounts[chosen.kind]||0)+1;
+   p.giantLastAttack=chosen.kind;
+   if(chosen.kind==='prop'){
+    startGiantAction(p,'grab',null);p.giantPropGoal=chosen.target;
+    p.giantStep=Math.max(0,Math.min(27,(chosen.target.x-p.x)*p.face-60));
+   }else{
+    if(chosen.kind==='kick')p.giantKickAt=battleTick+85;
+    startGiantAction(p,chosen.kind,chosen.target);
+   }
    return;
-  }
-  if((foe&&gap<=115)||(structure&&gap<=100)){
-   startGiantAction(p,'stomp');return;
   }
  }
  giantStep(p,gap<(foe?53:structure?44:22)?0:dir*GIANT_SPEED);
