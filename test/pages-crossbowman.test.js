@@ -36,3 +36,17 @@ test('crossbow tactical AI prioritizes heavy targets and retreats from close thr
  assert.ok(decide(p,[{...light,x:80}],m,1,101).axis<0);
  assert.equal(decide({...p,attack:2,crossbowReloadUntil:190},[heavy],m,1,102).axis,0);
 });
+
+test('crossbow aim leads moving targets and retains a charging target',()=>{
+ const start=worker.indexOf(" if(p.unit==='crossbowman'&&!p.down");
+ const end=worker.indexOf(" if(p.role==='standard')",start);
+ const decide=new Function('p','enemies','m','dir','battleTick',worker.slice(start,end));
+ const p={x:0,y:0,face:1,unit:'crossbowman',charging:true,charge:.2};
+ const light={id:'light',x:200,y:0,role:'archer',vy:100};
+ const heavy={id:'heavy',x:350,y:0,unit:'giant'};
+ const m={crossbowTarget:'light'};
+ const result=decide(p,[light,heavy],m,1,100);
+ assert.equal(m.crossbowTarget,'light');
+ assert.ok(result.aimY>0);
+ assert.equal(decide({...p,charge:.5},[light,heavy],m,1,101).hit,false);
+});
