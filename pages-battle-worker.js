@@ -722,7 +722,16 @@ for(const post of [...castles.flatMap(c=>c.towers),...outposts]){
  for(const a of post.archers)garrisonById.set(a.id,a);
 }
 const towerAimTurns=new WeakMap();
+function enemyGarrison(p){
+ const t=1-p.team,watch=nextEnemyWatch(p.team);
+ return (watch?[watch]:castles[t].towers).flatMap(tower=>tower.archers||[]).filter(a=>!a.dead);
+}
+function hitGarrison(p,a,damage){
+ if(!a||a.dead||a.team===p.team||!(p.unit==='wizard'||p.unit==='dragon'||p.flying===true))return false;
+ a.hp=Math.max(0,(a.hp??68)-damage);if(!a.hp){a.dead=true;a.shot=0;}return true;
+}
 function fireTower(archer,enemy,options){
+ if(archer.dead)return;
  const {range,damage,delay}=options,t=archer.team,dir=t===0?1:-1,x=archer.x,y=floorAt(x)+(archer.perch||164);
  let target=null,closest=range,forwardTarget=null,forwardDist=range;
  const face=archer.face||dir;
@@ -759,6 +768,7 @@ function fireTower(archer,enemy,options){
  arrows.push({id:randomUUID(),owner:archer.id||'watch-'+t,team:t,x,y,vx,vy,damage,honor:archer.honor||0,life:2.4});
 }
 function clearTowerArcher(a){
+ a.hp=68;a.dead=false;
  towerAimTurns.delete(a);
  a.honorKills=0;a.honorAssists=0;delete a.honor;delete a.kills;
  a.nextShot=0;a.shot=0;a.aim=0;a.face=a.team===0?1:-1;
@@ -1488,7 +1498,9 @@ function dragonTick(p){
    immediate=true;hazard+=side*140;
   }
  }
- const groundSafe=!immediate&&!giantNear&&meleeCount<3&&!(front&&back)&&archersNear<2&&!underVolley;
+ const towerPrey=enemyGarrison(p).filter(a=>Math.abs(a.x-p.x)<350).sort((a,b)=>Math.abs(a.x-target)-Math.abs(b.x-target))[0];
+ const raid=!!towerPrey&&(watch||siege||!q)&&Math.abs(towerPrey.x-target)<100;
+ const groundSafe=!raid&&!immediate&&!giantNear&&meleeCount<3&&!(front&&back)&&archersNear<2&&!underVolley;
  const lightRangedPressure=!!q&&archersOnApproach<=1&&foes.length<=2;
  const takeOff=()=>{mode='peel';age=0;p.dragonEscape=-(Math.sign(hazard)||attackDir);p.dragonLandAfter=battleTick+75;};
  if(!groundSafe&&(mode==='walk'||mode==='land'||p.dragonLandedAttack&&(mode==='gather'||mode==='breath'))){
@@ -1525,16 +1537,16 @@ function dragonTick(p){
   const onFoot=height<2&&p.vy<=0;
   const mayLand=groundSafe&&battleTick>=(p.dragonLandAfter||0);
   const descend=!huntGiant&&!onFoot&&mayLand&&(mode==='land'||perch||dist>255&&dist<445&&!foes.some(e=>e.role==='archer'&&!screened(e)));
-  const lowTarget=siege||watch||(q&&!screened(q)&&(q.y-floorAt(q.x))<100);
+  const lowTarget=raid||siege||watch||(q&&!screened(q)&&(q.y-floorAt(q.x))<100);
   const expectedGap=dist-dragonClamp((p.vx||0)*attackDir*.16,-28,38);
   const verticalGap=q?p.y-q.y-(huntGiant?43:0):Infinity;
-  const canBegin=siege||watch||underVolley&&!huntGiant?dist>85&&dist<245&&height<145:
+  const canBegin=raid?dist>85&&dist<245&&height>145&&height<260:siege||watch||underVolley&&!huntGiant?dist>85&&dist<245&&height<145:
    q&&dist>(huntGiant?98:86)&&dist<(huntGiant?274:253)&&expectedGap>(huntGiant?86:72)&&expectedGap<(huntGiant?246:225)
     &&verticalGap>(huntGiant?-108:-54)&&(verticalGap<124||(p.vy||0)<-60&&verticalGap<172);
   if(!descend&&lowTarget&&canBegin&&(mode!=='walk'||onFoot)&&battleTick>=(p.dragonNext||0)){
    mode='gather';age=0;p.dragonAim=attackDir;p.dragonLandedAttack=onFoot;
    p.dragonFireTarget=siege||watch?null:q?.id;p.dragonWatch=watch;p.dragonWatchId=watch?tower.id:null;p.dragonBreathPitch=.58;p.dragonPassPressured=underVolley;
-   p.dragonScorched=new Set();p.dragonGateHit=false;p.dragonWatchHit=false;p.dragonNextPulse=0;
+   p.dragonGarrisonTarget=raid?towerPrey:null;p.dragonScorched=new Set();p.dragonGateHit=false;p.dragonWatchHit=false;p.dragonNextPulse=0;
   }else if(q&&!siege&&dist<96&&!onFoot&&!descend){
    mode='peel';age=0;p.dragonEscape=Math.abs(p.vx)>50?Math.sign(p.vx):-attackDir;
    p.dragonLandAfter=battleTick+75;
@@ -1571,7 +1583,7 @@ function dragonTick(p){
   }
   fireDepth=Math.max(0,aim*(aimX-p.x));
   if(fireDepth>64){
-   const targetY=focus?focus.y+flameHeight(focus):p.dragonWatch&&markedTower?floorAt(markedTower.x)+83:floorAt(c.door)+59;
+   const targetY=p.dragonGarrisonTarget&&!p.dragonGarrisonTarget.dead?floorAt(p.dragonGarrisonTarget.x)+(p.dragonGarrisonTarget.perch||164):focus?focus.y+flameHeight(focus):p.dragonWatch&&markedTower?floorAt(markedTower.x)+83:floorAt(c.door)+59;
    const wanted=dragonClamp(Math.atan2(p.y+48-targetY,Math.max(28,fireDepth-59)),p.dragonLandedAttack?-.61:.11,1.30);
    const pitch=p.dragonBreathPitch??.58;
    p.dragonBreathPitch=pitch+(wanted-pitch)*Math.min(1,dt*(mode==='gather'?16:5));
@@ -1581,6 +1593,11 @@ function dragonTick(p){
   p.fire=DRAGON_BREATHE-age;
   if(age>=.075&&battleTick>=p.dragonNextPulse){
    p.dragonNextPulse=battleTick+3;
+   const perchTarget=p.dragonGarrisonTarget;
+   if(perchTarget&&!perchTarget.dead&&!p.dragonScorched.has(perchTarget.id)){
+    const d=(perchTarget.x-p.x)*aim,dy=p.y+48-floorAt(perchTarget.x)-(perchTarget.perch||164),angle=p.dragonBreathPitch??.58,along=(d-59)*Math.cos(angle)+dy*Math.sin(angle),off=dy*Math.cos(angle)-(d-59)*Math.sin(angle);
+    if(d>53&&d<239&&along>=4&&along<=174&&Math.abs(off)<42){hitGarrison(p,perchTarget,68);p.dragonScorched.add(perchTarget.id);}
+   }
    const gateX=(c.door-p.x)*aim;
    if(!tower&&!p.dragonGateHit&&c.gate>0&&gateX>64&&gateX<239&&height<114){
     c.gate=Math.max(0,c.gate-34);p.dragonGateHit=true;
@@ -1614,7 +1631,7 @@ function dragonTick(p){
  const groundedAttack=p.dragonLandedAttack&&(mode==='gather'||mode==='breath');
  const climb=mode==='recover'||mode==='peel'||mode==='evade',brake=mode==='gather'||mode==='breath';
  const passHeight=(foe,base)=>foe?Math.max(16,base+dragonClamp((foe.y-ground)*.55,-40,52)):base;
- const targetHeight=mode==='land'||mode==='walk'||groundedAttack?0:mode==='swoop'?passHeight(siege||watch||dist>252||underVolley?null:q,huntGiant?94:underVolley?25:48):brake?passHeight(carefulPass&&!giant(focus)?null:focus,giant(focus)?88:39):mode==='evade'?232:climb?168:146;
+ const targetHeight=raid&&(mode==='swoop'||brake||mode==='travel')?210:mode==='land'||mode==='walk'||groundedAttack?0:mode==='swoop'?passHeight(siege||watch||dist>252||underVolley?null:q,huntGiant?94:underVolley?25:48):brake?passHeight(carefulPass&&!giant(focus)?null:focus,giant(focus)?88:39):mode==='evade'?232:climb?168:146;
  const ahead=floorAt(dragonClamp(p.x+(p.vx||0)*.24,55,W-55));
  const targetY=ground+targetHeight+Math.max(0,ahead-ground)*.68;
  const goal=mode==='walk'?(perch&&!watch?dragonClamp(dx*1.35,-74,74):attackDir*dragonClamp((dist-154)*1.5,-95,129)):
@@ -2056,7 +2073,7 @@ function wizardLightningPlan(p,foes,allies=[]){
   const d=Math.abs(q.x-p.x),heavy=q.unit==='dragon'||q.unit==='giant';
   if(d>LIGHTNING_RANGE||!wizardVisible(p,q))continue;
   const cap=heavy?105:138;
-  const high=heavy||q.mounted||q.unit==='wizard'||q.honor>0;
+  const high=heavy||q.garrison||q.mounted||q.unit==='wizard'||q.honor>0;
   if(!high&&d>167&&!wizardEngaged(p,q,allies))continue; // don't spend everything on a distant rank-and-file unit
   if(q.hp<=22&&d>148)continue; // let nearby troops finish it
   const score=(q.hp<=cap?58:27)+(q.mounted?34:0)+(heavy?31:0)+(q.honor||0)*13+
@@ -2095,6 +2112,8 @@ function wizardTick(p){
  const watch=nextEnemyWatch(p.team),dir=p.team===0?1:-1;
  const foes=all.filter(q=>q.team===1-p.team&&!q.dead&&(!watchScreens(watch,q.x,dir)||Math.abs(q.x-p.x)<88));
  let station=wizardStation(p,allies,foes);
+ const garrison=enemyGarrison(p).map(a=>({...a,garrison:a,y:floorAt(a.x)+(a.perch||164)-35,hp:a.hp??68}));
+ if(p.st>=100&&!foes.some(q=>Math.abs(q.x-p.x)<180)&&garrison.length){const a=garrison.sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];if(Math.abs(a.x-p.x)>LIGHTNING_RANGE-20)station=gateLimit(p,a.x-dir*(LIGHTNING_RANGE-35));}
  const cast=p.wizardCast;
  if(cast){
   const age=battleTick-cast.start;
@@ -2107,7 +2126,9 @@ function wizardTick(p){
     wizardSpells.push({id:++wizardSerial,kind:'wind',owner:p,x:cast.x,y:floorAt(cast.x),start:battleTick,end:battleTick+WIND_TIME,victims:new Map()});
    }else{
     const q=cast.target;
-    if(wizardVisible(p,q)&&Math.abs(q.x-p.x)<=LIGHTNING_RANGE+26){
+    if(q.garrison&&!q.garrison.dead&&Math.abs(q.x-p.x)<=LIGHTNING_RANGE+26){
+     wizardSpells.push({id:++wizardSerial,kind:'lightning',x:q.x,y:q.y+35,start:battleTick,end:battleTick+13});hitGarrison(p,q.garrison,138);
+    }else if(!q.garrison&&wizardVisible(p,q)&&Math.abs(q.x-p.x)<=LIGHTNING_RANGE+26){
      const dir=Math.sign(q.x-p.x)||p.face,heavy=q.unit==='giant'||q.unit==='dragon',y=q.y+(q.unit==='giant'?143:q.mounted?119:61);
      wizardSpells.push({id:++wizardSerial,kind:'lightning',x:q.x,y,start:battleTick,end:battleTick+13});
      applyDamage(q,heavy?105:138,q.x,y,dir,false,true,p);
@@ -2122,7 +2143,7 @@ function wizardTick(p){
  if(!p.wizardCast&&!p.down&&!p.stagger&&!p.burn&&!p.inv&&p.grounded&&victory===null){
   if(battleTick>=(p.wizardRest||0))p.st=Math.min(100,p.st+dt*10);
   if(p.st>=55&&battleTick%5===0){
-   const wind=wizardWindPlan(p,foes,allies),bolt=p.st>=100?wizardLightningPlan(p,foes,allies):null;
+   const wind=wizardWindPlan(p,foes,allies),bolt=p.st>=100?wizardLightningPlan(p,foes.concat(garrison),allies):null;
    const pick=wind&&(!bolt||wind.score>=bolt.score)?wind:bolt;
    if(pick){
     p.face=Math.sign(pick.x-p.x)||p.face;p.st-=pick.kind==='wind'?55:100;
