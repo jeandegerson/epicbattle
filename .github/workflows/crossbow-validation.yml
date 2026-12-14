@@ -13,5 +13,5 @@ jobs:
         with:
           node-version: '22'
       - run: node --check pages-battle-worker.js
-      - run: node --test test/pages-crossbowman.test.js
+      - run: node --test test/pages-crossbowman.test.js test/pages-crossbow-battle.test.js
       - run: node --test test/*.test.js
