@@ -1,0 +1,55 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const {counterRecruit,commandPlan}=require('../conquest-command');
+const {RECRUIT_COSTS:costs}=require('../squad-ai');
+const castles=[{door:360,gate:360},{door:4440,gate:360}];
+let id=0;
+const unit=(unit,x,props={})=>({id:String(++id),unit,role:unit==='cavalry'?'knight':unit,x,hp:100,mounted:unit==='cavalry',...props});
+const plan=(stage='press')=>({stage,orders:new Map()});
+test('CPU buys spears for live horses, supports them, and does not counter dismounted men as cavalry',()=>{
+ const enemies=[unit('cavalry',1960),unit('cavalry',1980)];
+ assert.equal(counterRecruit([],enemies,castles[0],90,costs),'spearman');
+ const line=Array.from({length:3},()=>unit('spearman',1600));
+ assert.equal(counterRecruit(line,enemies,castles[0],25,costs),'archer');
+ enemies.forEach(p=>p.mounted=false);
+ assert.equal(counterRecruit([],enemies,castles[0],90,costs),undefined);
+});
+test('CPU counters heavy creatures with bows, shield lines with axes, and avoids saving in a gate emergency',()=>{
+ assert.equal(counterRecruit([unit('knight',700)],[unit('dragon',700)],castles[0],25,costs),'archer');
+ const shieldLine=Array.from({length:3},()=>unit('knight',1500));
+ assert.equal(counterRecruit([],shieldLine,castles[0],45,costs),'axeman');
+ const invaders=Array.from({length:2},()=>unit('axeman',330));
+ assert.equal(counterRecruit([],invaders,{...castles[0],gate:0},180,costs),'knight');
+});
+for(const team of [0,1])test('CPU regroups at a living tower only temporarily, team '+team,()=>{
+ const X=x=>team===0?x:4800-x;
+ const forward=unit('knight',X(1950)),reinforcement=unit('spearman',X(1490)),archer=unit('archer',X(1890));
+ const ours=[forward,reinforcement,archer],enemy=Array.from({length:5},(_,i)=>unit('axeman',X(2220+i*16)));
+ const tower={id:'tower',team,x:X(1850),hp:100};
+ const retreat=commandPlan(plan(),team,ours,enemy,castles,[tower],100,null);
+ assert.equal(retreat.command.mode,'hold');
+ assert.ok((retreat.orders.get(archer.id).hold-X(1850))*(team===0?1:-1)<0);
+ const resume=commandPlan(plan(),team,ours,enemy,castles,[tower],retreat.command.until,retreat);
+ assert.equal(resume.command.mode,'press');
+ assert.ok(resume.command.retry>retreat.command.until);
+ assert.equal(commandPlan(plan(),team,ours,enemy,castles,[{...tower,hp:0}],105,retreat).orders.size,0);
+ assert.equal(commandPlan(plan('occupy'),team,ours,enemy,castles,[tower],100,null).orders.size,0);
+});
+test('only the CPU gets command orders over the real Worker interface',()=>{
+ let step,id=0;
+ const sent=[],self={setInterval:f=>step=f,postMessage:m=>sent.push(m)};
+ const ctx=vm.createContext({self,crypto:{randomUUID:()=>String(++id)}});
+ const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
+ const source=read('pages-battle-worker.js');
+ assert.ok(source.includes(read('conquest-command.js')),'deployed command code mirrors the source');
+ vm.runInContext(source+'\nglobalThis.api={players,squadPlans,cpuKey,commanders,cpuCommand};',ctx);
+ const send=(type,seat,m)=>self.onmessage({data:{type,seat,data:JSON.stringify(m)}});
+ send('open','local');send('input','local',{mode:'conquest-cpu',name:'Arthur'});
+ assert.ok(ctx.api.commanders.has(ctx.api.cpuKey));
+ for(let i=0;i<90;i++)step();
+ assert.ok(ctx.api.squadPlans[1]?.command);
+ assert.equal(ctx.api.squadPlans[0]?.command,undefined);
+ assert.ok([...ctx.api.players.values()].some(q=>q.team===1));
+ assert.ok(sent.some(m=>m.type==='frame'));
+});
