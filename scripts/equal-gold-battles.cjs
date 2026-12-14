@@ -5,12 +5,12 @@ const cases=[
 ['spears/cavalry',['spearman','spearman','spearman'],['cavalry']],
 ['axes/knights',Array(2).fill('axeman'),Array(3).fill('knight')],
 ['crossbows/knights',Array(3).fill('crossbowman'),Array(5).fill('knight')],
-['cavalry/archers',['cavalry','cavalry','cavalry','cavalry','cavalry'],Array(18).fill('archer')],
+['cavalry/archers',['cavalry','knight','knight'],Array(6).fill('archer')],
 ['archers/spears',Array(6).fill('archer'),Array(5).fill('spearman')],
 ['crossbows/giant',['crossbowman','crossbowman','crossbowman','knight'],['giant']],
 ['archers/dragon',Array(8).fill('archer'),['dragon']],
 ['cavalry/wizard',['cavalry','knight','knight'],['wizard']],
-['mixed',['cavalry','knight','spearman','crossbowman','knight'],['knight','knight','spearman','axeman','archer','archer','archer']]
+['mixed',['cavalry','knight','spearman','knight','knight'],['knight','knight','spearman','axeman','archer','archer','archer']]
 ];
 const cost=a=>a.reduce((s,r)=>s+costs[r],0);
 function run(a,b,seed){
