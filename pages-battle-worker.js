@@ -1150,7 +1150,15 @@ function armyDecision(p,allies,enemies,shots,m,squad){
    const away=Math.sign(p.x-threat.x)||-dir;
    return {axis:away*.85,pass:true};
   }
-  if(p.attack&&p.crossbowReloadUntil>battleTick)return {axis:0};
+  if(p.attack&&p.crossbowReloadUntil>battleTick){
+   const screen=melee.filter(q=>!q.dead&&Math.abs(q.x-p.x)<380&&dir*(q.x-p.x)>-100).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
+   if(screen){
+    const shelter=screen.x-dir*125,delta=shelter-p.x;
+    if(Math.abs(delta)>35&&dir*delta<0)return {axis:Math.sign(delta)*.65,pass:true};
+   }
+   if(distance<220)return {axis:(Math.sign(p.x-threat.x)||-dir)*.65,pass:true};
+   return {axis:0};
+  }
   const targets=enemies.filter(q=>!q.dead&&!q.inv&&Math.abs(q.x-p.x)>=145&&Math.abs(q.x-p.x)<=430);
   const score=q=> (q.unit==='giant'?100:q.mounted?85:q.role==='knight'?65:20)+(q.attack?20:0)-Math.abs(q.x-p.x)*.12;
   const target=targets.find(q=>p.charging&&q.id===m.crossbowTarget)||targets.sort((a,b)=>score(b)-score(a))[0];
