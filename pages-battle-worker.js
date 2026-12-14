@@ -1129,6 +1129,18 @@ function armyDecision(p,allies,enemies,shots,m,squad){
  const horseThreat=runawayHorseOrder(p,m,nearest);if(horseThreat)return horseThreat;
  const tactical=()=>{if(archer&&nearest&&gap<65&&Math.abs(nearest.y-p.y)<65&&!p.attack){p.charging=false;p.charge=0;return {axis:(Math.sign(p.x-nearest.x)||-dir)*.9};}const action=decide(p.unit==='cavalry'&&!p.mounted?{...p,role:'spearman'}:p,enemies,shots,m,dt,floorAt,W,order?.target);if(p.role==='axeman'&&action.block){action.block=false;action.hit=false;action.axis=-p.face*.45;}return action;};
  const march=(target,speed=.46)=>{const dx=target-p.x,axis=archer?archerMarchAxis(p,m,target,speed):Math.abs(dx)<18?0:Math.sign(dx)*Math.min(speed,Math.max(.19,Math.abs(dx)/110));return {axis,jump:!!axis&&p.grounded&&floorAt(p.x+Math.sign(axis)*24)>p.y+20}};
+ // A threatened friendly tower offers a safe defensive firing opportunity.
+ if(archer&&p.moraleRetreat&&!p.down&&!p.wizardCaught&&p.burn<=0&&gap>155){
+  const target=enemies.filter(q=>!q.dead&&!q.inv&&Math.abs(q.x-p.x)>=155&&Math.abs(q.x-p.x)<=420&&outposts.some(t=>t.team===p.team&&t.hp>0&&Math.abs(t.x-q.x)<125&&(t.x-p.x)*(q.x-p.x)>0&&Math.abs(t.x-p.x)<Math.abs(q.x-p.x)+65)&&(q.attack||q.charging||q.input?.hit)).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
+  if(target){
+   const d=Math.sign(target.x-p.x),dist=Math.abs(target.x-p.x);
+   if(!p.charging&&p.face!==d)return {axis:d*.3,lookDir:d};
+   if(p.charging&&p.face!==d){p.charging=false;p.charge=0;return {axis:d*.3,lookDir:d};}
+   const flight=dist/1050,angle=Math.atan2(target.y-p.y+190*flight*flight,dist);
+   if(battleTick%6===0){m.morale=Math.min(1,m.morale+.018);if(m.morale>.48)p.moraleRetreat=false;}
+   return {axis:d*Math.cos(angle),aimX:Math.cos(angle),aimY:Math.sin(angle),hit:!p.attack&&p.charge<.75};
+  }
+ }
  if(p.moraleRetreat){
   if(p.down||p.wizardCaught)return {};
   if(p.attack)return {axis:-dir*.35};
