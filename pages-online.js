@@ -238,7 +238,7 @@
   queueMicrotask(()=>{
    try{
     if(!isGuest){
-     worker=new Worker('./pages-battle-worker.js?v=0.3.52');
+     worker=new Worker('./pages-battle-worker.js?v=0.3.53');
      worker.onmessage=({data:m})=>{
       if(m?.type==='ready'){
        worker.postMessage({type:'open',seat:'local'});workerReady=true;opened();return;
@@ -259,7 +259,7 @@
       const data=JSON.parse(m.data);
       if(data.you||data.conquest||data.error){welcome.push(m.data);send('frame',{to:peer,data:m.data});return}
       // Limit large snapshots to 10 Hz; small battles retain 15 Hz.
-      const stride=m.data.length>24000?3:2;
+      const stride=m.data.length>48000?4:m.data.length>24000?3:2;
       if(++frames%stride===0)send('frame',{to:peer,data:m.data});
      };
      worker.onerror=e=>{e.preventDefault();close('The local battle engine could not start.')};
