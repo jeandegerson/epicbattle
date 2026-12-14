@@ -2286,7 +2286,7 @@ function awardDefeat(victim,owner,team){
   helper.honorAssists=(helper.honorAssists||0)+1;
   updateFighterHonor(helper);
  }
- reward(team,30+10*(victim.honor||0));
+ // Kills grant honor and experience, but no gold: avoid economic snowballing.
 }
 const wounds=[];
 let battleTick=0,woundId=0;
