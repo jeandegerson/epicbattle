@@ -25,3 +25,21 @@ for(const seed of [87,321,2026])for(const team of [0,1])test('mixed crossbow bat
  assert.ok(fired,'crossbowmen never fired');
  assert.ok(bows.some(p=>p.dead||Math.abs(p.x-x)>30||p.crossbowReloadUntil>0));
 });
+
+for(const enemyRole of ['cavalry','archer','spearman','axeman','giant','wizard','dragon'])test('crossbow encounter against '+enemyRole,()=>{
+ const a=game(321),team=0,watch=a.nextEnemyWatch(team),x=watch.x-480;
+ const p=a.add(team,'crossbowman',x);
+ a.add(team,'spearman',x+65);
+ const enemy=a.add(1,enemyRole,x+300);
+ let shots=0,last=0;
+ for(let i=0;i<1200;i++){
+  a.step();
+  assert.ok(Number.isFinite(p.x)&&Number.isFinite(p.hp));
+  if(p.crossbowReloadUntil>last){
+   if(last)assert.ok(p.crossbowReloadUntil-last>=90,'reload was bypassed');
+   last=p.crossbowReloadUntil;shots++;
+  }
+ }
+ console.log(JSON.stringify({enemyRole,shots,crossbowHP:p.hp,enemyHP:enemy.hp,crossbowDead:!!p.dead,enemyDead:!!enemy.dead}));
+ assert.ok(shots>0||p.dead,'surviving crossbowman never fired');
+});
