@@ -1976,12 +1976,13 @@ function giantTick(p){
   const crowd=foes.filter(q=>Math.abs(q.x-p.x)<=129).length;
   const choices=[];
   const add=(kind,weight,target=null)=>choices.push({kind,weight,target});
-  const grabTarget=front.find(q=>giantCanGrab(p,q,117));
+  const rangedPressure=[...players.values()].filter(q=>giantFoe(p,q,480,100)&&q.role==='archer'&&(q.x-p.x)*p.face>0).length;
+  const grabTarget=front.find(q=>giantCanGrab(p,q,117)&&(rangedPressure<2||q.role==='archer'));
   const kickTarget=front.find(q=>{const d=(q.x-p.x)*p.face;return d>=9&&d<=122&&!q.mounted&&!q.wizardCaught&&q.unit!=='giant'&&q.unit!=='dragon'&&Math.abs(gateLimit(p,q.x)-q.x)<=1});
   if(grabTarget&&battleTick>=(p.giantGrabAt||0))add('grab',crowd>=3?0.85:1.2,grabTarget);
-  if(kickTarget&&battleTick>=(p.giantKickAt||0))add('kick',1.1,kickTarget);
+  if(kickTarget&&battleTick>=(p.giantKickAt||0))add('kick',rangedPressure>=2?2.1:1.1,kickTarget);
   const prop=battleTick>=(p.giantPropAt||0)&&giantObjectTarget(p)?giantObjectNear(p):null;
-  if(prop)add('prop',1.15,prop);
+  if(prop)add('prop',rangedPressure>=2?3:1.15,prop);
   if((foe&&gap<=115)||(structure&&gap<=100))add('stomp',crowd>=3?1.65:0.85);
   if(choices.length){
    p.giantAttackCounts??={};
@@ -2110,11 +2111,11 @@ function wizardTick(p){
  }
  if(!p.wizardCast&&!p.down&&!p.stagger&&!p.burn&&!p.inv&&p.grounded&&victory===null){
   if(battleTick>=(p.wizardRest||0))p.st=Math.min(100,p.st+dt*10);
-  if(p.st>=100&&battleTick%5===0){
-   const wind=wizardWindPlan(p,foes,allies),bolt=wizardLightningPlan(p,foes,allies);
+  if(p.st>=55&&battleTick%5===0){
+   const wind=wizardWindPlan(p,foes,allies),bolt=p.st>=100?wizardLightningPlan(p,foes,allies):null;
    const pick=wind&&(!bolt||wind.score>=bolt.score)?wind:bolt;
    if(pick){
-    p.face=Math.sign(pick.x-p.x)||p.face;p.st=0;
+    p.face=Math.sign(pick.x-p.x)||p.face;p.st-=pick.kind==='wind'?55:100;
     p.wizardCast={...pick,start:battleTick,windup:pick.kind==='wind'?14:23};
     p.wizardPose=pick.kind;p.wizardAge=0;p.wizardAim=pick.x;p.wizardRest=battleTick+43;p.lastCombatTick=battleTick;
     station=p.x;p.vx=0;
