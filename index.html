@@ -83,7 +83,7 @@ body[data-game] #arenaKeys,body[data-game] #warKeys{pointer-events:none}
 #pagesConnect[hidden],#pagesConnect [hidden]{display:none}#pagesConnect button,#inviteDialog button{min-height:34px;font-size:13px}#pagesConnect button{margin:5px 0 0;display:block;width:100%}#endInvite{display:block;margin-top:8px;background:transparent;box-shadow:none}
 #queueDialog{width:min(86vw,350px);padding:14px;text-align:center;border:4px double #815538;background:#efd8a8;color:#563725}
 #queueDialog::backdrop{background:#30221985}#queueDialog p{margin:0 0 12px}#queueDialog button{display:inline-block;min-height:38px;font-size:14px}#queueDialog button[hidden]{display:none}
-</style><script src="./name-policy.js?v=0.2.67"></script><script src="./pages-config.js"></script><script src="./pages-online.js?v=0.3.39"></script><script src="./spell-motion.js?v=0.2.97"></script><script src="./pages-matchmaking.js?v=0.2.86"></script></head><body><canvas id="c" tabindex="-1" aria-label="The Armed Man battlefield"></canvas><div id="arenaKeys" class="desktop-help">A/D or ←/→ move · Space jump · S crouch · Shift pass<br>J / left click attack · K / right click guard · W/S or mouse aim · M mount if available</div><output id="pagePerf" hidden></output><div id="version">v0.3.39 · Pages</div><button inert id="soundToggle" style="position:absolute;top:32px;right:10px;padding:5px 8px;font:12px Georgia;z-index:2">Sound on</button><button inert id="musicToggle" style="position:absolute;top:32px;right:90px;padding:5px 8px;font:12px Georgia;z-index:2">Music on</button><div id="status"></div><button id="pagesInvite" type="button" hidden>Match invite</button><dialog id="inviteDialog"><p>Share this link, then return to this tab. Your friend can wait here while you’re away.</p><input id="inviteUrl" readonly aria-label="Match invitation link"><button id="shareInvite" type="button" hidden>Share link</button> <button id="copyInvite" type="button">Copy link</button> <button id="closeInvite" type="button">Back to match</button><button id="endInvite" type="button">End this invite</button></dialog><dialog id="queueDialog" aria-labelledby="queueTitle"><h2 class="rubric" id="queueTitle">Online Conquest</h2><p id="queueStatus" role="status" aria-live="polite">Looking for an opponent…</p><button id="queueCancel" type="button">Cancel</button> <button id="queueCPU" type="button" hidden>Play vs CPU instead</button></dialog><div id="pagesConnect" hidden><span id="pagesConnectText" role="status" aria-live="polite"></span><button id="hostFromWaiting" type="button" hidden>Host instead</button><button id="leaveConnection" type="button">Back to menu</button></div><button id="addAI" style="display:none;position:absolute;top:62px;right:10px;padding:6px 9px;font:12px Georgia;z-index:2">Add AI character</button><div id="siegeResult" role="status" aria-live="polite" hidden><span id="siegeOutcome"></span><strong id="siegeHeadline"></strong></div><div id="fieldLedger" aria-label="Conquest army size" hidden>
+</style><script src="./name-policy.js?v=0.2.67"></script><script src="./pages-config.js"></script><script src="./pages-online.js?v=0.3.40"></script><script src="./spell-motion.js?v=0.2.97"></script><script src="./pages-matchmaking.js?v=0.2.86"></script></head><body><canvas id="c" tabindex="-1" aria-label="The Armed Man battlefield"></canvas><div id="arenaKeys" class="desktop-help">A/D or ←/→ move · Space jump · S crouch · Shift pass<br>J / left click attack · K / right click guard · W/S or mouse aim · M mount if available</div><output id="pagePerf" hidden></output><div id="version">v0.3.40 · Pages</div><button inert id="soundToggle" style="position:absolute;top:32px;right:10px;padding:5px 8px;font:12px Georgia;z-index:2">Sound on</button><button inert id="musicToggle" style="position:absolute;top:32px;right:90px;padding:5px 8px;font:12px Georgia;z-index:2">Music on</button><div id="status"></div><button id="pagesInvite" type="button" hidden>Match invite</button><dialog id="inviteDialog"><p>Share this link, then return to this tab. Your friend can wait here while you’re away.</p><input id="inviteUrl" readonly aria-label="Match invitation link"><button id="shareInvite" type="button" hidden>Share link</button> <button id="copyInvite" type="button">Copy link</button> <button id="closeInvite" type="button">Back to match</button><button id="endInvite" type="button">End this invite</button></dialog><dialog id="queueDialog" aria-labelledby="queueTitle"><h2 class="rubric" id="queueTitle">Online Conquest</h2><p id="queueStatus" role="status" aria-live="polite">Looking for an opponent…</p><button id="queueCancel" type="button">Cancel</button> <button id="queueCPU" type="button" hidden>Play vs CPU instead</button></dialog><div id="pagesConnect" hidden><span id="pagesConnectText" role="status" aria-live="polite"></span><button id="hostFromWaiting" type="button" hidden>Host instead</button><button id="leaveConnection" type="button">Back to menu</button></div><button id="addAI" style="display:none;position:absolute;top:62px;right:10px;padding:6px 9px;font:12px Georgia;z-index:2">Add AI character</button><div id="siegeResult" role="status" aria-live="polite" hidden><span id="siegeOutcome"></span><strong id="siegeHeadline"></strong></div><div id="fieldLedger" aria-label="Conquest army size" hidden>
  <div class="ledger-tallies">
   <span id="armyLabel" role="group" aria-label="Army size"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l6-1.5L16 4l-.7 7c-.5 2.7-2.5 4.8-5.3 6.5-2.8-1.7-4.8-3.8-5.3-6.5z" fill="#456087" stroke="#6a4933" stroke-width="1.1"/><path d="M10 4.5v10M6.7 8.3h6.6" fill="none" stroke="#e7c885" stroke-width="1.3"/></svg><span id="fieldArmy">0/14</span></span>
  </div>
@@ -152,7 +152,7 @@ function samplePageFrame(now){
  if(now<perfNext||frameTimes.length<2)return;
  const p95=a=>a.length?Math.round(a.slice().sort((x,y)=>x-y)[Math.floor((a.length-1)*.95)]):'–';
  const fps=Math.round(1000*frameTimes.length/frameTimes.reduce((a,b)=>a+b,0));
- pagePerf.textContent='Display: '+fps+' FPS · p95 '+p95(frameTimes)+' ms\nGame updates: '+p95(snapshotTimes)+' ms · units '+ps.length;
+ pagePerf.textContent='Display: '+fps+' FPS · p95 '+p95(frameTimes)+' ms\nGame updates: '+p95(snapshotTimes)+' ms · units '+ps.length+' · scale '+renderScale.toFixed(2);
  pagePerf.hidden=false;perfNext=now+1250;frameTimes=[];snapshotTimes=[];
 }
 const controls=document.querySelector('#controls'), mount=document.querySelector('#mount'), warCamera=document.querySelector('#warCamera');
@@ -2461,18 +2461,24 @@ function conquestGroundLine(base,left,width){
  return 83+span*.76+Math.min(middle,low+span*.10);
 }
 const androidRender=/Android/i.test(navigator.userAgent);
-let renderScale=androidRender?1:Math.min(devicePixelRatio,2),renderCost=0,renderSamples=0,renderAdjustAt=0,previousPaint=0;
+let renderScale=androidRender?.85:Math.min(devicePixelRatio,2),renderCost=0,renderSamples=0,renderAdjustAt=0,previousPaint=0,frameDeadline=0;
 function frame(){requestAnimationFrame(frame);const now=performance.now();
- if(androidRender&&previousPaint&&now-previousPaint<30)return;
+ // Keep a deadline rather than resetting the frame interval after a late paint.
+ if(androidRender){
+  if(!frameDeadline||now-frameDeadline>150)frameDeadline=now;
+  if(now+2<frameDeadline)return;
+  frameDeadline+=1000/30;
+  if(frameDeadline<now-16)frameDeadline=now+1000/30;
+ }
  if(previousPaint&&now-previousPaint<200){renderCost+=now-previousPaint;renderSamples++;}
  previousPaint=now;
  if(now>renderAdjustAt&&renderSamples>=30){
   const average=renderCost/renderSamples;
-  if(average>(androidRender?40:24))renderScale=Math.max(.75,renderScale-.25);
-  else if(average<(androidRender?35:18))renderScale=Math.min(androidRender?1:Math.min(devicePixelRatio,2),renderScale+.25);
+  if(average>(androidRender?40:24))renderScale=Math.max(androidRender?.6:.75,renderScale-.15);
+  else if(average<(androidRender?35:18))renderScale=Math.min(androidRender?.85:Math.min(devicePixelRatio,2),renderScale+.15);
   renderCost=0;renderSamples=0;renderAdjustAt=now+4000;
  }
- const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;
+ const dt=Math.min(.1,(now-lastFrame)/1000);lastFrame=now;
  if(document.hidden||join.style.display!=='none'){resetPagePerf();return;}
  samplePageFrame(now);
  if(viewportDirty){
