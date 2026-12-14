@@ -13,6 +13,8 @@ const CASES=Object.freeze({
  dragon:['dragon','archer','spearman','knight'],
  wizard:['wizard','knight','spearman','archer'],
  pivot:['archer','archer','knight','/','spearman','cavalry','axeman'],
+ pivot70:['archer','archer','knight','/','spearman','cavalry','axeman'],
+ screenedCrossbows:['knight','crossbowman','spearman','crossbowman'],
 });
 const inc=(map,key,by=1)=>{map[key]=(map[key]||0)+by;};
 const label=p=>p.role==='standard'?'banner':p.unit;
@@ -29,7 +31,7 @@ function createBattle(source,seed){
  const a=ctx.api;
  return {...a,step(){t++;tic();},get tick(){return t;}};
 }
-function scenario(source,name,seed,cpuSide,maxTicks=3900){
+function scenario(source,name,seed,cpuSide,maxTicks=3900,{trace=false}={}){
  if(!Object.hasOwn(CASES,name))throw new Error('Unknown case: '+name);
  if(![0,1].includes(cpuSide)||!Number.isInteger(maxTicks)||maxTicks<1||!Number.isInteger(seed))
   throw new Error('Expected an integer seed, army side and positive tick limit');
@@ -40,11 +42,12 @@ function scenario(source,name,seed,cpuSide,maxTicks=3900){
  const plan=CASES[name],pivot=plan.indexOf('/');
  const open=pivot<0?plan:plan.slice(0,pivot),late=pivot<0?plan:plan.slice(pivot+1);
  const was=new Map(),roster=[{},{}],intents=[{},{}],roles=[{},{}];
- const formations=[[],[]],armySamples=[0,0],shots=[0,0],previousAttack=new Map();
+ const formations=[[],[]],armySamples=[0,0],shots=[0,0],bolts=[0,0],previousAttack=new Map(),previousReload=new Map(),timeline=[];
+ const switchTick=name==='pivot70'?2100:900;
  let recruitIndex=0,peak=0,tickWorst=0,wallMeasured=0,violations=0;
  while(a.tick<maxTicks&&a.won()===null){
   if(a.tick%10===0){
-   const queue=a.tick>=900?late:open;
+   const queue=a.tick>=switchTick?late:open;
    // A dead or unaffordable special stays next in queue, but a unique
    // champion already on the field must not block the rest of its army.
    for(let purchased=0;purchased<(queue.length===1?a.ARMY_CAP:1);purchased++){
@@ -62,14 +65,25 @@ function scenario(source,name,seed,cpuSide,maxTicks=3900){
   const units=[...a.players.values()].filter(p=>p.team===0||p.team===1);
   const active=[units.filter(p=>p.team===0&&!p.dead),units.filter(p=>p.team===1&&!p.dead)];
   for(const p of units){
-   const own=roster[p.team];own[p.id]??=label(p);
+   const own=roster[p.team];
+   if(!(p.id in own)&&trace)timeline.push({tick:a.tick,event:'recruit',team:p.team,role:label(p),gold:Math.floor(armies[p.team].gold)});
+   own[p.id]??=label(p);
    if(p.team===undefined||p.dead)continue;
    // Archer attack starts measure released arrows from fighters, not tower shots.
    if(p.role==='archer'&&p.attack>0&&!(previousAttack.get(p.id)>0))shots[p.team]++;
    previousAttack.set(p.id,p.attack);
+   if(p.role==='crossbowman'){
+    const reload=p.crossbowReloadUntil||0;
+    if(reload>a.tick&&reload!==(previousReload.get(p.id)||0))bolts[p.team]++;
+    previousReload.set(p.id,reload);
+   }
   }
   for(const c of armies)if(c.gold < -.0001||!Number.isFinite(c.gold)||active[c.team].length>a.ARMY_CAP)violations++;
   for(const p of active.flat())if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.hp))violations++;
+  if(trace&&a.tick%30===0)timeline.push({tick:a.tick,event:'scan',cpuGold:Math.floor(cpu.gold),order:cpu.order,
+   alliedSpears:active[cpuSide].filter(p=>p.unit==='spearman').map(p=>Math.round(p.x)),
+   enemyHorses:active[player].filter(p=>p.mounted).map(p=>Math.round(p.x)),
+   enemyBows:active[player].filter(p=>p.role==='archer'||p.role==='crossbowman').length});
   if(a.tick%SAMPLE!==0)continue;
   peak=max(peak,active[0].length+active[1].length);
   for(const team of [0,1]){
@@ -107,11 +121,11 @@ function scenario(source,name,seed,cpuSide,maxTicks=3900){
  const bySide=order=>[order[cpuSide],order[player]];
  const recruited=roster.map(people=>Object.values(people).reduce((out,r)=>(inc(out,r),out),{}));
  const winner=a.won();
- const result={name,seed,cpuSide,ticks:a.tick,winner:winner===null?'timeout':winner===cpuSide?'CPU':'script',
+ const result={name,seed,cpuSide,maxTicks,ticks:a.tick,winner:winner===null?'timeout':winner===cpuSide?'CPU':'script',
   gate:bySide(a.castles.map(c=>Math.round(c.gate))),watch:bySide(armies.map(({team})=>a.outposts.filter(t=>t.team===team&&t.hp>0).length)),
-  recruited:bySide(recruited),shots:bySide(shots),roles:bySide(roles),intents:bySide(intents),
+  recruited:bySide(recruited),shots:bySide(shots),bolts:bySide(bolts),roles:bySide(roles),intents:bySide(intents),
   diversity:bySide(formations.map((a,i)=>armySamples[i]?Number((a.reduce((l,r)=>l+r,0)/armySamples[i]).toFixed(2)):0)),peak,violations};
- return {result,compute:{wallMs:Math.round(performance.now()-start),tickMeanMs:+(wallMeasured/max(a.tick,1)).toFixed(3),tickWorstMs:+tickWorst.toFixed(3)}};
+ return {result,...(trace?{timeline}:{}),compute:{wallMs:Math.round(performance.now()-start),tickMeanMs:+(wallMeasured/max(a.tick,1)).toFixed(3),tickWorstMs:+tickWorst.toFixed(3)}};
 }
 if(require.main===module){
  const filename=process.argv[2]||path.resolve(__dirname,'../pages-battle-worker.js');
@@ -119,6 +133,6 @@ if(require.main===module){
  if(!Number.isInteger(seeds)||seeds<1||!Number.isInteger(ticks)||ticks<1)throw new Error('Positive integer seed count and tick cap required');
  const source=fs.readFileSync(filename,'utf8');
  for(const name of Object.keys(CASES).filter(n=>filter.test(n)))for(let i=1;i<=seeds;i++)
-  for(const side of [0,1])console.log(JSON.stringify(scenario(source,name,Math.imul(i,8701),side,ticks)));
+  for(const side of [0,1])console.log(JSON.stringify(scenario(source,name,Math.imul(i,8701),side,ticks,{trace:process.env.AI_TRACE==='1'})));
 }
 module.exports={CASES,createBattle,scenario};

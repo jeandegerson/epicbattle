@@ -128,7 +128,7 @@
    if(!isGuest||!handshake||!channelReady)return;
    lastPulse=performance.now();
    if(confirmed&&!peerPaused)send('pulse');
-   else send('hello',{data:handshake});
+   else send('hello',{data:handshake,deltaSupport:1});
   }
   function openChannel(){
    if(sock.readyState===3||document.hidden||navigator.onLine===false)return;
@@ -166,6 +166,35 @@
     updatePause();
    }else restore();
   }
+  // Each delta is relative to a periodic full keyframe, never another delta.
+  let wireBytes=0,wireStart=performance.now();
+  function countWire(payload){wireBytes+=JSON.stringify(payload).length;const now=performance.now();if(now-wireStart>=1000){sock.wireKbps=(wireBytes/(now-wireStart)).toFixed(1);wireBytes=0;wireStart=now;}}
+  let peerDelta=false,sendBase=null,receiveBase=null,baseId=0,receiveId=0,lastKey=0;
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  function encodeFrame(data,raw){
+   const now=performance.now();
+   if(!sendBase||now-lastKey>1500){sendBase=data;lastKey=now;return {data:raw,key:++baseId};}
+   const patch={};
+   for(const k of Object.keys(data)){
+    if(k==='players'&&Array.isArray(data.players)&&Array.isArray(sendBase.players)){
+     const old=new Map(sendBase.players.map(p=>[p.id,p])),changes=[];
+     for(const p of data.players){const b=old.get(p.id);if(!b){changes.push(p);continue;}const d={id:p.id};for(const f of Object.keys(p))if(f!=='id'&&!same(p[f],b[f]))d[f]=p[f];const removed=Object.keys(b).filter(f=>!(f in p));if(removed.length)d._removed=removed;changes.push(d);}
+     patch.players=changes;
+    }else if(!same(data[k],sendBase[k]))patch[k]=data[k];
+   }
+   const encoded=JSON.stringify(patch);
+   if(encoded.length>=raw.length){sendBase=data;lastKey=now;return {data:raw,key:++baseId};}
+   return {data:encoded,delta:baseId};
+  }
+  function decodeFrame(p){
+   const data=JSON.parse(p.data);
+   if(p.key){receiveBase=data;receiveId=p.key;return data;}
+   if(!p.delta)return data;
+   if(!receiveBase||receiveId!==p.delta)return null;
+   const result={...receiveBase,...data};
+   if(data.players){const old=new Map((receiveBase.players||[]).map(q=>[q.id,q]));result.players=data.players.map(q=>{const {_removed,...fields}=q;const v={...old.get(q.id),...fields};for(const f of _removed||[])delete v[f];return v;});}
+   return result;
+  }
   function receive({payload:p}){
    if(!p||!validToken(p.from)||p.from===identity||sock.readyState!==1)return;
    const now=performance.now();
@@ -175,7 +204,8 @@
     if(p.kind==='wake'){peerPaused=true;pulse();publishStatus();return}
     if(p.kind==='host-left'&&host){close('The host ended the match.');return}
     if(p.kind!=='frame'||typeof p.data!=='string'||p.data.length>240000)return;
-    let message;try{message=JSON.parse(p.data)}catch{return}
+    let message;try{message=decodeFrame(p)}catch{return}if(!message)return;
+    countWire(p);
     host=p.from;lastSeen=now;
     gotYou=gotYou||typeof message.you==='string';gotMode=gotMode||message.conquest===true;
     if(gotYou&&gotMode){confirmed=true;peerPaused=false}
@@ -186,7 +216,7 @@
     }
     if(message.you)sock.you=message.you;
     if(message.conquest)sock.lastConquestSeat=sock.you;
-    emit(p.data);publishStatus();return;
+    emit(p.delta?JSON.stringify(message):p.data);publishStatus();return;
    }
    if(document.hidden||peerClosing)return;
    if(p.kind==='hello'){
@@ -195,6 +225,7 @@
     let data;try{data=JSON.parse(p.data)}catch{return}
     if(data?.mode!==mode||typeof data.name!=='string')return;
     lastSeen=now;waitingSince=0;peerPaused=false;
+    sendBase=null;peerDelta=p.deltaSupport===1;
     if(peer){for(const frame of welcome)send('frame',{to:peer,data:frame})}
     else{
      peer=p.from;frames=0;welcome=[];
@@ -238,7 +269,7 @@
   queueMicrotask(()=>{
    try{
     if(!isGuest){
-     worker=new Worker('./pages-battle-worker.js?v=0.3.37');
+     worker=new Worker('./pages-battle-worker.js?v=0.3.54');
      worker.onmessage=({data:m})=>{
       if(m?.type==='ready'){
        worker.postMessage({type:'open',seat:'local'});workerReady=true;opened();return;
@@ -258,7 +289,9 @@
       if(!peer)return;
       const data=JSON.parse(m.data);
       if(data.you||data.conquest||data.error){welcome.push(m.data);send('frame',{to:peer,data:m.data});return}
-      if(++frames%2===0)send('frame',{to:peer,data:m.data});
+      // Limit large snapshots to 10 Hz; small battles retain 15 Hz.
+      const stride=m.data.length>48000?4:m.data.length>24000?3:2;
+      if(++frames%stride===0){const payload={to:peer,...(mode==='conquest'&&peerDelta?encodeFrame(data,m.data):{data:m.data})};countWire(payload);send('frame',payload);}
      };
      worker.onerror=e=>{e.preventDefault();close('The local battle engine could not start.')};
     }

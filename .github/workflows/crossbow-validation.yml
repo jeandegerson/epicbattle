@@ -1,0 +1,17 @@
+name: Crossbow validation
+on:
+  push:
+    branches: ['dev/crossbowman']
+  pull_request:
+    branches: ['gh-pages']
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check pages-battle-worker.js
+      - run: node --test test/pages-crossbowman.test.js test/pages-crossbow-battle.test.js
+      - run: node --test test/*.test.js

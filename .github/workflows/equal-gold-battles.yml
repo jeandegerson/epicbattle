@@ -1,0 +1,27 @@
+name: Equal gold battles
+on:
+  push:
+    branches: [dev/soft-counters]
+  pull_request:
+    branches: [gh-pages]
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          git fetch origin gh-pages --depth=1
+          git show FETCH_HEAD:pages-battle-worker.js > /tmp/baseline-worker.js
+          echo BASELINE
+          node scripts/equal-gold-battles.cjs /tmp/baseline-worker.js
+          echo CANDIDATE
+          node scripts/equal-gold-battles.cjs
+
+      - name: Diagnose specialist combat
+        run: |
+          for match in axes/knights crossbows/giant archers/dragon cavalry/wizard; do
+            MATCH=$match TRACE=1 node scripts/equal-gold-battles.cjs
+          done

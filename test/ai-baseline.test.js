@@ -20,7 +20,7 @@ test('mirrored fixtures each use real recruitment and one active special',()=>{
   assert.equal(r.recruited[1].knight,1);
   assert.equal(r.violations,0);
  }
- assert.ok(['axeman','knight','spearman','archer','cavalry','dragon','giant','wizard'].every(role=>Object.values(CASES).flat().includes(role)));
+ assert.ok(['axeman','knight','spearman','archer','cavalry','dragon','giant','wizard','crossbowman'].every(role=>Object.values(CASES).flat().includes(role)));
 });
 test('duplicate champions are rejected by Worker rules, not hidden by the harness',()=>{
  const b=createBattle(source,6),red={team:0,gold:300},blue={team:1,gold:240};
@@ -43,6 +43,17 @@ test('pinned baseline covers all unit types and both sides for every fixture',()
  assert.equal(baseline.matches,32);
  assert.equal(baseline.violations,0);
  assert.deepEqual(Object.keys(baseline.coverage).sort(),['archer','axeman','banner','cavalry','dragon','giant','knight','spearman','wizard']);
- for(const name of Object.keys(CASES))for(const seed of [8701,17402])for(const side of [0,1])
+ for(const name of Object.keys(CASES).filter(n=>n!=='pivot70'&&n!=='screenedCrossbows'))for(const seed of [8701,17402])for(const side of [0,1])
   assert.ok(rows.has(JSON.stringify([name,seed,side])));
+});
+test('current baseline covers crossbows and both full-length fixtures',()=>{
+ const rows=read(path.join(__dirname,'../bench/baselines/utility-v0.3.54.jsonl'));
+ const baseline=summarize(rows);
+ assert.equal(rows.size,40);
+ assert.equal(baseline.violations,0);
+ assert.ok(baseline.coverage.crossbowman>0&&baseline.coverage.banner>0);
+ for(const name of Object.keys(CASES))for(const seed of [8701,17402])for(const side of [0,1]){
+  const r=rows.get(JSON.stringify([name,seed,side]));
+  assert.equal(r?.maxTicks,['pivot70','screenedCrossbows'].includes(name)?9300:3900);
+ }
 });

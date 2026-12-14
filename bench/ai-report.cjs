@@ -40,6 +40,7 @@ function compare(base,next){
  const verdicts={changed:0,unchanged:0},swings=[];
  for(const [id,b] of base){
   const n=next.get(id);
+  if(b.maxTicks!==undefined&&n.maxTicks!==undefined&&b.maxTicks!==n.maxTicks)throw new Error('Different tick limits for '+id);
   if(b.winner===n.winner)verdicts.unchanged++;
   else {verdicts.changed++;swings.push({fixture:JSON.parse(id),before:b.winner,after:n.winner});}
  }
