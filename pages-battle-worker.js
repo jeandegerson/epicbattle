@@ -1576,6 +1576,13 @@ function giantImpact(q,p,dmg,impulse){
  }
  if(q.hp<=0)awardDefeat(q,p,p.team);
 }
+function kickGiant(p){
+ const q=fighterById(p.giantTarget);
+ if(!q||!giantFoe(p,q,110,42)||q.unit==='giant'||q.unit==='dragon'||q.mounted||q.wizardCaught||(q.x-p.x)*p.face<15||Math.abs(gateLimit(p,q.x)-q.x)>1)return;
+ giantImpact(q,p,q.block?32:48,0);
+ q.vx=p.face*590;q.vy=235;q.knock=0;q.down=.65;q.downDir=p.face;q.impactDir=p.face;q.grounded=false;q.hurled=true;
+ giantFlights.set(q,{owner:p,face:p.face,x:q.x,hit:new Set()});
+}
 function stompGiant(p){
  const cx=p.x+p.face*53;
  p.giantThump=battleTick;p.stompX=cx;p.lastCombatTick=battleTick;
@@ -1687,6 +1694,10 @@ function giantTick(p){
     p.giantDone=true;stompGiant(p);
    }
    if(p.giantAge>=1.28){p.giantPhase='walk';p.giantAge=0;p.giantRest=battleTick+14}
+  }else if(mode==='kick'){
+   p.vx=0;
+   if(!p.giantDone&&p.giantAge>=.36){p.giantDone=true;kickGiant(p);}
+   if(p.giantAge>=.92){p.giantPhase='walk';p.giantAge=0;p.giantRest=battleTick+18;}
   }else if(mode==='grab'){
    if(!p.giantDone&&p.giantAge<GIANT_GRAB){
     const remaining=p.giantStep-(p.x-p.giantStepOrigin)*p.face;
@@ -1753,6 +1764,7 @@ function giantTick(p){
   // don't stop to stomp just outside grabbing range.
   const crowd=foes.filter(q=>Math.abs(q.x-p.x)<=129).length;
   const canReach=foe&&crowd<3&&battleTick>=(p.giantGrabAt||0)&&giantCanGrab(p,foe,117);
+  if(foe&&crowd<3&&gap>=24&&gap<=100&&!foe.mounted&&!foe.wizardCaught&&foe.unit!=='giant'&&foe.unit!=='dragon'&&battleTick>=(p.giantKickAt||0)&&(!canReach||Math.random()<.45)){p.giantKickAt=battleTick+100;startGiantAction(p,'kick',foe);return}
   if(canReach){startGiantAction(p,'grab',foe);return}
   const prop=gap>=111&&battleTick>=(p.giantPropAt||0)&&giantObjectTarget(p)?giantObjectNear(p):null;
   if(prop){
