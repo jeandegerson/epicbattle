@@ -12,4 +12,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node scripts/equal-gold-battles.cjs
+      - run: |
+          git fetch origin gh-pages --depth=1
+          git show FETCH_HEAD:pages-battle-worker.js > /tmp/baseline-worker.js
+          echo BASELINE
+          node scripts/equal-gold-battles.cjs /tmp/baseline-worker.js
+          echo CANDIDATE
+          node scripts/equal-gold-battles.cjs
