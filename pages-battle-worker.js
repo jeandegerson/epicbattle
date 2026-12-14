@@ -342,7 +342,10 @@ function mountedFormation(p,allies,nearest,dir,m,tick){
  if(!support.length){m.rideAssembly=null;return null;}
  // Screen the leading infantry where available; only then use another
  // reachable ally as anchor. Favor the front rather than trailing units.
- const infantry=support.filter(foot),group=infantry.length?infantry:support;
+ const infantry=support.filter(foot);
+ // Without independent infantry, cavalry must lead rather than wait for its own support rank.
+ if(!infantry.length){m.rideAssembly=null;return null;}
+ const group=infantry;
  const line=group.reduce((best,q)=>dir*(q.x-best.x)>0?q:best);
  const ahead=dir*(p.x-line.x);
  if(gap<560&&Math.abs(ahead)<175){m.rideAssembly=null;return null;}
@@ -350,7 +353,7 @@ function mountedFormation(p,allies,nearest,dir,m,tick){
  const hold=m.rideAssembly;
  if(!hold||hold.id!==line.id||dir*(line.x-hold.x)>30){
   m.rideAssembly={id:line.id,x:line.x,tick};
- }else if(tick-hold.tick>140&&Math.abs(ahead)>125){
+ }else if(tick-hold.tick>140){
   // An unreachable/stationary anchor must not freeze the rider indefinitely.
   m.rideAssembly=null;m.rideAssemblyCooldown=tick+115;
   return null;
@@ -1238,6 +1241,10 @@ function armyDecision(p,allies,enemies,shots,m,squad){
  // still use the real charge, braced spears, shields and stamina systems.
  // Take cover at the watchtower only before contact; engaged fighters,
  // missile reactions, gate fights and personal retreats retain priority.
+ // Clear the spawn area before applying mutually dependent formation orders.
+ if(!p.attack&&!p.charging&&!p.down&&gap>650&&watchDist>450&&dir*(p.x-home.door)<240){
+  m.rideAssembly=null;return {...march(home.door+dir*330,p.mounted?.72:.58),pass:true};
+ }
  if(order?.hold!==undefined&&!p.attack&&!p.charging&&!p.down&&gap>(archer?365:p.mounted?205:157))
   return {...march(order.hold,p.mounted?.60:.70),pass:true};
  const bow=order?.bowRush&&enemies.find(q=>q.id===order.target);
