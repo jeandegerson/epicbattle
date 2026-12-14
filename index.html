@@ -83,7 +83,7 @@ body[data-game] #arenaKeys,body[data-game] #warKeys{pointer-events:none}
 #pagesConnect[hidden],#pagesConnect [hidden]{display:none}#pagesConnect button,#inviteDialog button{min-height:34px;font-size:13px}#pagesConnect button{margin:5px 0 0;display:block;width:100%}#endInvite{display:block;margin-top:8px;background:transparent;box-shadow:none}
 #queueDialog{width:min(86vw,350px);padding:14px;text-align:center;border:4px double #815538;background:#efd8a8;color:#563725}
 #queueDialog::backdrop{background:#30221985}#queueDialog p{margin:0 0 12px}#queueDialog button{display:inline-block;min-height:38px;font-size:14px}#queueDialog button[hidden]{display:none}
-</style><script src="./name-policy.js?v=0.2.67"></script><script src="./pages-config.js"></script><script src="./pages-online.js?v=0.3.26"></script><script src="./spell-motion.js?v=0.2.97"></script><script src="./pages-matchmaking.js?v=0.2.86"></script></head><body><canvas id="c" tabindex="-1" aria-label="The Armed Man battlefield"></canvas><div id="arenaKeys" class="desktop-help">A/D or ←/→ move · Space jump · S crouch · Shift pass<br>J / left click attack · K / right click guard · W/S or mouse aim · M mount if available</div><output id="pagePerf" hidden></output><div id="version">v0.3.26 · Pages</div><button inert id="soundToggle" style="position:absolute;top:32px;right:10px;padding:5px 8px;font:12px Georgia;z-index:2">Sound on</button><button inert id="musicToggle" style="position:absolute;top:32px;right:90px;padding:5px 8px;font:12px Georgia;z-index:2">Music on</button><div id="status"></div><button id="pagesInvite" type="button" hidden>Match invite</button><dialog id="inviteDialog"><p>Share this link, then return to this tab. Your friend can wait here while you’re away.</p><input id="inviteUrl" readonly aria-label="Match invitation link"><button id="shareInvite" type="button" hidden>Share link</button> <button id="copyInvite" type="button">Copy link</button> <button id="closeInvite" type="button">Back to match</button><button id="endInvite" type="button">End this invite</button></dialog><dialog id="queueDialog" aria-labelledby="queueTitle"><h2 class="rubric" id="queueTitle">Online Conquest</h2><p id="queueStatus" role="status" aria-live="polite">Looking for an opponent…</p><button id="queueCancel" type="button">Cancel</button> <button id="queueCPU" type="button" hidden>Play vs CPU instead</button></dialog><div id="pagesConnect" hidden><span id="pagesConnectText" role="status" aria-live="polite"></span><button id="hostFromWaiting" type="button" hidden>Host instead</button><button id="leaveConnection" type="button">Back to menu</button></div><button id="addAI" style="display:none;position:absolute;top:62px;right:10px;padding:6px 9px;font:12px Georgia;z-index:2">Add AI character</button><div id="siegeResult" role="status" aria-live="polite" hidden><span id="siegeOutcome"></span><strong id="siegeHeadline"></strong></div><div id="fieldLedger" aria-label="Conquest army size" hidden>
+</style><script src="./name-policy.js?v=0.2.67"></script><script src="./pages-config.js"></script><script src="./pages-online.js?v=0.3.26"></script><script src="./spell-motion.js?v=0.2.97"></script><script src="./pages-matchmaking.js?v=0.2.86"></script></head><body><canvas id="c" tabindex="-1" aria-label="The Armed Man battlefield"></canvas><div id="arenaKeys" class="desktop-help">A/D or ←/→ move · Space jump · S crouch · Shift pass<br>J / left click attack · K / right click guard · W/S or mouse aim · M mount if available</div><output id="pagePerf" hidden></output><div id="version">v0.3.27 · Pages</div><button inert id="soundToggle" style="position:absolute;top:32px;right:10px;padding:5px 8px;font:12px Georgia;z-index:2">Sound on</button><button inert id="musicToggle" style="position:absolute;top:32px;right:90px;padding:5px 8px;font:12px Georgia;z-index:2">Music on</button><div id="status"></div><button id="pagesInvite" type="button" hidden>Match invite</button><dialog id="inviteDialog"><p>Share this link, then return to this tab. Your friend can wait here while you’re away.</p><input id="inviteUrl" readonly aria-label="Match invitation link"><button id="shareInvite" type="button" hidden>Share link</button> <button id="copyInvite" type="button">Copy link</button> <button id="closeInvite" type="button">Back to match</button><button id="endInvite" type="button">End this invite</button></dialog><dialog id="queueDialog" aria-labelledby="queueTitle"><h2 class="rubric" id="queueTitle">Online Conquest</h2><p id="queueStatus" role="status" aria-live="polite">Looking for an opponent…</p><button id="queueCancel" type="button">Cancel</button> <button id="queueCPU" type="button" hidden>Play vs CPU instead</button></dialog><div id="pagesConnect" hidden><span id="pagesConnectText" role="status" aria-live="polite"></span><button id="hostFromWaiting" type="button" hidden>Host instead</button><button id="leaveConnection" type="button">Back to menu</button></div><button id="addAI" style="display:none;position:absolute;top:62px;right:10px;padding:6px 9px;font:12px Georgia;z-index:2">Add AI character</button><div id="siegeResult" role="status" aria-live="polite" hidden><span id="siegeOutcome"></span><strong id="siegeHeadline"></strong></div><div id="fieldLedger" aria-label="Conquest army size" hidden>
  <div class="ledger-tallies">
   <span id="armyLabel" role="group" aria-label="Army size"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l6-1.5L16 4l-.7 7c-.5 2.7-2.5 4.8-5.3 6.5-2.8-1.7-4.8-3.8-5.3-6.5z" fill="#456087" stroke="#6a4933" stroke-width="1.1"/><path d="M10 4.5v10M6.7 8.3h6.6" fill="none" stroke="#e7c885" stroke-width="1.3"/></svg><span id="fieldArmy">0/14</span></span>
  </div>
@@ -762,7 +762,7 @@ const armyDyes=[[151,68,46],[55,84,130]];
 const liveryTiles=new Map();
 const archerLinen='M 24 43 Q 35 35 43 37 L 48 34 Q 57 36 66 33 L 66 47 Q 63 53 61 60 L 54 69 Q 52 77 53 83 L 55 96 Q 37 102 20 97 Q 17 87 21 76 Q 24 64 26 57 L 27 49 Z M 20 109 Q 38 112 56 107 Q 57 117 63 128 Q 50 133 22 129 Z';
 function liveryTile(id,team){
- const pigment=armyDyes[team],t=CUT_TILES[id],linen=id==='archer-body',barding=id==='horse-body'||id==='horse-head'||id==='knight-head';
+ const pigment=armyDyes[team],t=CUT_TILES[id],linen=id==='archer-body',barding=id==='horse-body'||id==='horse-head'||id==='knight-head'||id==='archer-head';
  if(!pigment||(!linen&&!(barding&&team===0))||!t||!cutAtlas.naturalWidth)return null;
  const key=id+'-'+team;
  if(liveryTiles.has(key))return liveryTiles.get(key);
@@ -781,7 +781,7 @@ function liveryTile(id,team){
    const r=a[i],g=a[i+1],b=a[i+2],lum=r*.30+g*.50+b*.20;
    // Work inside the existing fabric only, including its antialiased edges.
    const cover=linen?linenMask[i+3]/255:
-     Math.min(1,Math.max(0,(b-r-7)/12),Math.max(0,(b-g+2)/12));
+     Math.min(1,Math.max(0,(b-r-4)/10),Math.max(0,(b-g+2)/10));
    if(!cover)continue;
    // Preserve folds, grain and dark hatching by using the scan's lightness
    // as the dye's tonal curve instead of drawing a color layer over it.
@@ -885,7 +885,7 @@ function paintedPerson(p,breath,weight){
  const clearTorso=true;
  const body=clearTorso?'archer-body':red?'red-body':'knight-body';
  cutHinge(body,weight*.34,-30+breath*.48,0,1,1,archer?37:p.shieldBroken?39:43,44,.5,.42,p.team);
- cutHinge(archer?'archer-head':'knight-head',weight*.55+2,-62+breath*.35,p.headLag||0,1,1,archer?32:33,archer?30:36,.5,.53,p.unit==='cavalry'?p.team:undefined);
+ cutHinge(archer?'archer-head':'knight-head',weight*.55+2,-62+breath*.35,p.headLag||0,1,1,archer?32:33,archer?30:36,.5,.53,p.team);
  return true;
 }
 function paintedDragon(p,a,fire,jaw,view){
@@ -2394,7 +2394,7 @@ function drawWindFighter(p,dt,ground,camera,now,width,height){
   g.save();g.translate(tx,ty);g.rotate(b);g.scale(dir,1);
   paintedLivery('archer-body',p.team,-19,-5,38,42);
   g.translate(0,31);lodgedTorso(p,true);g.restore();
-  cutHinge(archer?'archer-head':'knight-head',hx,hy,angle(1,2),dir,1,29,32,.49,.53);
+  cutHinge(archer?'archer-head':'knight-head',hx,hy,angle(1,2),dir,1,29,32,.49,.53,p.team);
  }
  arm(near[3],near[0],near[1],near[2],near[7]);
  if(!p.dead&&p.honor)drawHonorStars(p.honor,hx,hy-18);
