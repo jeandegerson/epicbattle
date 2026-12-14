@@ -1353,6 +1353,11 @@ function armyDecision(p,allies,enemies,shots,m,squad){
  if(siege&&castle.gate<=0){m.rideMode=null;const ordered=allies.slice().sort((a,b)=>a.id.localeCompare(b.id)),slot=ordered.indexOf(p),target=castle.door+dir*(78+slot*22);if(depth<60||Math.abs(target-p.x)>18)return march(target,p.mounted?.36:.52);return {}}
  const nearby=allies.filter(q=>q!==p&&Math.abs(q.x-p.x)<250),foes=enemies.filter(q=>Math.abs(q.x-p.x)<250),maxHP=maxFighterHealth(p);
  if(p.role==='standard'&&!p.attack&&!p.charging&&gap>125){const escort=nearby.filter(q=>q.role==='knight'||q.role==='spearman');if(escort.length){const target=dir*(Math.max(...escort.map(progress))-65);if(Math.abs(target-p.x)>25)return march(target,.48);if(gap<250)return {}}}if(!archer&&!p.attack&&!p.charging&&gap>155&&gap<330){const vulnerable=nearby.filter(q=>q.role==='archer'&&enemies.some(e=>Math.abs(e.x-q.x)<150)&&progress(q)>progress(p)-100).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];if(vulnerable&&Math.abs(vulnerable.x-p.x)>45)return march(vulnerable.x+dir*45,.72)}
+ // Axemen support an engaged front rank instead of waiting at a rally slot.
+ if(p.role==='axeman'&&!p.attack&&!p.charging&&!p.down&&!p.moraleRetreat&&nearest&&gap>85&&gap<310){
+  const engaged=nearby.some(q=>!q.down&&!q.moraleRetreat&&Math.abs(q.x-nearest.x)<105&&Math.abs(q.y-nearest.y)<65);
+  if(engaged&&Math.abs(nearest.y-p.y)<90)return {...march(nearest.x-Math.sign(nearest.x-p.x)*65,.83),pass:true};
+ }
  if(order?.position!==undefined&&!p.attack&&!p.charging&&!p.mounted){
   const diff=order.position-p.x;
   if(p.unit==='knight'){
