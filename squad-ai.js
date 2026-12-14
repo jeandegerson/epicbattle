@@ -100,7 +100,9 @@ function mountedFormation(p,allies,nearest,dir,m,tick){
  if(!support.length){m.rideAssembly=null;return null;}
  // Screen the leading infantry where available; only then use another
  // reachable ally as anchor. Favor the front rather than trailing units.
- const infantry=support.filter(foot),group=infantry.length?infantry:support;
+ const infantry=support.filter(foot);
+ if(!infantry.length){m.rideAssembly=null;return null;}
+ const group=infantry;
  const line=group.reduce((best,q)=>dir*(q.x-best.x)>0?q:best);
  const ahead=dir*(p.x-line.x);
  if(gap<560&&Math.abs(ahead)<175){m.rideAssembly=null;return null;}
@@ -108,7 +110,7 @@ function mountedFormation(p,allies,nearest,dir,m,tick){
  const hold=m.rideAssembly;
  if(!hold||hold.id!==line.id||dir*(line.x-hold.x)>30){
   m.rideAssembly={id:line.id,x:line.x,tick};
- }else if(tick-hold.tick>140&&Math.abs(ahead)>125){
+ }else if(tick-hold.tick>140){
   // An unreachable/stationary anchor must not freeze the rider indefinitely.
   m.rideAssembly=null;m.rideAssemblyCooldown=tick+115;
   return null;
