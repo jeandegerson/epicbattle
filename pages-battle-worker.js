@@ -1105,6 +1105,34 @@ function moraleTick(field){
   p.morale=m.morale;
  }
 }
+// Local perception and utility scoring; existing combat controllers execute the chosen intent.
+function assessBattleIntent(p,allies,enemies,m,dir){
+ if(!m.personality)m.personality={courage:.8+m.random()*.4,discipline:.8+m.random()*.4,initiative:.8+m.random()*.4};
+ if(m.intent&&battleTick<m.intent.until)return m.intent;
+ const traits=m.personality,archer=p.role==='archer',morale=m.morale??.88;
+ const near=enemies.filter(q=>!q.dead&&Math.abs(q.x-p.x)<480);
+ const danger=near.reduce((v,q)=>{
+  const dx=q.x-p.x,dist=Math.abs(dx),closing=(p.vx-q.vx)*Math.sign(dx);
+  const predicted=dist-Math.max(0,closing||0)*.65;
+  return Math.max(v,Math.max(0,1-predicted/(q.mounted?310:190)));
+ },0);
+ const support=allies.filter(q=>q!==p&&!q.dead&&!q.down&&!q.moraleRetreat&&Math.abs(q.x-p.x)<240).length;
+ const options=[{kind:'normal',score:48+morale*18+Math.min(12,support*3)},{kind:'retreat',score:24+(1-morale)*36+danger*40}];
+ if(archer&&danger<.25)for(const q of near){
+  const dist=Math.abs(q.x-p.x);
+  if(dist<155||dist>420||q.inv)continue;
+  const tower=outposts.some(t=>t.team===p.team&&t.hp>0&&Math.abs(t.x-q.x)<125&&(t.x-p.x)*(q.x-p.x)>0);
+  const engaged=!!(q.attack||q.charging)&&allies.some(a=>a!==p&&!a.dead&&Math.abs(a.x-q.x)<105);
+  if(!tower&&!engaged&&!q.down)continue;
+  const score=54+(tower?18:0)+(engaged?12:0)+(q.down?8:0)+(!q.block?7:0)+traits.initiative*5-danger*45+morale*8;
+  options.push({kind:'opportunity',target:q.id,score});
+ }
+ if(p.moraleRetreat)options[0].score-=24;
+ for(const o of options)if(o.kind===m.intent?.kind&&o.target===m.intent?.target)o.score+=5;
+ options.sort((a,b)=>b.score-a.score);
+ m.intent={...options[0],until:battleTick+8, danger, support, scores:options.map(o=>({kind:o.kind,score:Math.round(o.score),target:o.target}))};
+ return m.intent;
+}
 function armyDecision(p,allies,enemies,shots,m,squad){
  if(p.dead||!m||commanders.size<2||victory!==null)return {};
  if((p.role==='axeman'||p.role==='spearman')&&tryAxeParry(p,shots,enemies))return {};
@@ -1129,16 +1157,16 @@ function armyDecision(p,allies,enemies,shots,m,squad){
  const horseThreat=runawayHorseOrder(p,m,nearest);if(horseThreat)return horseThreat;
  const tactical=()=>{if(archer&&nearest&&gap<65&&Math.abs(nearest.y-p.y)<65&&!p.attack){p.charging=false;p.charge=0;return {axis:(Math.sign(p.x-nearest.x)||-dir)*.9};}const action=decide(p.unit==='cavalry'&&!p.mounted?{...p,role:'spearman'}:p,enemies,shots,m,dt,floorAt,W,order?.target);if(p.role==='axeman'&&action.block){action.block=false;action.hit=false;action.axis=-p.face*.45;}return action;};
  const march=(target,speed=.46)=>{const dx=target-p.x,axis=archer?archerMarchAxis(p,m,target,speed):Math.abs(dx)<18?0:Math.sign(dx)*Math.min(speed,Math.max(.19,Math.abs(dx)/110));return {axis,jump:!!axis&&p.grounded&&floorAt(p.x+Math.sign(axis)*24)>p.y+20}};
- // A threatened friendly tower offers a safe defensive firing opportunity.
- if(archer&&p.moraleRetreat&&!p.down&&!p.wizardCaught&&p.burn<=0&&gap>155){
-  const target=enemies.filter(q=>!q.dead&&!q.inv&&Math.abs(q.x-p.x)>=155&&Math.abs(q.x-p.x)<=420&&outposts.some(t=>t.team===p.team&&t.hp>0&&Math.abs(t.x-q.x)<125&&(t.x-p.x)*(q.x-p.x)>0&&Math.abs(t.x-p.x)<Math.abs(q.x-p.x)+65)&&(q.attack||q.charging||q.input?.hit)).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
-  if(target){
+ // Utility decisions are sampled, not rerolled every simulation frame.
+ const intent=assessBattleIntent(p,allies,enemies,m,dir);
+ if(intent.kind==='opportunity'&&archer&&!p.down&&!p.wizardCaught&&!p.burn&&gap>145){
+  const target=enemies.find(q=>q.id===intent.target);
+  if(target&&Math.abs(target.x-p.x)<430){
    const d=Math.sign(target.x-p.x),dist=Math.abs(target.x-p.x);
-   if(!p.charging&&p.face!==d)return {axis:d*.3,lookDir:d};
-   if(p.charging&&p.face!==d){p.charging=false;p.charge=0;return {axis:d*.3,lookDir:d};}
-   const flight=dist/1050,angle=Math.atan2(target.y-p.y+190*flight*flight,dist);
-   if(battleTick%6===0){m.morale=Math.min(1,m.morale+.018);if(m.morale>.48)p.moraleRetreat=false;}
-   return {axis:d*Math.cos(angle),aimX:Math.cos(angle),aimY:Math.sin(angle),hit:!p.attack&&p.charge<.75};
+   if(p.attack)return {axis:0};
+   if(p.face!==d){p.charging=false;p.charge=0;return {axis:d*.3,lookDir:d};}
+   const flight=dist/1050,angle=Math.atan2(target.y-p.y+(target.vy||0)*flight+190*flight*flight,Math.max(15,Math.abs(target.x-p.x+(target.vx||0)*flight)));
+   return {axis:d*Math.cos(angle),aimX:Math.cos(angle),aimY:Math.sin(angle),hit:!p.charging||p.charge<.75};
   }
  }
  if(p.moraleRetreat){
