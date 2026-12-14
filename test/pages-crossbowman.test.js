@@ -26,7 +26,7 @@ test('crossbow tactical AI prioritizes heavy targets and retreats from close thr
  const start=worker.indexOf(" if(p.unit==='crossbowman'&&!p.down");
  const end=worker.indexOf(" if(p.role==='standard')",start);
  assert.ok(start>=0&&end>start);
- const decide=new Function('p','enemies','m','dir','battleTick',worker.slice(start,end));
+ const decide=new Function('p','enemies','m','dir','battleTick','const melee=[];'+worker.slice(start,end));
  const p={x:0,y:0,face:1,unit:'crossbowman'};
  const light={id:'light',x:200,y:0,role:'archer'};
  const heavy={id:'heavy',x:350,y:0,unit:'giant'};
@@ -40,7 +40,7 @@ test('crossbow tactical AI prioritizes heavy targets and retreats from close thr
 test('crossbow aim leads moving targets and retains a charging target',()=>{
  const start=worker.indexOf(" if(p.unit==='crossbowman'&&!p.down");
  const end=worker.indexOf(" if(p.role==='standard')",start);
- const decide=new Function('p','enemies','m','dir','battleTick',worker.slice(start,end));
+ const decide=new Function('p','enemies','m','dir','battleTick','const melee=[];'+worker.slice(start,end));
  const p={x:0,y:0,face:1,unit:'crossbowman',charging:true,charge:.2};
  const light={id:'light',x:200,y:0,role:'archer',vy:100};
  const heavy={id:'heavy',x:350,y:0,unit:'giant'};
