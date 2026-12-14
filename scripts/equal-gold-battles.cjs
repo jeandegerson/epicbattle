@@ -30,4 +30,4 @@ function run(a,b,seed){
  for(;t<3600;t++){now+=1000/30;tick();count=[0,0];hp=[0,0];for(const p of l.players.values())if(!p.dead&&p.hp>0){count[p.team]++;hp[p.team]+=p.hp;}if(!count[0]||!count[1])break;}
  return {winner:count[0]&&!count[1]?0:count[1]&&!count[0]?1:-1,ticks:t+1,count,hp};
 }
-for(const [name,a,b] of cases){assert.equal(cost(a),cost(b),name);let wins=[0,0,0],ticks=0;for(let i=0;i<12;i++){const flip=i%2;const r=run(flip?b:a,flip?a:b,100+i);wins[r.winner<0?2:r.winner^flip]++;ticks+=r.ticks;}console.log(JSON.stringify({name,gold:cost(a),winsA:wins[0],winsB:wins[1],draws:wins[2],meanSeconds:Math.round(ticks/12/30)}));}
+for(const [name,a,b] of cases){assert.equal(cost(a),cost(b),name);let wins=[0,0,0],ticks=0,survivors=[0,0],health=[0,0];for(let i=0;i<12;i++){const flip=i%2;const r=run(flip?b:a,flip?a:b,100+i);wins[r.winner<0?2:r.winner^flip]++;ticks+=r.ticks;for(let j=0;j<2;j++){survivors[j]+=r.count[j^flip];health[j]+=r.hp[j^flip];}}console.log(JSON.stringify({name,gold:cost(a),winsA:wins[0],winsB:wins[1],draws:wins[2],meanSeconds:Math.round(ticks/12/30),meanSurvivors:survivors.map(n=>n/12),meanHealth:health.map(n=>n/12)}));}
