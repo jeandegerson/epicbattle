@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -29,6 +30,20 @@ jobs:
         with:
           path: /tmp/armedman-site
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Wait for artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          for attempt in $(seq 1 30); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate --jq '.artifacts[] | select(.expired == false) | .name' | grep -Fxq "$ARTIFACT_NAME"; then
+              echo "Deployment artifact is visible"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Deployment artifact metadata did not become available"
+          exit 1
       - name: Publish
         id: deployment
         uses: actions/deploy-pages@v4
