@@ -2564,7 +2564,9 @@ function resolveBracedCharges(){
 function updateArcherFacing(p,input,axis,backstep,bowHeld){
  const mayTurn=!p.attack&&!p.guardHeld&&!bowHeld&&!p.down&&p.stagger<=.12;
  const intent=input.lookDir===1||input.lookDir===-1?input.lookDir:0;
- const wanted=mayTurn?(intent||(!backstep&&Math.abs(axis)>.12?Math.sign(axis):0)):0;
+ // Conquest ranged units must not turn merely to adjust formation spacing.
+ const forward=p.team===0?1:-1;
+ const wanted=mayTurn?(intent||(p.team!==undefined?forward:(!backstep&&Math.abs(axis)>.12?Math.sign(axis):0))):0;
  if(!wanted||wanted===p.face){p.archerTurnDir=0;return;}
  if(p.archerTurnDir!==wanted){
   p.archerTurnDir=wanted;p.archerTurnSince=battleTick;
