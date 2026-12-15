@@ -156,3 +156,26 @@ landscape families remain release gates.
   state, culling, alpha format and root/monument clearance. Live Pages
   unchanged; real-device performance and actual multiplayer are still
   release gates.
+
+## Open grassland prototype
+
+- A shallow meadow replaces the generic hill sequence on grassland seeds.
+  The host still supplies the same terrain and six interactive trees to
+  both seats, preserves the two castles and four watchtowers, and keeps
+  every tower on a level foundation. Verified rise is under 8%, with
+  meadow heights no higher than 94 world units.
+- New ground wash and small leaf/grass cuts are from the unoccupied banks
+  in Casanatense MS 4182’s *Fishing* and *East Wind* plates, both late
+  14th-century public-domain facsimiles. The first ground quilt repeated
+  obvious shapes, so the final version uses only quiet overlapping
+  pigment patches. Distinct, sparse plant groups are separately anchored
+  on the walkable silhouette. One cached pattern and two small transparent
+  cuts load only for this family (roughly 22 KiB total).
+- Rebuild with `python scripts/extract-meadow.py /path/to/scans` from the
+  linked Fishing and East Wind scans. Reviewed four seeded views in
+  desktop Chromium plus iPhone 13 and Pixel 7 viewport profiles. No
+  real-device or public relay claims. Village is the remaining prototype.
+- Village source to use next: the upper-right thatched hut in Fishing
+  is a usable figure-free vernacular building. Separate dwelling shapes
+  should be gathered from comparably dated scans; do not use siege
+  towers as houses or count backdrop structures as attack objectives.

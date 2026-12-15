@@ -159,3 +159,26 @@ test('woodland assets are compact transparent scans and scrub is culled by the c
   assert.equal(stack.length,0);
  }
 });
+
+test('meadow leaf motifs stay small, deterministic and world-anchored',()=>{
+ const names=['meadow-pigment','meadow-leaves','meadow-grasses'];
+ const assets=names.map(name=>fs.readFileSync(path.resolve(__dirname,'../art/landscapes/'+name+'.webp')));
+ assert.ok(assets.reduce((sum,a)=>sum+a.length,0)<32*1024);
+ for(const a of assets.slice(1))assert.ok(a[20]&0x10);
+ let draws=[], shift=0;
+ const floorAt=x=>60+(x%30)/3;
+ const src=html.slice(html.indexOf('const meadowGroves='),html.indexOf('const folioSkyStart='));
+ const render=vm.runInNewContext(src+'\nmeadowPlants',{
+   folioHash:n=>(Math.sin(n)*.5+.5),floorAt,
+   folioStamp(...args){draws.push(args);}
+ });
+ for(const offset of [526,6071,9935])for(const camera of [0,640,1350,2350,3450,4150]){
+  shift=camera;draws=[];render(25,725,465,camera,offset);
+  assert.ok(draws.length>=2&&draws.length<=14);
+  for(const [kind,x,y,h] of draws){
+   assert.ok(names.includes(kind)&&x+20>=25&&x-20<=725&&h>=11&&h<=22);
+   assert.equal(y,465-floorAt(x+shift)+4);
+  }
+  const first=draws;draws=[];render(25,725,465,camera,offset);assert.deepEqual(draws,first);
+ }
+});

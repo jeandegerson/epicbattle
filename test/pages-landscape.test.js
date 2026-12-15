@@ -170,3 +170,24 @@ test('woodland keeps siege clearings and wires both new tree cuttings through gi
  }
  assert.match(html,/const treeArt=\['tree','oak','pomegranate','fig','chestnut','wind-tree'\]/);
 });
+
+test('meadow is a low open slope with sparse shared trees and unchanged siege foundations',()=>{
+ const h=host();let examples=0,seed;
+ for(let i=1;i<100;i++){
+  const n=Math.imul(i,2654435761)>>>0,w=h.reset(n);
+  if(w.family!=='open grassland')continue;
+  examples++;seed??=n;
+  assert.ok(Math.max(...w.terrain.map(([,y])=>y))<=94);
+  assert.ok(w.terrain.slice(1).every(([x,y],j)=>Math.abs(y-w.terrain[j][1])/(x-w.terrain[j][0])<.08));
+  assert.equal(w.roots.length,6);
+  assert.equal(w.castles.length,2);
+  assert.equal(w.outposts.length,4);
+  for(const {x} of w.outposts)assert.equal(h.engine.floorAt(x-60),h.engine.floorAt(x+60));
+ }
+ assert.ok(examples>=12);
+ h.connect(seed);
+ const {local,guest}=h.packet();
+ assert.equal(local.war.landscapeFamily,'open grassland');
+ assert.deepEqual(local.war.terrain,guest.war.terrain);
+ assert.deepEqual(local.war.landscapeTrees,guest.war.landscapeTrees);
+});

@@ -629,6 +629,12 @@ function randomizeConquestTerrain(){
   const lower=119+Math.round((rear-65)*.29),upper=158+Math.round((front-85)*.21);
   const saddle=88+Math.round((center-45)*.24);
   anchors=[[680,72],[873,100],[1085,lower],[1225,lower],[1480,lower+14],[1670,upper-5],[1780,upper],[1920,upper],[2100,upper-33],[2280,saddle+13],[2400,saddle]];
+ }else if(landscapeFamily==='open grassland'){
+  // A broad gentle meadow: keep castle and tower foundations level, with
+  // low swells rather than the upland saddle or abrupt hillocks.
+  const low=69+Math.round((rear-65)*.18),high=76+Math.round((front-85)*.17);
+  const crown=71+Math.round((center-45)*.22);
+  anchors=[[720,61],[910,67],[1085,low],[1225,low],[1500,low+7],[1780,high],[1920,high],[2170,crown-3],[2400,crown]];
  }
  for(const [x,y] of anchors){const [px,py]=left[left.length-1];left.push([x,Math.round(Math.max(py-(x-px)*.32,Math.min(py+(x-px)*.32,y)))]);}
  // The simulation owns foreground roots and the sprite variant carried by each prop.
