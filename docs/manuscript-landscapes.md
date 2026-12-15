@@ -1,11 +1,25 @@
 # Manuscript landscapes: development checkpoint
 
-Development branch: `dev/manuscript-landscapes`. Production/rollback verified
-2026-12-15: GitHub Pages v0.3.61 at
-`5485066272dc818a9af2731880ebdd3787aab8bb`; public index, loader and
-Worker matched the branch. No production changes in this checkpoint.
-AI changes stay on `ai-development`; this pass changes no AI rules,
-terrain heights, combat constants or garrison placements.
+## v0.3.62 release
+
+Conquest now chooses among six manuscript landscapes. The match host supplies
+the terrain, family and interactive tree roots, and both seats keep two castles
+and four watchtowers. The map art and Worker update together; AI development
+and combat rules are not part of this release.
+
+The rollback branch [rollback/pages-v0.3.61](https://github.com/jeandegerson/thearmedman/tree/rollback/pages-v0.3.61)
+preserves the previous production tree at `5485066272dc818a9af2731880ebdd3787aab8bb`.
+To roll back, publish that tree as a new commit on `gh-pages` (no force-push)
+and check the served HTML, loader and battle Worker.
+
+This is the first release of the six landscape families, not the end of the
+artistic work. Browser performance checks use emulated phone viewports; they
+do not establish device heating, battery impact or performance on iOS hardware.
+
+## Development checkpoints
+
+These notes record the earlier development iterations on
+`dev/manuscript-landscapes`, before v0.3.62.
 
 ## First scene: the orchard, not yet a release
 
