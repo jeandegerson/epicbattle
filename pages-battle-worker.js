@@ -90,7 +90,7 @@ function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
     const q=chooseTarget(p,contenders,m,preferred);
     if(!q){m.seen=null;return {}}
     if(q.id!==m.target){
-      m.target=q.id;m.guardRead=.1;m.chargeRead=.1;m.lastDanger=false;m.openUntil=0;
+      m.target=q.id;m.bowFlankTarget=null;m.guardRead=.1;m.chargeRead=.1;m.lastDanger=false;m.openUntil=0;
       m.readyAt=Math.max(m.readyAt,m.now+duration(r,.06,.17));m.until=m.now;
     }
     m.seen={x:q.x,y:q.y,vx:q.vx,vy:q.vy,face:q.face,role:q.role,charging:q.charging,
@@ -101,6 +101,13 @@ function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
   }
   const q=m.seen;if(!q)return {};
   const dx=q.x-p.x,gap=Math.abs(dx),dir=p.role==='archer'&&gap<31?p.face:Math.sign(dx)||p.face;
+  // Facing is locked during the draw. Only a fresh, credible flank
+  // justifies lowering the bow instead of firing in the old direction.
+  if(refreshed&&p.unit==='archer'&&p.team!==undefined&&p.charging&&dir!==p.face&&
+    gap>=60&&gap<440&&Math.abs(q.y-p.y)<90&&!q.inv){
+    p.charging=false;p.charge=0;m.bowFlankTarget=m.target;set('turn',.16);
+    return {axis:dir*.32,lookDir:dir};
+  }
   const wariness=Math.max(0,(q.honor||0)-(p.honor||0));
   const low=clamp(min*m.desired,min*.85,min*1.20)+wariness*(archer?8:3);
   const high=clamp(max*m.desired,max*.86,max*1.12)+wariness*(archer?8:2.5);
@@ -234,6 +241,9 @@ function decide(p,contenders,arrows,m,dt,floorAt,width,preferred){
   }
   const action={axis,aimY,aimX,hit,block:block&&!unshielded,jump};
   if(archer&&m.mode==='turn')action.lookDir=dir;
+  if(p.unit==='archer'&&p.team!==undefined&&p.face===dir&&m.bowFlankTarget===m.target&&dir!==(p.team===0?1:-1)&&
+     gap>=60&&gap<440&&contenders.some(e=>e.id===m.target&&!e.dead&&
+      (e.x-p.x)*dir>=60&&Math.abs(e.y-p.y)<90))action.lookDir=dir;
   return action;
 }
 
