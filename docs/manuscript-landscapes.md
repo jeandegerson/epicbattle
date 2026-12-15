@@ -242,3 +242,34 @@ landscape families remain release gates.
   adaptive scale. Before production: profile village panning further,
   validate on actual mobile hardware, and finish the per-family visual
   polish. Keep the last verified live commit as the rollback.
+
+## Village panning follow-up
+
+- A diagnostic sweep at fixed backing size showed that per-piece village
+  drawing and the full sky multiply pass both added work. Complete
+  animation-frame timings varied considerably even between consecutive
+  sweeps of the same scene, so they could not establish a device-FPS gain.
+- Baked each hamlet into a small transparent stamp at the current backing
+  density. Panning now composites each visible hamlet once, in the same
+  position and with the same source pieces, yard and front-to-back order.
+  Offscreen hamlets are not built. The match seed and backing density
+  invalidate only the active stamp set.
+- The sky's gradient-and-grain composite is now a cached full-height
+  strip only one grain tile wide, at the original backing density. Cloud
+  motion and parallax remain live. It uses the original path during
+  zoom or if the compatible pattern transform cannot be used.
+- In an A/B/B/A software raster benchmark, 112 fixed camera positions
+  per pass, the median of the six measured pass medians improved from
+  20.45 to 15.35 ms. The corresponding pass-p95 median was 29.05 to
+  19.15 ms, at the same 844×1438 backing. This measures background draw
+  and synchronized raster only; full animated-frame p95 was inconclusive.
+  To repeat, start static servers for both checkouts and pass their URLs
+  and directories to `bench/landscape-raster.cjs` (Playwright and Chromium
+  optional development tools).
+- Saved three fixed-position comparison images with identical canvas
+  transforms, seed and cloud time. Mean RGB difference was 0.37–0.42
+  levels out of 255; fewer than 0.7% of pixels differed by more than
+  eight levels in any channel. No assets or mechanics changed.
+- 24 focused tests passed; full suite 233 pass and the same 8 failures.
+  No public deploy. Still verify real devices and finish landscape-by-
+  landscape visual polish before promotion.

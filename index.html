@@ -1593,7 +1593,29 @@ const hamletPlans=[
  [1220,[[0,34,46,0],[53,22,63,2],[132,29,50,1]]],
  [2090,[[0,18,53,1],[75,37,40,0],[136,24,64,2],[204,34,36,0]]]
 ].map(([origin,plans])=>[origin,plans.sort((a,b)=>a[1]-b[1])]);
-let villageAtlas;
+let villageAtlas,villageStamps=null;
+function buildHamlet(i,origin,plans,offset,scale){
+ // These are small transparent stamps, not a second framebuffer. Keep at
+ // least the current backing density, one bounded set per active scene.
+ const margin=25,headroom=16,w=i===1?271:297,h=132;
+ const c=document.createElement('canvas');
+ c.width=Math.ceil(w*scale);c.height=Math.ceil(h*scale);
+ const q=c.getContext('2d');
+ q.setTransform(c.width/w,0,0,c.height/h,0,0);
+ const row=i%2*8, yardW=i===1?269:295;
+ q.globalAlpha=.73;
+ q.drawImage(villageAtlas,...villageAtlasCuts[3],0,headroom+53+row,yardW,53);
+ for(const [x,depth,height,id] of plans){
+  const tile=villageAtlasCuts[id],sh=height+(offset+i*7)%7,sw=sh*tile[2]/tile[3];
+  const bx=x+margin,by=headroom+39+depth+row-sh;
+  q.globalAlpha=depth>25?.96:.91;
+  if(id===0&&(offset+i)%2){
+   q.save();q.translate(bx+sw,by);q.scale(-1,1);
+   q.drawImage(villageAtlas,...tile,0,0,sw,sh);q.restore();
+  }else q.drawImage(villageAtlas,...tile,bx,by,sw,sh);
+ }
+ return {c,origin,margin,headroom,w,h};
+}
 function manuscriptVillages(left,right,horizon,camera,offset){
  if(!villageAtlas){
   villageAtlas=new Image();
@@ -1602,27 +1624,14 @@ function manuscriptVillages(left,right,horizon,camera,offset){
  }
  if(!villageAtlas.naturalWidth)return;
  const shift=camera*.56,phase=offset%131-65;
+ const scale=Math.max(1,Math.ceil(Math.abs(g.getTransform().a)*2)/2);
+ if(!villageStamps||villageStamps.offset!==offset||villageStamps.scale!==scale)
+  villageStamps={offset,scale,stamps:[]};
  for(const [i,[origin,plans]] of hamletPlans.entries()){
-  const start=origin-shift+phase;
-  if(start-25>right||start+305<left)continue;
-  const yardX=start-25,yardW=i===1?269:295;
-  if(yardX+yardW>left&&yardX<right){
-   g.save();g.globalAlpha=.73;
-   g.drawImage(villageAtlas,...villageAtlasCuts[3],yardX,horizon+53+(i%2)*8,yardW,53);
-   g.restore();
-  }
-  // Paint the row behind the road first; front houses partially cover it.
-  for(const [x,depth,height,id] of plans){
-   const tile=villageAtlasCuts[id],h=height+(offset+i*7)%7,w=h*tile[2]/tile[3];
-   const bx=start+x,foot=horizon+39+depth+(i%2)*8;
-   if(bx+w<left||bx>right)continue;
-   g.save();g.globalAlpha=depth>25?.96:.91;
-   if(id===0&&(offset+i)%2){
-    g.translate(bx+w,foot-h);g.scale(-1,1);
-    g.drawImage(villageAtlas,...tile,0,0,w,h);
-   }else g.drawImage(villageAtlas,...tile,bx,foot-h,w,h);
-   g.restore();
-  }
+  const x=origin-shift+phase-25, w=i===1?271:297;
+  if(x+w<left||x>right)continue;
+  const stamp=villageStamps.stamps[i]??=buildHamlet(i,origin,plans,offset,scale);
+  g.drawImage(stamp.c,x,horizon-stamp.headroom,stamp.w,stamp.h);
  }
 }
 const folioSkyStart=performance.now();
@@ -1633,15 +1642,51 @@ const cloudPlan=[
  {x:2010,y:.30,w:280,h:42,speed:2.2,art:'edge-cloud'},
  {x:2510,y:.22,w:380,h:63,speed:2.4,art:'cloud'}
 ];
+const folioSkyPalettes=[
+ ['#779eaf','#b1cad0','#d5dfd4','#e4e1c9'],['#a99ba5','#d2b6a4','#e4c9a9','#e4d5b8'],
+ ['#62788b','#9a9db2','#c3a8a1','#d4b99b'],['#929e9e','#b6c1bd','#d0d4c9','#e0dfd0']
+];
+let paintedSkyStamp=null;
+function paintSkyDirect(ctx,left,top,width,height,light,grain){
+ const sky=ctx.createLinearGradient(0,top,0,top+height*.69);
+ [0,.52,.85,1].forEach((v,i)=>sky.addColorStop(v,folioSkyPalettes[light][i]));
+ ctx.fillStyle=sky;ctx.fillRect(left,top,width,height);
+ if(grain){
+  ctx.save();ctx.globalAlpha=.53;ctx.globalCompositeOperation='multiply';ctx.fillStyle=grain;
+  ctx.fillRect(left,top,width,height);ctx.restore();
+ }
+}
+function paintFolioSky(left,top,width,height,light){
+ const grain=skyPigment();
+ if(grain&&!zoomInMotion&&typeof DOMMatrix!=='undefined'){
+  // Bake the full-height manuscript wash at the actual backing density,
+  // using only a single repeated grain width. Clouds keep moving freely.
+  const density=Math.abs(g.getTransform().a)||1,repeat=140;
+  const w=Math.max(1,Math.ceil(repeat*density)),h=Math.max(1,Math.ceil(height*density));
+  if(w*h<=640000){
+   const key=[top,height,light,w,h].join('|');
+   if(paintedSkyStamp?.key!==key){
+    const tile=document.createElement('canvas');tile.width=w;tile.height=h;
+    const q=tile.getContext('2d');
+    q.setTransform(w/repeat,0,0,h/height,0,-top*h/height);
+    paintSkyDirect(q,0,top,repeat,height,light,grain);
+    const pattern=g.createPattern(tile,'repeat-x');
+    if(pattern?.setTransform){
+     pattern.setTransform(new DOMMatrix([repeat/w,0,0,height/h,0,top]));
+     paintedSkyStamp={key,pattern};
+    }
+   }
+   if(paintedSkyStamp?.key===key){
+    g.fillStyle=paintedSkyStamp.pattern;g.fillRect(left,top,width,height);return;
+   }
+  }
+ }
+ paintSkyDirect(g,left,top,width,height,light,grain);
+}
 function paintedOutdoors(left,top,right,base,ground,camera,now){
  const width=right-left,height=base-top;
  const seconds=Math.max(0,(now-folioSkyStart)*.001);
- const sky=g.createLinearGradient(0,top,0,top+height*.69);
- const palette=[['#779eaf','#b1cad0','#d5dfd4','#e4e1c9'],['#a99ba5','#d2b6a4','#e4c9a9','#e4d5b8'],['#62788b','#9a9db2','#c3a8a1','#d4b99b'],['#929e9e','#b6c1bd','#d0d4c9','#e0dfd0']][landscapeStyle?.light||0];[0,.52,.85,1].forEach((v,i)=>sky.addColorStop(v,palette[i]));
- g.fillStyle=sky;g.fillRect(left,top,width,height);
- const grain=skyPigment();
- if(grain){g.save();g.globalAlpha=.53;g.globalCompositeOperation='multiply';g.fillStyle=grain;
-  g.fillRect(left,top,width,height);g.restore();}
+ paintFolioSky(left,top,width,height,landscapeStyle?.light||0);
  const skyShift=camera*.16,loop=3070;
  if(outdoorAtlas.naturalWidth){
   for(const [i,p] of cloudPlan.entries()){
