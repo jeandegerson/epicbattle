@@ -1053,9 +1053,10 @@ function applyConquestLandscape(w){
  if(!Array.isArray(w.terrain)||w.terrainSeed===landscapeSeed)return;
  landscapeSeed=w.terrainSeed;terrain.splice(0,terrain.length,...w.terrain);
  let state=w.terrainSeed>>>0;const rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
- const families=['woodland','rocky uplands','open grassland','orchard','rolling valley'];
- const family=w.landscapeFamily||families[Math.floor(rand()*families.length)];
- landscapeStyle={family,light:family==='orchard'?0:Math.floor(rand()*4),offset:Math.floor(rand()*10000)};
+ const families=['woodland','rocky uplands','open grassland','orchard','river valley'];
+ const hostFamily=w.landscapeFamily==='rolling valley'?'river valley':w.landscapeFamily;
+ const family=hostFamily||families[Math.floor(rand()*families.length)];
+ landscapeStyle={family,light:family==='orchard'||family==='river valley'?0:Math.floor(rand()*4),offset:Math.floor(rand()*10000)};
  folioTrees=conquestTrees(Array.isArray(w.landscapeTrees)?w.landscapeTrees:legacyConquestTrees);
  artRevision++;
 }
@@ -1434,6 +1435,52 @@ function orchardFields(left,right,horizon,camera,offset){
   if(variety!==2)stamp(1,foot-w*.36,y+5,w*.64,36,flip,.50);
  }
 }
+// The river is a mask over the original Luttrell water pigment, not a
+// painted-by-code fill. Its two banks share the same seeded curve.
+const riverAtlasCuts=[[2,2,282,68],[2,74,282,58],[288,2,349,210]];
+let riverAtlas;
+function riverValley(left,right,horizon,camera,offset){
+ if(!riverAtlas){
+  riverAtlas=new Image();
+  riverAtlas.onload=()=>artRevision++;
+  riverAtlas.src='./art/landscapes/river-atlas.webp';
+ }
+ if(!riverAtlas.naturalWidth)return;
+ const phase=offset%257,shift=camera*.55,step=200;
+ const first=Math.floor((left+shift)/step)-1,last=Math.ceil((right+shift)/step)+1;
+ const wave=x=>horizon+53+25*Math.sin((x+phase)*.0035)+8*Math.sin((x-phase)*.0072);
+ const span=x=>19+15*(1+Math.sin((x+phase)*.0042));
+ function lineAt(x,edge){
+  return wave(x)+(edge===0?-14:edge===1?0:edge===2?span(x):span(x)+18);
+ }
+ function band(edgeA,edgeB,piece){
+  g.save();g.globalAlpha=piece===0?.91:.79;g.beginPath();g.moveTo(first*step-shift,lineAt(first*step,edgeA));
+  function trace(from,to,dir,edge){
+   for(let i=from;i!==to;i+=dir){
+    const a=i*step,b=(i+dir)*step,d=(b-a)/3;
+    g.bezierCurveTo(a+d-shift,lineAt(a,edge),b-d-shift,lineAt(b,edge),b-shift,lineAt(b,edge));
+   }
+  }
+  trace(first,last,1,edgeA);
+  g.lineTo(last*step-shift,lineAt(last*step,edgeB));
+  trace(last,first,-1,edgeB);g.closePath();g.clip();
+  const tile=282;
+  const top=horizon,height=piece===0?140:163;
+  for(let i=Math.floor((left+shift)/tile);i<Math.ceil((right+shift)/tile);i++){
+   g.drawImage(riverAtlas,...riverAtlasCuts[piece],i*tile-shift,top,tile+.5,height);
+  }
+  g.restore();
+ }
+ band(0,3,1);
+ band(1,2,0);
+ // One low landmark, behind the combat lane. It is not a watchtower, a
+ // collision object or an attack target; the wheel sits at the river edge.
+ const mx=548+offset%5*330,x=mx-shift,w=132,h=w*210/349;
+ if(x+w>left&&x<right){
+  const wheel=mx+w*.48,y=wave(wheel)+span(wheel)*.54-h;
+  g.drawImage(riverAtlas,...riverAtlasCuts[2],x,y,w,h);
+ }
+}
 const folioSkyStart=performance.now();
 const cloudPlan=[
  {x:140,y:.18,w:390,h:65,speed:2.3,art:'cloud'},
@@ -1486,6 +1533,7 @@ function paintedOutdoors(left,top,right,base,ground,camera,now){
     if(!landscapeStyle)landscapeCut('ridge',x,y,span,154-z*31,z>.5);g.restore();
  }
  earth(nearShift,32,21,384,'#9da176','#798060');
+ if(landscapeStyle?.family==='river valley')riverValley(left,right,horizon,camera,landscapeStyle.offset);
  if(landscapeStyle?.family==='orchard'){
   g.save();
   earth(farShift,14,22,423,null,null);g.clip();

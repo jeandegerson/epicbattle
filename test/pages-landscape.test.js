@@ -105,3 +105,21 @@ test('rendering uses the authoritative atlas variant and matches a thrown tree',
  assert.deepEqual(plain(view.view()),initial);
  assert.match(html,/folioStamp\(treeArt\[oak\]\|\|'tree',0,h\*\.53,h,id%2===0\)/);
 });
+
+test('the river valley family is sent to both seats and keeps siege geometry',()=>{
+ const h=host();
+ let riverSeed;
+ for(let i=1;i<80;i++){
+  const s=Math.imul(i,2654435761)>>>0;
+  if(h.reset(s).family==='river valley'){riverSeed=s;break}
+ }
+ assert.notEqual(riverSeed,undefined);
+ h.connect(riverSeed);
+ const {local,guest}=h.packet();
+ assert.equal(local.war.landscapeFamily,'river valley');
+ assert.equal(guest.war.landscapeFamily,'river valley');
+ assert.deepEqual(local.war.terrain,guest.war.terrain);
+ assert.deepEqual(local.war.landscapeTrees,guest.war.landscapeTrees);
+ assert.equal(local.war.castles.length,2);
+ assert.equal(local.war.outposts.length,4);
+});

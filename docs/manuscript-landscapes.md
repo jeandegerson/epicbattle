@@ -81,3 +81,31 @@ exercise deterministic culling, draw bounds and one-time image loading.
 Also isolated the existing HUD geometry fixture from unrelated
 browser globals. Real-device rendering, public relay play and the other
 landscape families remain release gates.
+
+## River valley prototype
+
+- Replaced the indistinct “rolling valley” seed profile with “river valley.”
+  The renderer also recognizes the legacy name when connected to an
+  older host. Seed selection, foreground tree placement, walkable terrain,
+  two castles and the four watchtowers are unchanged.
+- The blue channel, green banks, mill and dam all come from the lower
+  margin of the [Luttrell Psalter, f. 181r](https://commons.wikimedia.org/wiki/File:Psalm_103;_a_watermill_-_Luttrell_Psalter_(c.1325-1335),_f.181_-_BL_Add_MS_42130.jpg)
+  (British Library Add MS 42130, c. 1325–1335). Masked pieces retain original
+  pigments. Long-water marks are made by compositing and turning an intact
+  area of the source water; the banks and roof have their own source texture.
+  The mask does not introduce new colored pixels. The mill is a single
+  landscape landmark, not a third defensive structure. Rebuild with
+  `python scripts/extract-river-atlas.py /path/to/whole-folio.jpg`.
+- One lazy image serves river, shores and mill; offscreen tiles are skipped.
+  No per-frame vector fills stand in for water and no simulation or
+  network payload fields were added. The existing background cache is
+  used when the camera rests.
+- Confirmed the river seed and tree rows match on both Worker seats.
+  Focused tests also exercise deterministic shoreline masks, full atlas
+  bounds, camera culling and one-time loading. Desktop Chromium and
+  iPhone 13 and Pixel 7 emulated viewports were checked on four seeds.
+  This is not a real-device thermal or latency measurement.
+- The river is behind the combat lane. Before releasing, refine its bank
+  transitions and make the slope palettes and scale distinctive across all
+  families. No bridge mechanics, wheel animation or water audio in this
+  pass. Public production was not changed.

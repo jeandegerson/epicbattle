@@ -623,7 +623,7 @@ function randomizeConquestTerrain(){
  for(const [x,y] of anchors){const [px,py]=left[left.length-1];left.push([x,Math.round(Math.max(py-(x-px)*.32,Math.min(py+(x-px)*.32,y)))]);}
  // The simulation owns foreground roots and the sprite variant carried by each prop.
  // Fit a clump as a unit instead of clamping individual roots onto the same x.
- const styles=['woodland','rocky uplands','open grassland','orchard','rolling valley'];
+ const styles=['woodland','rocky uplands','open grassland','orchard','river valley'];
  landscapeFamily=styles[Math.floor(rand()*styles.length)];
  landscapeTrees=[];
  for(const [zone,[lo,hi]] of [[510,1000],[1300,1640],[2050,2350]].entries()){
