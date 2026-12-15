@@ -25,7 +25,7 @@ def normalized_cut(im,grid,box,outline=None,fade=False):
     if fade:
         w,h=cut.size
         yy,xx=np.ogrid[:h,:w]
-        edge=np.clip(np.minimum(np.minimum(xx,w-1-xx)/26,(h-1-yy)/25),0,1)
+        edge=np.clip(np.minimum(np.minimum(xx,w-1-xx)/38,(h-1-yy)/34),0,1)
         alpha=np.asarray(cut.getchannel('A'),dtype=float)
         cut.putalpha(Image.fromarray((alpha*edge).astype('uint8')))
     return cut
@@ -55,7 +55,7 @@ stream=scene.crop((558,109,686,155)).convert('RGBA')
 current=normalized_cut(fish,(630,706),(482,469,578,550))
 water=wrapped_pair(current,396,133,18)
 shallows=wrapped_pair(stream,254,65,12)
-bank=wrapped_pair(normalized_cut(fish,(630,706),(454,595,548,624)),350,58,20)
+bank=wrapped_pair(scene.crop((601,214,783,285)).convert('RGBA'),350,58,18)
 mill = masked_cut((102,6,651,337),[
     (104,137),(174,42),(170,22),(180,8),(195,11),(201,24),(196,39),
     (391,48),(396,29),(393,19),(405,10),(419,18),(426,29),(416,46),

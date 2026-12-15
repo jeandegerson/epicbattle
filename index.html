@@ -1474,17 +1474,17 @@ function riverValley(left,right,horizon,camera,offset){
  if(!riverAtlas.naturalWidth)return;
  const phase=offset%257,shift=camera*.55,step=164;
  const first=Math.floor((left+shift)/step)-1,last=Math.ceil((right+shift)/step)+1;
- const wave=x=>horizon+51+32*Math.sin((x+phase)*.00335)+10*Math.sin((x-phase)*.0073);
- const span=x=>19+13*(1+Math.sin((x+phase)*.006))+9*(1+Math.sin((x-phase)*.009));
+ const wave=x=>horizon+43+25*Math.sin((x+phase)*.00335)+8*Math.sin((x-phase)*.0073);
+ const span=x=>21+9*(1+Math.sin((x+phase)*.006))+7*(1+Math.sin((x-phase)*.009));
  function lineAt(x,edge){
-  return wave(x)+(edge===0?-10-4*Math.sin(x*.019):edge===1?0:edge===2?span(x)-8:edge===3?span(x):span(x)+10+5*Math.sin((x+phase)*.014));
+  return wave(x)+(edge===0?-10-4*Math.sin(x*.019):edge===1?0:edge===2?span(x)*.56:edge===3?span(x):span(x)+13+6*Math.sin((x+phase)*.014));
  }
  function draw(piece,world,y,w,h,opacity){
   const x=world-shift;
   if(x+w<=left||x>=right)return;
   g.save();g.globalAlpha=opacity;g.drawImage(riverAtlas,...riverAtlasCuts[piece],x,y,w,h);g.restore();
  }
- function band(edgeA,edgeB,piece,tile,thickness,alpha){
+ function band(edgeA,edgeB,piece,tile,thickness,alpha,inset){
   g.save();g.globalAlpha=alpha;g.beginPath();g.moveTo(first*step-shift,lineAt(first*step,edgeA));
   function trace(from,to,dir,edge){
    for(let i=from;i!==to;i+=dir){
@@ -1499,7 +1499,7 @@ function riverValley(left,right,horizon,camera,offset){
    const x=i*tile,top=lineAt(x+tile/2,edgeA);
    // Follow the local strip instead of stretching one thin cut across the
    // entire height of the meander. There is no low-res intermediate canvas.
-   g.drawImage(riverAtlas,...riverAtlasCuts[piece],x-shift,top-49,tile+.5,thickness);
+   g.drawImage(riverAtlas,...riverAtlasCuts[piece],x-shift,top-inset,tile+.5,thickness);
   }
   g.restore();
  }
@@ -1508,11 +1508,11 @@ function riverValley(left,right,horizon,camera,offset){
   if(i%3===2)continue;
   const world=at+spread+(i%2)*35;
   if(Math.abs(world+w*.5-mx)<105)continue;
-  draw(cut,world,wave(world+w*.5)-h*.75,w,h,.62);
+  draw(cut,world,wave(world+w*.5)-h*.25,w,h*.55,.42);
  }
- band(0,4,2,300,151,.84);
- band(1,3,1,246,149,.94);
- band(2,3,0,328,113,.49);
+ band(0,4,2,255,125,.64,44);
+ band(1,3,1,194,100,.88,26);
+ band(2,3,0,280,78,.59,18);
  // A single actual mill; the wheel is seated in the near shallows.
  const mw=151,mh=mw*286/474,wheel=mx+mw*.45;
  draw(3,mx,wave(wheel)+span(wheel)*.51-mh,mw,mh,1);
@@ -1520,7 +1520,7 @@ function riverValley(left,right,horizon,camera,offset){
   if(i%3===0)continue;
   const world=at+spread-34;
   if(Math.abs(world+w*.5-mx)<88)continue;
-  draw(cut,world,lineAt(world+w*.5,4)+3,w*.94,h*.90,.76);
+  draw(cut,world,lineAt(world+w*.5,4)-4,w*.94,h*.63,.56);
  }
  for(const [i,[at,h]] of riverRushes.entries()){
   const world=at+offset%73-36;
