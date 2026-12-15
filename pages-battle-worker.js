@@ -737,7 +737,8 @@ c.order=squad?.command?.mode==='hold'?'hold':squad?.stage||'press';if(role&&c.go
 }function gateLimit(p,x){if(p.team===undefined)return x;const c=castles[1-p.team];if(c.gate<=0)return x;return p.team===0?Math.min(x,c.door-18):Math.max(x,c.door+18)}
 const OUTPOST_HP=560;
 let conquestIncomeTicks=0;
-function goldIncomeAt(seconds){return seconds<60?2:seconds<120?3:seconds<180?4:seconds<300?5:6;}
+// Faster early reinforcements without bringing back tower bounties.
+function goldIncomeAt(seconds){return seconds<60?3:seconds<120?4:seconds<300?5:6;}
 function currentGoldIncome(){return goldIncomeAt(conquestIncomeTicks*dt);}
 function garrison(x,team,id,perch,offset=0,spread=37){
  const front=team===0?1:-1;
