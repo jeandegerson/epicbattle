@@ -85,7 +85,7 @@ function garrison(x,team,id,perch,offset=0){
 // Two checkpoints on each approach, 695 units apart with a wide central field.
 const outposts=[[1850,0],[2950,1],[1155,0],[3645,1]].map(([x,team],slot)=>{
  const id='watch-'+team+'-'+(slot<2?'front':'rear');
- return {id,x,team,hp:OUTPOST_HP,max:OUTPOST_HP,archers:garrison(x,team,id,164,slot*16)};
+ return {id,x,team,hp:OUTPOST_HP,max:OUTPOST_HP,archers:garrison(x,team,id,96,slot*16)};
 });
 const WATCH_ARCHER_CAP=3;
 // Recruits leave the marching roster while on duty, but still use an army slot.
@@ -98,7 +98,7 @@ function armySize(team){
  return n;
 }
 function watchArcherOrder(p,enemies){
- if(commanders.size!==2||victory!==null||p.unit!=='archer'||p.dead||p.down||p.burn||p.grabbedBy||p.hurled||p.wizardCaught||
+ if(commanders.size!==2||victory!==null||(p.unit!=='archer'&&p.unit!=='crossbowman')||p.dead||p.down||p.burn||p.grabbedBy||p.hurled||p.wizardCaught||
     p.moraleRetreat||p.attack||p.charging||!p.grounded)return;
  const dir=p.team===0?1:-1;
  let post=null,nearest=Infinity;
@@ -115,9 +115,9 @@ function watchArcherOrder(p,enemies){
   return {axis:Math.sign(post.x-p.x)*.86,pass:true};
  }
  const open=post.archers.findIndex(a=>a.dead);
- const pos=open>=0?post.archers[open]:{x:post.x,perch:157};
- const a={id:p.id,team:p.team,x:pos.x,perch:pos.perch,offset:46,recruited:true,
-  face:dir,hp:p.hp,honor:p.honor,nextShot:0,shot:0};
+ const pos=open>=0?post.archers[open]:{x:post.x,perch:90};
+ const a={id:p.id,team:p.team,x:pos.x,perch:pos.perch,offset:46,recruited:true,unit:p.unit,
+  face:dir,hp:p.hp,honor:p.honor,nextShot:Math.max(battleTick+46,p.crossbowReloadUntil||0),shot:0};
  if(open>=0)post.archers[open]=a;else post.archers.push(a);
  watchRecruits.set(p.id,{p,post,archer:a});players.delete(p);
  p.input={};p.vx=0;p.vy=0;p.knock=0;
@@ -156,7 +156,7 @@ for(let t=0;t<castles.length;t++){
  const c=castles[t];
  c.towers=[-134,134].map((dx,i)=>{
   const x=c.door+dx,perch=i?209:225;
-  return {x,team:t,perch,archers:garrison(x,t,'castle-'+t+'-'+i,perch,i*16)};
+  return {x,team:t,perch,archers:garrison(x,t,'castle-'+t+'-'+i,Math.round((perch+35)*.44),i*16)};
  });
 }
 function watchHit(tower,damage,attackingTeam){
@@ -176,8 +176,11 @@ for(const post of [...castles.flatMap(c=>c.towers),...outposts]){
 const towerAimTurns=new WeakMap();
 function fireTower(archer,enemy,options){
  if(archer.dead)return;
- if(archer.recruited)archer.honor=watchRecruits.get(archer.id)?.p.honor;
- const {range,damage,delay}=options,t=archer.team,dir=t===0?1:-1,x=archer.x,y=floorAt(x)+(archer.perch||164);
+ const recruit=archer.recruited?watchRecruits.get(archer.id)?.p:null;
+ if(recruit)archer.honor=recruit.honor;
+ const bolt=archer.unit==='crossbowman',range=bolt?Math.min(430,options.range):options.range;
+ const damage=bolt?16:options.damage,delay=options.delay+(bolt?42:0);
+ const t=archer.team,dir=t===0?1:-1,x=archer.x,y=floorAt(x)+(archer.perch||96);
  let target=null,closest=range,forwardTarget=null,forwardDist=range;
  const face=archer.face||dir;
  for(const p of enemy){
@@ -194,7 +197,7 @@ function fireTower(archer,enemy,options){
  // Similar targets either side of a tower used to swap the sprite every
  // tick. Prefer the one already in view, and confirm an actual crossing.
  if(forwardTarget&&forwardDist-closest<48)target=forwardTarget;
- const flight=Math.max(.30,Math.min(.95,Math.abs(target.x-x)/660));
+ const flight=Math.max(bolt?.22:.30,Math.min(.95,Math.abs(target.x-x)/(bolt?850:660)));
  const offset=target.x+(target.vx||0)*flight*.51-x,vx=offset/flight;
  const vy=(target.y+42-y+190*flight*flight)/flight;
  const wanted=Math.sign(vx)||face;
@@ -211,7 +214,8 @@ function fireTower(archer,enemy,options){
  if(battleTick<archer.nextShot)return;
  archer.nextShot=battleTick+delay+Math.floor(Math.random()*16);
  archer.shot=battleTick;
- arrows.push({id:randomUUID(),owner:archer.id||'watch-'+t,team:t,x,y,vx,vy,damage,honor:archer.honor||0,life:2.4});
+ if(bolt&&recruit)recruit.crossbowReloadUntil=battleTick+90;
+ arrows.push({id:randomUUID(),owner:archer.id||'watch-'+t,team:t,x,y,vx,vy,damage,...(bolt?{bolt}:{}),honor:archer.honor||0,life:2.4});
 }
 function clearTowerArcher(a){
  towerAimTurns.delete(a);

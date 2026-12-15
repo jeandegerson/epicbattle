@@ -75,12 +75,25 @@ test('collapse unseats a surviving archer, accounts for injuries and never dupli
  a.tick(70);
  assert.equal(a.players.get(p),p);assert.ok(!a.watchRecruits.has(p.id));
 });
-test('a crossbowman stays on the field and a stationed archer counts against the cap',()=>{
+test('a crossbowman fills the lower gallery, launches bolts and takes exactly one army slot',()=>{
  const a=game(),tower=watch(a,0)[0];
  const crossbow=a.deploy(0,'crossbowman');crossbow.x=tower.x;crossbow.y=a.floorAt(crossbow.x);a.tick();
- assert.equal(tower.archers.length,2);
- const p=a.deploy(0,'archer');p.x=tower.x;p.y=a.floorAt(p.x);a.tick();
- assert.equal(tower.archers.length,3);
+ const seated=tower.archers.find(x=>x.id===crossbow.id);
+ assert.equal(seated.unit,'crossbowman');assert.equal(tower.archers.length,3);
+ assert.ok(tower.archers.every(x=>x.perch>=88&&x.perch<=104));
+ assert.ok(a.castles.flatMap(c=>c.towers).every(t=>t.archers.every(x=>x.perch>=104&&x.perch<=125)));
+ assert.equal(a.armySize(0),1);
+ const intruder=a.deploy(1,'giant');intruder.bot=false;intruder.last=1e8;
+ intruder.x=tower.x+300;intruder.y=a.floorAt(intruder.x);
+ let fired=false;
+ for(let i=0;i<130&&!fired;i++){
+  a.tick();
+  const q=a.frames.get('local').arrows.find(x=>x.owner===crossbow.id);
+  if(q){assert.ok(q.bolt);assert.equal(q.damage,16);
+   assert.ok(Math.abs(q.y-a.floorAt(seated.x)-seated.perch)<13);
+   assert.ok(seated.nextShot-seated.shot>=152);fired=true;}
+ }
+ assert.ok(fired);
  a.fund(0);
  for(let i=0;i<30;i++)a.deploy(0,'knight');
  assert.equal(a.armySize(0),25);
