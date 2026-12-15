@@ -642,6 +642,13 @@ function armyDecision(p,allies,enemies,shots,m,squad){
  const dir=p.team===0?1:-1,castle=castles[1-p.team],home=castles[p.team],melee=allies.filter(q=>q.role!=='archer'&&q.unit!=='dragon'),archer=p.role==='archer',progress=q=>dir*q.x;
  const order=squad?.orders.get(p.id);
  const nearest=enemies.reduce((best,q)=>q.unit==='dragon'&&q.y-p.y>80&&!archer?best:!best||Math.abs(q.x-p.x)<Math.abs(best.x-p.x)?q:best,null),gap=nearest?Math.abs(nearest.x-p.x):Infinity;
+ if(p.unit==='crossbowman'&&(preparedSpearPlans[p.team]?.slots||m.preparedVolleyTarget)){
+  const reaction=(shots.length||m.missileReaction)&&reactToMissile(p,shots,m,nearest);
+  if(reaction)return reaction;
+  const rangedEnemies=enemies.some(q=>q.unit==='dragon'&&!q.dead&&Math.abs(q.x-p.x)<550)?[]:enemies;
+  const volley=preparedVolley(p,allies,rangedEnemies,preparedSpearPlans[p.team],typeof nextEnemyWatch==='function'?nextEnemyWatch(p.team):null,m);
+  if(volley)return volley;
+ }
  if(shots.length||m.missileReaction){
   const reaction=reactToMissile(p,shots,m,nearest);
   if(reaction)return reaction;
@@ -1606,6 +1613,44 @@ function preparedSpearInput(p,enemies,plan,m){
  const movement=Math.abs(dx)<18||Math.abs(error)<11||error*dx<=0?0:Math.sign(error)*Math.min(.59,Math.max(.18,Math.abs(error)/150));
  if(m)m.preparedSpear={tick:battleTick,role:slot.reserve?'reserve':'front',kind:movement?'space':'hold'};
  return {axis:movement,aimY:movement*dir<0?-.55:0,pass:true};
+}
+// A covered ranged unit can shoot the charge before it reaches the spears.
+ // This is an opportunity, not a movement or hold order.
+function preparedVolley(p,allies,enemies,plan,watch,m){
+ const ongoing=m.preparedVolleyTarget;
+ m.preparedVolleyTarget=null;
+ if(p.unit!=='crossbowman')return;
+ const quit=()=>{
+  if(ongoing&&p.charging){p.charging=false;p.charge=0;}
+ };
+ if(!plan?.slots||battleTick>plan.until||p.down||p.moraleRetreat||p.burn||
+  p.wizardCaught||p.stagger>.12||!p.grounded||p.attack||p.st<16||
+  (p.crossbowReloadUntil||0)>battleTick||p.charging&&!ongoing){quit();return;}
+ const dir=plan.dir;
+ const rider=enemies.find(q=>q.id===plan.threat&&q.mounted&&!q.dead&&!q.inv&&q.face===-dir);
+ const gap=rider?dir*(rider.x-p.x):0,speed=rider?-(rider.vx||0)*dir:0;
+ if(!rider||p.face!==dir||gap<155||gap>445||speed<80||
+  Math.abs(rider.y-p.y)>85||
+  (watch&&dir*(rider.x-watch.x)>25)||
+  castles.some(c=>c.gate>0&&dir*(c.door-p.x)>0&&dir*(rider.x-c.door)>0)||
+  enemies.some(q=>!q.dead&&Math.abs(q.x-p.x)<155&&Math.abs(q.y-p.y)<70)){
+  quit();return;
+ }
+ const cover=allies.some(q=>plan.slots.has(q.id)&&!plan.slots.get(q.id).reserve&&
+  !q.dead&&!q.down&&!q.wizardCaught&&!q.moraleRetreat&&dir*(q.x-p.x)>55&&
+  dir*(rider.x-q.x)>60&&Math.abs(q.y-p.y)<58);
+ if(!cover){quit();return;}
+ const hold=.28,remaining=Math.max(0,hold-(p.charging?p.charge:0));
+ const v=1050;
+ const travel=Math.max(.03,(gap-26-speed*remaining)/(v+speed));
+ if(!ongoing&&remaining+travel>(gap-145)/speed){return;}
+ const futureX=rider.x+(rider.vx||0)*travel;
+ const angle=Math.atan2(floorAt(futureX)+43-p.y-45+190*travel*travel,
+  Math.max(15,dir*(futureX-p.x)-26));
+ m.preparedVolleyTarget=rider.id;
+ const draw=!p.charging||p.charge<hold;
+ if(!draw)m.preparedVolleyFired=battleTick;
+ return {axis:0,aimX:Math.cos(angle),aimY:Math.sin(angle),hit:draw};
 }
 function tickBots(){
  if(!commanders.size&&![...players.values()].some(p=>p.chosen&&!p.bot)){for(const [key,p] of players)if(p.bot){players.delete(key);minds.delete(p.id)}return;}
