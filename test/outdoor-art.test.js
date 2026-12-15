@@ -117,6 +117,8 @@ test('the upland atlas is lazy and mountain groups stay bounded while panning',(
  const sheet=fs.readFileSync(path.resolve(__dirname,'../art/landscapes/upland-atlas.webp'));
  const width=sheet.readUIntLE(24,3)+1,height=sheet.readUIntLE(27,3)+1;
  assert.ok(sheet.length<52*1024);
+ const layouts=new Set();
+ const ledgeViews=new Set();
  let images=0,draws=[],offset=0,flipped=false,stack=[];
  const g={
   save(){stack.push([offset,flipped]);},restore(){[offset,flipped]=stack.pop();},
@@ -133,11 +135,15 @@ test('the upland atlas is lazy and mountain groups stay bounded while panning',(
  for(const seed of [0,4285,8867])for(const camera of [0,320,1250,2400,3550,4700]){
   draws=[];render(25,725,460,camera,seed);
   assert.ok(draws.length>=2&&draws.length<=9);
+  if(camera===1250)layouts.add(JSON.stringify(draws.slice(0,2).map(d=>[d[0],d[6],d[7]])));
+  if(draws.some(d=>d[0]===475))ledgeViews.add(seed);
   assert.ok(draws.every(d=>d[4]<=725&&d[4]+d[6]>=25));
   assert.equal(stack.length,0);
   const first=draws;draws=[];render(25,725,460,camera,seed);assert.deepEqual(draws,first);
  }
  assert.equal(images,1);
+ assert.equal(layouts.size,3);
+ assert.equal(ledgeViews.size,3);
 });
 
 test('woodland assets are compact transparent scans and scrub is culled by the camera',()=>{

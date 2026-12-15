@@ -1517,23 +1517,29 @@ function riverValley(left,right,horizon,camera,offset){
  }
 }
 // Two connected mountain registers: cropped Casanatense silhouettes in
-// the distance and paired footslopes below. Camera motion reveals the
-// saddle instead of looping the same oversized rock.
-const uplandAtlasCuts=[[2,2,350,110],[356,2,152,143],[2,116,193,143],[200,150,385,111]];
-const uplandPeaks=[
- [-257,566,115,1,3],[43,657,179,0,0],[511,572,101,1,3],
- [876,748,177,0,0],[1380,653,113,1,3],[1847,698,182,1,0],[2328,674,112,0,3]
+// the distance and manuscript footslopes below. Match seeds choose a whole
+// composition rather than scattering independent hills across the horizon.
+const uplandAtlasCuts=[[2,2,350,110],[356,2,115,108],[2,116,193,143],[200,150,385,111],[475,6,121,143]];
+// [atlas cut, parallax-world x, width, height, mirrored]
+const uplandRanges=[
+ // A high shoulder with a wide opening, then a distant double rise.
+ [[0,-208,885,187,0],[3,646,710,99,1],[0,1460,895,168,1],[3,2240,720,81,0]],
+ // Long low folds lead towards a single higher rise.
+ [[3,-300,1010,115,0],[3,562,910,92,1],[0,1325,1000,195,1],[3,2202,740,90,0]],
+ // Two unequal slopes make a saddle, with less land to the far right.
+ [[0,-262,687,119,1],[0,307,843,194,0],[3,1215,839,115,0],[3,1926,850,86,1]]
 ];
-const uplandFeet=[
- [122,277,73,1],[473,224,62,0],[706,294,90,1],[1209,303,91,1],
- [1525,233,67,0],[1901,288,80,1],[2294,254,72,0],[2708,277,90,1]
+const uplandAprons=[
+ [[1,38,277,62,1],[4,399,215,113,0],[2,669,356,87,1],[1,1096,273,66,0],[2,1470,327,80,1],[4,1858,204,111,1],[1,2280,278,60,1],[2,2670,322,79,0]],
+ [[2,70,340,81,0],[1,500,240,63,1],[2,870,295,84,1],[4,1225,238,107,0],[1,1560,198,56,0],[2,1880,341,87,0],[1,2300,266,62,1],[4,2660,200,109,1]],
+ [[4,46,212,108,1],[1,305,250,65,0],[2,646,350,84,0],[1,1080,272,66,1],[4,1410,221,105,0],[2,1740,330,82,1],[1,2135,266,62,0],[2,2540,330,82,1]]
 ];
 let uplandAtlas;
 function manuscriptUplands(left,right,horizon,camera,offset){
  if(!uplandAtlas){
   uplandAtlas=new Image();
   uplandAtlas.onload=()=>artRevision++;
-  uplandAtlas.src='./art/landscapes/upland-atlas.webp';
+  uplandAtlas.src='./art/landscapes/upland-atlas.webp?v=2';
  }
  if(!uplandAtlas.naturalWidth)return;
  function place(id,x,y,w,h,flip,opacity){
@@ -1543,14 +1549,15 @@ function manuscriptUplands(left,right,horizon,camera,offset){
   else g.drawImage(uplandAtlas,...uplandAtlasCuts[id],x,y,w,h);
   g.restore();
  }
- const phase=offset%121-60,far=camera*.29,near=camera*.48;
- for(const [i,[world,w,h,flip,kind]] of uplandPeaks.entries()){
-  const shift=phase+(i%3-1)*22,d=(offset+i*11)%27;
-  place(kind,world-far+shift,horizon-h*.70-d,w,h,flip,.62+d*.005);
+ const arrangement=offset%uplandRanges.length,phase=offset%97-48;
+ const far=camera*.29,near=camera*.48;
+ for(const [i,[kind,world,w,h,flip]] of uplandRanges[arrangement].entries()){
+  const rise=(Math.floor(offset/17)+i*7)%17;
+  place(kind,world-far+phase,horizon+11-h*.76-rise,w,h,flip,.68+(i%2)*.035);
  }
- for(const [i,[world,w,h,flip]] of uplandFeet.entries()){
-  const phaseY=(offset+i*7)%29,sh=phase+(i%2)*42;
-  place(1+i%2,world-near+sh,horizon+19+phaseY-h*.33,w,h,flip,.59+(i%3)*.055);
+ for(const [i,[kind,world,w,h,flip]] of uplandAprons[arrangement].entries()){
+  const step=(Math.floor(offset/11)+i*7)%20;
+  place(kind,world-near+phase,horizon+23+step-h*(kind===4?.43:.35),w,h,flip,kind===4?.69:.59+(i%3)*.06);
  }
 }
 // Low stemless scrub is planted in the same terrain space as the

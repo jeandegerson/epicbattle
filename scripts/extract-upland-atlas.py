@@ -1,6 +1,6 @@
 """Extract figure-free upland ridges from Casanatense MS 4182.
-Usage: python scripts/extract-upland-atlas.py directory/with/hunt.jpg/and/wind.jpg
-All visible colour comes from pixels of the two original illuminations.
+Usage: python scripts/extract-upland-atlas.py directory/with/hunt.jpg/wind.jpg/south.jpg
+All visible colour comes from pixels of the three original illuminations.
 """
 from pathlib import Path
 import sys
@@ -12,6 +12,7 @@ source=Path(sys.argv[1])
 target=Path(__file__).resolve().parents[1]/'art/landscapes/upland-atlas.webp'
 hunt=Image.open(source/'hunt.jpg').convert('RGB').resize((700,775),Image.Resampling.LANCZOS)
 wind=Image.open(source/'wind.jpg').convert('RGB').resize((620,661),Image.Resampling.LANCZOS)
+south=Image.open(source/'south.jpg').convert('RGB').resize((620,675),Image.Resampling.LANCZOS)
 
 def mask_patch(im,dst,box,shape,flip=False):
     patch=im.crop(box).convert('RGBA')
@@ -57,9 +58,15 @@ foot=cut(wind,(360,452,595,626),[
 low=Image.new('RGBA',(385,111))
 low.alpha_composite(ImageOps.mirror(ridge).resize((270,95),Image.Resampling.LANCZOS),(0,16))
 low.alpha_composite(ridge.resize((220,109),Image.Resampling.LANCZOS),(165,0))
+# The South Wind's lowest ledge: preserve the dark folds and pale stone.
+# The mask is wholly to the right of the figures and above the painted frame.
+ledge=cut(south,(409,394,598,618),[
+ (409,569),(430,557),(457,520),(475,487),(491,457),(500,441),
+ (523,428),(544,416),(557,408),(576,403),(589,409),(598,420)
+ ],24,.28)
 atlas=Image.new('RGBA',(600,264))
-for piece,xy in [(ridge,(2,2)),(bank,(356,2)),(foot,(2,116)),(low,(200,150))]:
+for piece,xy in [(ridge,(2,2)),(bank,(356,2)),(foot,(2,116)),(low,(200,150)),(ledge,(475,6))]:
     # Trim the footslope base by remapping the whole cut, not chopping its mask.
-    piece.thumbnail((500,143),Image.Resampling.LANCZOS)
+    piece.thumbnail((123 if piece is ledge else 115 if piece is bank else 500,143),Image.Resampling.LANCZOS)
     atlas.paste(piece,xy)
-atlas.save(target,quality=89,method=6,exact=True)
+atlas.save(target,quality=87,method=6,exact=True)
