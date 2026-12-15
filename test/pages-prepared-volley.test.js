@@ -71,7 +71,7 @@ test('a Conquest tick can fire a real covered bolt in either direction',()=>{
    Object.assign(p,{x,y:a.floorAt(x),face:side===own?d:-d,grounded:true,inv:0});
    return p;
   };
-  const front=add(own,'spearman',1900);
+  add(own,'spearman',1900);
   add(own,'spearman',1900-d*35);
   add(own,'spearman',1900-d*70);
   const crossbow=add(own,'crossbowman',1900-d*130);
@@ -79,7 +79,6 @@ test('a Conquest tick can fire a real covered bolt in either direction',()=>{
   a.clock(410);step();
   assert.equal(a.minds.get(crossbow.id).preparedVolleyTarget,rider.id);
   assert.equal(crossbow.charging,true);
-  assert.equal(a.minds.get(front.id).preparedSpear,undefined);
   // Continue from a committed draw at the point of release, still with cover.
   crossbow.charge=.5;
   rider.vx=-d*180;rider.face=-d;

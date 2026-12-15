@@ -17,16 +17,16 @@ for(const team of [0,1]){
   const plan=a.planPreparedSpearLine(team,foot,[horse],null,410);
   assert.equal(plan.anchor,x);
   assert.equal(plan.slots.get(front.id).x,x);
-  assert.equal(plan.slots.get(middle.id).x,x-dir*38);
-  assert.ok(dir*(plan.slots.get(middle.id).x-plan.slots.get(rear.id).x)>=130);
+  assert.equal(plan.slots.get(middle.id).x,x-dir*54);
+  assert.ok(dir*(plan.slots.get(middle.id).x-plan.slots.get(rear.id).x)>=72);
   assert.ok(dir*a.preparedSpearInput(rear,[horse],plan,{}).axis<0);
  });
- test('the front keeps its normal AI; the reserve braces only when its own rank is threatened, team '+team,()=>{
+ test('each rank braces only when a rider closes on it, team '+team,()=>{
   const {x,dir,front,rear,foot,horse}=setup(team);
   const plan=a.planPreparedSpearLine(team,foot,[horse],null,410);
   rear.x=plan.slots.get(rear.id).x;
   horse.x=x+dir*195;
-  assert.equal(a.preparedSpearInput(front,[horse],plan,{}),undefined);
+  assert.equal(a.preparedSpearInput(front,[horse],plan,{}).brace,true);
   assert.equal(a.preparedSpearInput(rear,[horse],plan,{}).brace,undefined);
   horse.x=x+dir*40;
   assert.equal(a.preparedSpearInput(rear,[horse],plan,{}).brace,true);
@@ -67,4 +67,19 @@ test('the authoritative Conquest tick moves only the second rank; normal frontli
  assert.equal(a.minds.get(front.id).preparedSpear,undefined);
  assert.equal(a.minds.get(reserve.id).preparedSpear.role,'reserve');
  assert.ok(reserve.input.axis<0);
+});
+
+for(const team of [0,1])test('the second rank holds its ground for a second closing horse, team '+team,()=>{
+ const {x,dir,foot,rear,horse}=setup(team);
+ const first=a.planPreparedSpearLine(team,foot,[horse],null,410);
+ rear.x=first.slots.get(rear.id).x;
+ const stopped={...horse,x:x+dir*74,vx:0};
+ const next={...horse,id:'second rider',x:x+dir*89,vx:-dir*260};
+ const continued=a.planPreparedSpearLine(team,foot,[stopped,next],first,420);
+ assert.equal(continued.anchor,first.anchor);
+ assert.equal(continued.until,first.until);
+ assert.equal(continued.threat,next.id);
+ assert.equal(a.preparedSpearInput(rear,[stopped,next],continued,{}).brace,true);
+ const surprise={...next,x:rear.x-dir*55,face:dir,vx:dir*315};
+ assert.notEqual(a.preparedSpearInput(rear,[stopped,surprise],continued,{})?.brace,true);
 });
