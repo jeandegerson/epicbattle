@@ -38,7 +38,9 @@
   let serial=1,isJoined=false,stopped=false,beat=0,beatRef=0;
   let watchdog=setTimeout(failed,8500);
   function wire(target,event,payload,ref=String(++serial)){
-   if(!stopped&&ws.readyState===1)ws.send(JSON.stringify({topic:target,event,payload,ref,join_ref:target===topic?joined:null}));
+   if(stopped||ws.readyState!==1)return 0;
+   const packet=JSON.stringify({topic:target,event,payload,ref,join_ref:target===topic?joined:null});
+   ws.send(packet);return packet.length;
   }
   function close(){
    if(stopped)return;
@@ -64,11 +66,83 @@
     onReady();return;
    }
    if(v.event==='phx_error'||v.event==='phx_close'){failed();return}
-   if(v.event==='broadcast'&&v.payload?.event==='battle')onMessage(v.payload);
+   if(v.event==='broadcast'&&v.payload?.event==='battle')onMessage(v.payload,e.data.length);
   };
   ws.onclose=ws.onerror=failed;
-  return {send(payload){if(isJoined&&ws.bufferedAmount<32000)wire(topic,'broadcast',{type:'broadcast',event:'battle',payload})},close};
+  return {send(payload){return isJoined&&ws.bufferedAmount<32000?wire(topic,'broadcast',{type:'broadcast',event:'battle',payload}):0},close};
  }
+ // Compare parsed JSON directly: most fighter fields are unchanged scalars.
+ function same(a,b){
+  if(a===b)return true;
+  if(a===null||b===null||typeof a!=='object'||typeof b!=='object')return false;
+  if(Array.isArray(a)){
+   if(!Array.isArray(b)||a.length!==b.length)return false;
+   for(let i=0;i<a.length;i++)if(!same(a[i],b[i]))return false;
+   return true;
+  }
+  if(Array.isArray(b))return false;
+  let n=0;
+  for(const k of Object.keys(a)){if(!Object.hasOwn(b,k)||!same(a[k],b[k]))return false;n++;}
+  return n===Object.keys(b).length;
+ }
+ function changedFields(a,b,skipId=false){
+  const patch=Object.create(null);
+  for(const k of Object.keys(a))if(!(skipId&&k==='id')&&!same(a[k],b[k]))patch[k]=a[k];
+  for(const k of Object.keys(b))if(!Object.hasOwn(a,k))(patch._removed??=[]).push(k);
+  return patch;
+ }
+ function mergeFields(base,patch){
+  const result={...base,...patch};
+  if(patch._removed){delete result._removed;for(const k of patch._removed)delete result[k];}
+  return result;
+ }
+ // All deltas refer to a reliable-to-rebuild periodic keyframe, not the
+ // previous packet. V1 peers still get a complete war object in each delta.
+ // BEGIN SNAPSHOT CODEC
+ function frameCodec(){
+  let sendBase=null,sendPlayers=null,receiveBase=null,receivePlayers=null,baseId=0,receiveId=0,lastKey=0;
+  const byId=players=>new Map((players||[]).map(p=>[p.id,p]));
+  return {
+   resetSend(){sendBase=null;sendPlayers=null;},
+   encode(data,raw,now,version){
+    function keyframe(){sendBase=data;sendPlayers=byId(data.players);lastKey=now;return {data:raw,key:++baseId};}
+    if(!sendBase||now-lastKey>1500)return keyframe();
+    const patch={};
+    const removed=Object.keys(sendBase).filter(k=>!Object.hasOwn(data,k));
+    if(removed.length){
+     if(version<2)return keyframe();
+     patch._removed=removed;
+    }
+    let warDelta=false;
+    for(const k of Object.keys(data)){
+     if(k==='players'&&Array.isArray(data.players)&&Array.isArray(sendBase.players)){
+      patch.players=data.players.map(p=>{
+       const base=sendPlayers.get(p.id);
+       if(!base)return p;
+       const d=changedFields(p,base,true);d.id=p.id;return d;
+      });
+     }else if(k==='war'&&version>=2&&data.war&&sendBase.war){
+      const d=changedFields(data.war,sendBase.war);
+      if(Object.keys(d).length){patch.war=d;warDelta=true;}
+     }else if(!same(data[k],sendBase[k]))patch[k]=data[k];
+    }
+    const encoded=JSON.stringify(patch);
+    if(encoded.length>=raw.length)return keyframe();
+    return {data:encoded,delta:baseId,...(warDelta?{warDelta:1}:{})};
+   },
+   decode(p){
+    const data=JSON.parse(p.data);
+    if(p.key){receiveBase=data;receiveId=p.key;receivePlayers=byId(data.players);return data;}
+    if(!p.delta)return data;
+    if(!receiveBase||receiveId!==p.delta)return null;
+    const result=mergeFields(receiveBase,data);
+    if(data.players)result.players=data.players.map(q=>mergeFields(receivePlayers.get(q.id),q));
+    if(p.warDelta===1)result.war=mergeFields(receiveBase.war,data.war);
+    return result;
+   }
+  };
+ }
+ // END SNAPSHOT CODEC
  function socketFor(mode,{practice=false,assignment}={}){
   const match=mode==='conquest'&&validToken(assignment?.room)&&(assignment.seat===0||assignment.seat===1)?assignment:null;
   const incoming=readInvite(),online=mode==='conquest'||(mode==='arena'&&!practice);
@@ -82,9 +156,12 @@
   let peer=null,peerClosing=false,host=null,welcome=[],confirmed=false,gotYou=false,gotMode=mode==='arena',frames=0;
   let lastSeen=0,handshake=null,peerPaused=false,hiddenAt=null,lastPulse=0,lastInput=0,pendingInput=null;
   let workerPaused=false,matchStarted=false,waitingSince=0;
-  const emit=data=>sock.onmessage?.({data});
+  const emit=(data,message)=>{
+   if(message&&sock.onframe)sock.onframe(message);
+   else sock.onmessage?.({data:data??JSON.stringify(message)});
+  };
   const send=(kind,extra={})=>{
-   if(channelReady&&sock.readyState!==3)channel.send({kind,from:identity,...extra});
+   return channelReady&&sock.readyState!==3?channel.send({kind,from:identity,...extra}):0;
   };
   function publishStatus(){
    const ready=!online||channelReady&&(isGuest?confirmed&&!peerPaused:!!peer&&!peerPaused);
@@ -128,7 +205,7 @@
    if(!isGuest||!handshake||!channelReady)return;
    lastPulse=performance.now();
    if(confirmed&&!peerPaused)send('pulse');
-   else send('hello',{data:handshake,deltaSupport:1});
+   else send('hello',{data:handshake,deltaSupport:2});
   }
   function openChannel(){
    if(sock.readyState===3||document.hidden||navigator.onLine===false)return;
@@ -140,7 +217,7 @@
      if(isGuest){peerPaused=true;opened();pulse()}
      else if(peer){peerPaused=true;send('wake',{to:peer})}
      updatePause();publishStatus();
-    },m=>{if(current===epoch)receive(m)},()=>{if(current===epoch)disconnected()});
+    },(m,bytes)=>{if(current===epoch)receive(m,bytes)},()=>{if(current===epoch)disconnected()});
    }catch{disconnected()}
   }
   function disconnected(){
@@ -166,36 +243,10 @@
     updatePause();
    }else restore();
   }
-  // Each delta is relative to a periodic full keyframe, never another delta.
-  let wireBytes=0,wireStart=performance.now();
-  function countWire(payload){wireBytes+=JSON.stringify(payload).length;const now=performance.now();if(now-wireStart>=1000){sock.wireKbps=(wireBytes/(now-wireStart)).toFixed(1);wireBytes=0;wireStart=now;}}
-  let peerDelta=false,sendBase=null,receiveBase=null,baseId=0,receiveId=0,lastKey=0;
-  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-  function encodeFrame(data,raw){
-   const now=performance.now();
-   if(!sendBase||now-lastKey>1500){sendBase=data;lastKey=now;return {data:raw,key:++baseId};}
-   const patch={};
-   for(const k of Object.keys(data)){
-    if(k==='players'&&Array.isArray(data.players)&&Array.isArray(sendBase.players)){
-     const old=new Map(sendBase.players.map(p=>[p.id,p])),changes=[];
-     for(const p of data.players){const b=old.get(p.id);if(!b){changes.push(p);continue;}const d={id:p.id};for(const f of Object.keys(p))if(f!=='id'&&!same(p[f],b[f]))d[f]=p[f];const removed=Object.keys(b).filter(f=>!(f in p));if(removed.length)d._removed=removed;changes.push(d);}
-     patch.players=changes;
-    }else if(!same(data[k],sendBase[k]))patch[k]=data[k];
-   }
-   const encoded=JSON.stringify(patch);
-   if(encoded.length>=raw.length){sendBase=data;lastKey=now;return {data:raw,key:++baseId};}
-   return {data:encoded,delta:baseId};
-  }
-  function decodeFrame(p){
-   const data=JSON.parse(p.data);
-   if(p.key){receiveBase=data;receiveId=p.key;return data;}
-   if(!p.delta)return data;
-   if(!receiveBase||receiveId!==p.delta)return null;
-   const result={...receiveBase,...data};
-   if(data.players){const old=new Map((receiveBase.players||[]).map(q=>[q.id,q]));result.players=data.players.map(q=>{const {_removed,...fields}=q;const v={...old.get(q.id),...fields};for(const f of _removed||[])delete v[f];return v;});}
-   return result;
-  }
-  function receive({payload:p}){
+  const codec=frameCodec();
+  let wireBytes=0,wireStart=performance.now(),peerDelta=0;
+  function countWire(bytes){wireBytes+=bytes;const now=performance.now();if(now-wireStart>=1000){sock.wireKbps=(wireBytes/(now-wireStart)).toFixed(1);wireBytes=0;wireStart=now;}}
+  function receive({payload:p},bytes){
    if(!p||!validToken(p.from)||p.from===identity||sock.readyState!==1)return;
    const now=performance.now();
    if(isGuest){
@@ -204,8 +255,8 @@
     if(p.kind==='wake'){peerPaused=true;pulse();publishStatus();return}
     if(p.kind==='host-left'&&host){close('The host ended the match.');return}
     if(p.kind!=='frame'||typeof p.data!=='string'||p.data.length>240000)return;
-    let message;try{message=decodeFrame(p)}catch{return}if(!message)return;
-    countWire(p);
+    let message;try{message=codec.decode(p)}catch{return}if(!message)return;
+    countWire(bytes);
     host=p.from;lastSeen=now;
     gotYou=gotYou||typeof message.you==='string';gotMode=gotMode||message.conquest===true;
     if(gotYou&&gotMode){confirmed=true;peerPaused=false}
@@ -216,7 +267,7 @@
     }
     if(message.you)sock.you=message.you;
     if(message.conquest)sock.lastConquestSeat=sock.you;
-    emit(p.delta?JSON.stringify(message):p.data);publishStatus();return;
+    emit(p.delta?null:p.data,message);publishStatus();return;
    }
    if(document.hidden||peerClosing)return;
    if(p.kind==='hello'){
@@ -225,7 +276,7 @@
     let data;try{data=JSON.parse(p.data)}catch{return}
     if(data?.mode!==mode||typeof data.name!=='string')return;
     lastSeen=now;waitingSince=0;peerPaused=false;
-    sendBase=null;peerDelta=p.deltaSupport===1;
+    codec.resetSend();peerDelta=p.deltaSupport===2?2:p.deltaSupport===1?1:0;
     if(peer){for(const frame of welcome)send('frame',{to:peer,data:frame})}
     else{
      peer=p.from;frames=0;welcome=[];
@@ -269,7 +320,7 @@
   queueMicrotask(()=>{
    try{
     if(!isGuest){
-     worker=new Worker('./pages-battle-worker.js?v=0.3.88');
+     worker=new Worker('./pages-battle-worker.js?v=0.3.89');
      worker.onmessage=({data:m})=>{
       if(m?.type==='ready'){
        worker.postMessage({type:'open',seat:'local'});workerReady=true;opened();return;
@@ -281,17 +332,20 @@
       }
       if(m?.type!=='frame')return;
       if(m.seat==='local'){
-       if(sock.invite&&mode==='conquest'&&!matchStarted&&JSON.parse(m.data).war?.ready){
+       if(sock.invite&&mode==='conquest'&&!matchStarted&&(m.snapshot?m.ready:JSON.parse(m.data).war?.ready)){
         matchStarted=true;clearLobby(room);
        }
        emit(m.data);return;
       }
       if(!peer)return;
-      const data=JSON.parse(m.data);
-      if(data.you||data.conquest||data.error){welcome.push(m.data);send('frame',{to:peer,data:m.data});return}
-      // Limit large snapshots to 10 Hz; small battles retain 15 Hz.
+      const control=m.snapshot?null:JSON.parse(m.data);
+      if(control&&(control.you||control.conquest||control.error)){welcome.push(m.data);send('frame',{to:peer,data:m.data});return}
+      // Skip parsing snapshots we won't relay. Retain the same send cadence.
       const stride=m.data.length>48000?4:m.data.length>24000?3:2;
-      if(++frames%stride===0){const payload={to:peer,...(mode==='conquest'&&peerDelta?encodeFrame(data,m.data):{data:m.data})};countWire(payload);send('frame',payload);}
+      if(++frames%stride!==0)return;
+      const encoded=mode==='conquest'&&peerDelta?
+       codec.encode(control||JSON.parse(m.data),m.data,performance.now(),peerDelta):{data:m.data};
+      countWire(send('frame',{to:peer,...encoded}));
      };
      worker.onerror=e=>{e.preventDefault();close('The local battle engine could not start.')};
     }

@@ -504,7 +504,7 @@ const setInterval=(fn,ms)=>self.setInterval(()=>{if(!pagesPaused)fn()},ms);
 class Seat{
  constructor(seat){this.seat=seat;this.readyState=1;this.bufferedAmount=0;this.events=new Map()}
  on(name,f){this.events.set(name,f)}
- send(data){if(this.readyState===1)self.postMessage({type:'frame',seat:this.seat,data})}
+ send(data,snapshot=false,ready=false){if(this.readyState===1)self.postMessage({type:'frame',seat:this.seat,data,snapshot,ready})}
  close(){
   if(this.readyState===3)return;
   this.readyState=3;peers.delete(this.seat);this.events.get('close')?.();
@@ -3350,7 +3350,7 @@ const roster=[...players.values()].filter(p=>p.chosen);
   for(const p of roster)if(p.team!==undefined){if(!p.dead)count[p.team]++;warPlayers.push(wirePlayer(p));}
   for(const {p} of watchRecruits.values())count[p.team]++;
   const warFrame={wizardSpells:wireWizardSpells(),giantProps:wireGiantProps(),horses:horses.filter(h=>h.team!==undefined),players:warPlayers,arrows:arrows.filter(a=>a.team!==undefined),wounds:wounds.filter(a=>a.team!==undefined)};
-  for(const [ws,c] of commanders)if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(JSON.stringify({...warFrame,war:{team:c.team,names,count:count[c.team],cap:ARMY_CAP,gold:Math.floor(c.gold),order:c.order,income:currentGoldIncome(),terrainSeed,terrain,landscapeTrees,landscapeFamily,castles,outposts,tick:battleTick,victory,cpu:commanders.has(cpuKey),ready:commanders.size===2}}));
+  for(const [ws,c] of commanders)if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(JSON.stringify({...warFrame,war:{team:c.team,names,count:count[c.team],cap:ARMY_CAP,gold:Math.floor(c.gold),order:c.order,income:currentGoldIncome(),terrainSeed,terrain,landscapeTrees,landscapeFamily,castles,outposts,tick:battleTick,victory,cpu:commanders.has(cpuKey),ready:commanders.size===2}}),true,commanders.size===2);
  }
 },1000/30);
 self.postMessage({type:'ready'});
