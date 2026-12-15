@@ -49,7 +49,7 @@ test('Conquest reserves the full measured HUD and keeps even the lowest nearby t
   return 120;
  };
  const ctx=vm.createContext({terrain,floorAt});
- const a=vm.runInContext(block('function conquestFrameBottom','function frame()')+'\n({base:conquestFrameBottom,line:conquestGroundLine})',ctx);
+ const a=vm.runInContext(block('function conquestFrameBottom','const androidRender=')+'\n({base:conquestFrameBottom,line:conquestGroundLine})',ctx);
  for(const [height,top,zoom] of [[695,483,.58],[844,590,.58],[380,218,1.05]]){
   const base=a.base(height/zoom,zoom,top),span=base-83;
   assert.ok(base*zoom<=top-11.9);

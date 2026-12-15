@@ -39,3 +39,34 @@ test('the outdoor renderer handles camera jumps, long sessions and phone aspect 
  }
  assert.ok(draws>=cases*4);
 });
+
+test('orchard field atlas is compact, lazily decoded and has only visible finite draws',()=>{
+ const sheet=fs.readFileSync(path.resolve(__dirname,'../art/landscapes/field-atlas.webp'));
+ const width=sheet.readUIntLE(24,3)+1,height=sheet.readUIntLE(27,3)+1;
+ assert.ok(sheet.length<45*1024);
+ const src=html.slice(html.indexOf('const fieldAtlasCuts='),html.indexOf('const folioSkyStart='));
+ let allocations=0,draws=[],state={x:0,flip:false},stack=[];
+ const env={artRevision:0,Image:class {naturalWidth=width;constructor(){allocations++;}},
+   g:{
+    save(){stack.push({...state})},restore(){state=stack.pop()},
+    translate(x){state.x=x},scale(x){state.flip=x<0},
+    drawImage(_image,sx,sy,sw,sh,x,y,w,h){
+     assert.ok([sx,sy,sw,sh,x,y,w,h].every(Number.isFinite));
+     assert.ok(sx>=0&&sy>=0&&sx+sw<=width&&sy+sh<=height);
+     const left=state.flip?state.x-w:x;
+     draws.push([sx,sy,sw,sh,left,y,w,h]);
+    }
+   }
+ };
+ const render=vm.runInNewContext(src+'\norchardFields',env);
+ assert.equal(allocations,0);
+ for(const offset of [0,3175,10000])for(const camera of [0,870,2400,3600,4800]){
+   draws=[];render(25,672,550,camera,offset);const first=draws;
+   assert.ok(first.length>=1&&first.length<=12);
+   assert.ok(first.every(d=>d[4]<=672&&d[4]+d[6]>=25&&d[7]<=62));
+   assert.equal(stack.length,0);
+   draws=[];render(25,672,550,camera,offset);
+   assert.deepEqual(draws,first);
+ }
+ assert.equal(allocations,1);
+});

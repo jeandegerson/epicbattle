@@ -63,3 +63,21 @@ a representative combat load, and check two browser clients via the relay.
 Measure mobile rendering and network frame size against the current live
 revision. After the core is convincing, add seasons, weather, day parts,
 building variants, animation and ambient sound with the same source standard.
+
+## Orchard midground revision
+
+Added a single (34 KiB) lazy atlas: a terrace cropped below the pomegranate
+and two unoccupied patches of grain from the Casanatense MS 4182 plate.
+`scripts/extract-field-atlas.py` records reproducible crop and mask
+coordinates. In the game the low terrace and narrower cereal rows sit in
+two parallax registers, clipped to the land so rows cannot appear suspended
+against the sky. Whole placements are culled offscreen. No gameplay or
+Worker files changed.
+
+Previewed both sides at four seeded camera positions, paired against the
+previous orchard build in desktop and iPhone 13 profile Chromium. Removed
+an earlier placement that floated over the horizon. The render tests now
+exercise deterministic culling, draw bounds and one-time image loading.
+Also isolated the existing HUD geometry fixture from unrelated
+browser globals. Real-device rendering, public relay play and the other
+landscape families remain release gates.

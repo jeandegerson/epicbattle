@@ -1399,6 +1399,41 @@ function skyPigment(){
   }
   outdoorGrain=g.createPattern(c,'repeat');return outdoorGrain;
 }
+const fieldAtlasCuts=[[2,2,249,117],[254,2,203,85],[2,121,252,103]];
+// A shallow strip of cultivated land in two registers: broad ochre terraces
+// with narrower rows of grain. No field patch is part of the collision map.
+const orchardFieldGroups=[
+ [215, 17, 245, 0], [526, 12, 226, 1], [854, 24, 276, 0],
+ [1272, 15, 254, 1], [1578, 19, 245, 0], [1939, 13, 294, 1],
+ [2355, 20, 257, 0], [2716, 14, 240, 1], [3078, 18, 286, 0]
+];
+let orchardFieldAtlas;
+function orchardFields(left,right,horizon,camera,offset){
+ if(!orchardFieldAtlas){
+  orchardFieldAtlas=new Image();
+  orchardFieldAtlas.onload=()=>artRevision++;
+  orchardFieldAtlas.src='./art/landscapes/field-atlas.webp';
+ }
+ if(!orchardFieldAtlas.naturalWidth)return;
+ const drift=(offset%127)-63,far=camera*.34,near=camera*.49;
+ function stamp(piece,x,y,w,h,flip,opacity){
+  if(x>right||x+w<left)return;
+  g.save();g.globalAlpha=opacity;
+  if(flip){g.translate(x+w,y);g.scale(-1,1);g.drawImage(orchardFieldAtlas,...fieldAtlasCuts[piece],0,0,w,h);}
+  else g.drawImage(orchardFieldAtlas,...fieldAtlasCuts[piece],x,y,w,h);
+  g.restore();
+ }
+ for(const [i,[center,rise,span,flip]] of orchardFieldGroups.entries()){
+  const variety=(offset+i*3)%5,w=span*(.86+variety*.08);
+  const phase=drift+(i%3-1)*24;
+  const x=center+phase-far;
+  if(variety!==1)stamp(2,x-w*.54,horizon+rise+1,w*.86,29,!flip,.53);
+  const foot=center+phase-near;
+  const y=horizon+rise+21;
+  if(variety!==4)stamp(0,foot-w*.50,y,w,51+variety*3,flip,.67);
+  if(variety!==2)stamp(1,foot-w*.36,y+5,w*.64,36,flip,.50);
+ }
+}
 const folioSkyStart=performance.now();
 const cloudPlan=[
  {x:140,y:.18,w:390,h:65,speed:2.3,art:'cloud'},
@@ -1438,7 +1473,7 @@ function paintedOutdoors(left,top,right,base,ground,camera,now){
      g.bezierCurveTo(x+step*.35,here,x+step*.59,there,x+step,there);
    }
    if(ink){g.strokeStyle=ink;g.lineWidth=1.12;g.stroke()}
-   g.lineTo(R*step-shift,base+120);g.lineTo(L*step-shift,base+120);g.closePath();g.fillStyle=baseColor;g.fill();
+   g.lineTo(R*step-shift,base+120);g.lineTo(L*step-shift,base+120);g.closePath();if(baseColor){g.fillStyle=baseColor;g.fill();}
  }
  // A hazy ridge and nearer banks are cut from two different pages. The
  // painted land fills extend the pieces down behind the playable surface.
@@ -1451,6 +1486,12 @@ function paintedOutdoors(left,top,right,base,ground,camera,now){
     if(!landscapeStyle)landscapeCut('ridge',x,y,span,154-z*31,z>.5);g.restore();
  }
  earth(nearShift,32,21,384,'#9da176','#798060');
+ if(landscapeStyle?.family==='orchard'){
+  g.save();
+  earth(farShift,14,22,423,null,null);g.clip();
+  orchardFields(left,right,horizon,camera,landscapeStyle.offset);
+  g.restore();
+ }
  for(let i=Math.floor((left+nearShift)/615)-2;i<Math.ceil((right+nearShift)/615)+1;i++){
     const z=folioHash(i+1455+(landscapeStyle?.offset||0)),x=i*615-nearShift+z*93;
     const y=horizon+4+z*28;
