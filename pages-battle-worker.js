@@ -734,8 +734,8 @@ const heavy=enemy.filter(q=>q.mounted||q.unit==='giant'||q.role==='knight').leng
 const crossbow=heavy>=3&&c.gold>=costs.crossbowman&&!enemy.some(q=>q.mounted&&Math.abs(q.x-castles[team].door)<650)&&own.filter(q=>q.unit==='crossbowman').length<Math.ceil(heavy/3)&&own.some(q=>q.role==='knight'||q.role==='spearman');
 const squad=squadPlans[team],role=crossbow?'crossbowman':counterRecruit(own,enemy,castles[team],c.gold,costs)??chooseRecruit(own,enemy,castles[team],c.gold,.63,battleTick,c.enemyHistory);
 c.order=squad?.command?.mode==='hold'?'hold':squad?.stage||'press';if(role&&c.gold>=costs[role])recruit(c,role);
-}function reward(team,amount){if(team===undefined)return;const c=[...commanders.values()].find(c=>c.team===team);if(c)c.gold+=amount}function gateLimit(p,x){if(p.team===undefined)return x;const c=castles[1-p.team];if(c.gate<=0)return x;return p.team===0?Math.min(x,c.door-18):Math.max(x,c.door+18)}
-const OUTPOST_HP=560,OUTPOST_PRIZE=150;
+}function gateLimit(p,x){if(p.team===undefined)return x;const c=castles[1-p.team];if(c.gate<=0)return x;return p.team===0?Math.min(x,c.door-18):Math.max(x,c.door+18)}
+const OUTPOST_HP=560;
 let conquestIncomeTicks=0;
 function goldIncomeAt(seconds){return seconds<60?2:seconds<120?3:seconds<180?4:seconds<300?5:6;}
 function currentGoldIncome(){return goldIncomeAt(conquestIncomeTicks*dt);}
@@ -936,7 +936,6 @@ function watchHit(tower,damage,attackingTeam){
  if(!tower.hp){
   tower.fell=battleTick;
   releaseWatchRecruits(tower,attackingTeam);
-  if(attackingTeam===1-tower.team)reward(attackingTeam,OUTPOST_PRIZE);
  }
  return true;
 }
@@ -3351,7 +3350,7 @@ const roster=[...players.values()].filter(p=>p.chosen);
   for(const p of roster)if(p.team!==undefined){if(!p.dead)count[p.team]++;warPlayers.push(wirePlayer(p));}
   for(const {p} of watchRecruits.values())count[p.team]++;
   const warFrame={wizardSpells:wireWizardSpells(),giantProps:wireGiantProps(),horses:horses.filter(h=>h.team!==undefined),players:warPlayers,arrows:arrows.filter(a=>a.team!==undefined),wounds:wounds.filter(a=>a.team!==undefined)};
-  for(const [ws,c] of commanders)if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(JSON.stringify({...warFrame,war:{team:c.team,names,count:count[c.team],cap:ARMY_CAP,gold:Math.floor(c.gold),order:c.order,income:currentGoldIncome(),towerPrize:OUTPOST_PRIZE,terrainSeed,terrain,landscapeTrees,landscapeFamily,castles,outposts,tick:battleTick,victory,cpu:commanders.has(cpuKey),ready:commanders.size===2}}));
+  for(const [ws,c] of commanders)if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(JSON.stringify({...warFrame,war:{team:c.team,names,count:count[c.team],cap:ARMY_CAP,gold:Math.floor(c.gold),order:c.order,income:currentGoldIncome(),terrainSeed,terrain,landscapeTrees,landscapeFamily,castles,outposts,tick:battleTick,victory,cpu:commanders.has(cpuKey),ready:commanders.size===2}}));
  }
 },1000/30);
 self.postMessage({type:'ready'});

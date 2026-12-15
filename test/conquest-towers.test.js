@@ -120,7 +120,7 @@ test('both teams get two gold a second without needing combat',()=>{
  const before=gold();a.tick(90);
  for(const [i,value] of gold().entries())assert.ok(Math.abs(value-before[i]-6)<1e-8);
 });
-test('each hostile watchtower is worth exactly 150 once, including a finishing arrow',()=>{
+test('a finishing arrow can destroy each hostile watchtower without minting gold',()=>{
  const a=game(),bank=t=>[...a.commanders.values()].find(c=>c.team===t);
  for(const tower of a.outposts){
   const enemy=1-tower.team,before=bank(enemy).gold,defender=bank(tower.team).gold;
@@ -128,8 +128,8 @@ test('each hostile watchtower is worth exactly 150 once, including a finishing a
   a.watchHit(tower,279,enemy);assert.equal(tower.hp,1);assert.equal(bank(enemy).gold,before);
   const y=a.floorAt(tower.x)+105,dir=enemy===0?1:-1;
   assert.ok(a.arrowWatchHit({team:enemy,x:tower.x,y,damage:29},tower.x-dir*65,y));
-  assert.equal(tower.hp,0);assert.equal(bank(enemy).gold,before+150);
-  assert.equal(a.watchHit(tower,999,enemy),false);assert.equal(bank(enemy).gold,before+150);
+  assert.equal(tower.hp,0);assert.equal(bank(enemy).gold,before);
+  assert.equal(a.watchHit(tower,999,enemy),false);assert.equal(bank(enemy).gold,before);
   assert.equal(bank(tower.team).gold,defender);
  }
 });

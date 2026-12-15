@@ -43,10 +43,13 @@ for(const team of [0,1]){
   const shoot=()=>a.resolveArrowImpact(arrow,castle.door-dir*28,arrow.y);
   a.resolveGateStrikes(castle,[p],[],dir);shoot();
   assert.equal(castle.gate,360);
+  const balances=a.teams.map(c=>c.gold);
   assert.ok(a.watchHit(first,999,team));
+  assert.deepEqual(a.teams.map(c=>c.gold),balances);
   a.resolveGateStrikes(castle,[p],[],dir);shoot();
   assert.equal(castle.gate,360);
   assert.ok(a.watchHit(rear,999,team));
+  assert.deepEqual(a.teams.map(c=>c.gold),balances);
   a.resolveGateStrikes(castle,[p],[],dir);
   assert.equal(castle.gate,340);
   shoot();assert.ok(castle.gate<340);

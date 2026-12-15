@@ -21,4 +21,6 @@ test('the exact gold tally and graphic sit inside the bottom pane, not the upper
  assert.doesNotMatch(upper,/fieldGold|treasuryCoins|per kill/);
  assert.match(lower,/fieldGold/);
  assert.match(lower,/treasuryCoins/);
+ assert.match(lower,/id="goldIncome"/);
+ assert.doesNotMatch(html,/watchPrize|towerPrize|\/watchtower/);
 });
