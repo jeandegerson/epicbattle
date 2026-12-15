@@ -1240,7 +1240,7 @@ function conquestTick(){
   }else castle.capture=0;
  }
 }
-function resetConquest(){preparedSpearPlans.fill(null);resetWatchRecruits();conquestIncomeTicks=0;randomizeConquestTerrain();resetGiantProps();wizardSpells.length=0;squadPlans[0]=squadPlans[1]=null;nextSquadTick=0;for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined)horses.splice(j,1);for(const [k,p] of players)if(p.team!==undefined){players.delete(k);minds.delete(p.id)}for(let j=arrows.length-1;j>=0;j--)if(arrows[j].team!==undefined)arrows.splice(j,1);victory=null;for(const c of castles){c.gate=360;c.capture=0;c.occupants=0;for(const post of c.towers)for(const a of post.archers)clearTowerArcher(a)}for(const t of outposts){t.hp=OUTPOST_HP;t.damaged=0;t.fell=0;for(const a of t.archers)clearTowerArcher(a)}for(const c of commanders.values()){c.gold=240;c.order='advance';c.next=0;c.think=0;c.enemyHistory={}}}
+function resetConquest(){preparedSpearPlans.fill(null);rearReserves.fill(null);resetWatchRecruits();conquestIncomeTicks=0;randomizeConquestTerrain();resetGiantProps();wizardSpells.length=0;squadPlans[0]=squadPlans[1]=null;nextSquadTick=0;for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined)horses.splice(j,1);for(const [k,p] of players)if(p.team!==undefined){players.delete(k);minds.delete(p.id)}for(let j=arrows.length-1;j>=0;j--)if(arrows[j].team!==undefined)arrows.splice(j,1);victory=null;for(const c of castles){c.gate=360;c.capture=0;c.occupants=0;for(const post of c.towers)for(const a of post.archers)clearTowerArcher(a)}for(const t of outposts){t.hp=OUTPOST_HP;t.damaged=0;t.fell=0;for(const a of t.archers)clearTowerArcher(a)}for(const c of commanders.values()){c.gold=240;c.order='advance';c.next=0;c.think=0;c.enemyHistory={}}}
 const minds=new Map();
 let nextBotRole=0,nextBotProfile=0,lastLobbySpawn=0;
 const roles=['knight','archer','spearman'];
@@ -2713,6 +2713,64 @@ function preparedVolley(p,allies,enemies,plan,watch,m){
  if(!draw)m.preparedVolleyFired=battleTick;
  return {axis:0,aimX:Math.cos(angle),aimY:Math.sin(angle),hit:draw};
 }
+const rearReserves=[null,null];
+function rearGuardFit(p){
+ return p.bot&&p.unit==='knight'&&p.role==='knight'&&!p.dead&&!p.down&&
+  !p.burn&&!p.moraleRetreat&&!p.grabbedBy&&!p.hurled&&!p.wizardCaught&&p.grounded&&
+  p.st>=20&&p.hp>=maxFighterHealth(p)*.55;
+}
+// One close reserve can deal with an actual breach behind the ranks.
+// Leave two fit infantry ahead, and do not divert the anti-cavalry line.
+function planRearReserve(team,allies,enemies,old,tick){
+ if(allies.length<4||!enemies.length)return null;
+ const dir=team===0?1:-1;
+ const livingFront=allies.filter(p=>frontlineInfantry(p)&&!p.dead&&!p.down&&!p.moraleRetreat&&!p.burn&&p.hp>45);
+ if(livingFront.length<3)return null;
+ const pursues=(foe,bow)=>!foe.dead&&!foe.down&&!foe.inv&&!foe.mounted&&
+  (foe.unit==='knight'||foe.unit==='axeman'||foe.unit==='spearman')&&
+  !bow.dead&&!bow.down&&Math.abs(bow.y-foe.y)<60&&Math.abs(bow.x-foe.x)<=125&&
+  ((foe.attack||foe.charging)&&(bow.x-foe.x)*foe.face>8||
+    (foe.vx||0)*Math.sign(bow.x-foe.x)>100);
+ const valid=(guard,bow,foe)=>rearGuardFit(guard)&&pursues(foe,bow)&&
+  Math.abs(guard.y-bow.y)<65&&Math.abs(guard.x-bow.x)<225&&Math.abs(guard.x-foe.x)<245&&
+  Math.abs(guard.x-castles[team].door)>380&&Math.abs(guard.x-castles[1-team].door)>380&&
+  livingFront.filter(q=>q!==guard&&dir*(q.x-guard.x)>24&&dir*(q.x-guard.x)<285).length>=2&&
+  !enemies.some(e=>e!==foe&&!e.dead&&Math.abs(e.y-guard.y)<70&&
+    (dir*(e.x-guard.x)>0&&Math.abs(e.x-guard.x)<125||
+     e.mounted&&Math.abs(e.x-guard.x)<270&&(e.vx||0)*Math.sign(guard.x-e.x)>100));
+ if(old){
+  if(tick<=old.until&&allies.includes(old.guard)&&allies.includes(old.bow)&&
+      enemies.includes(old.foe)&&valid(old.guard,old.bow,old.foe))return old;
+  if(tick<old.retry)return {until:-1,retry:old.retry};
+ }
+ let best;
+ for(const bow of allies)if(bow.role==='archer'&&!bow.dead&&!bow.down){
+  for(const foe of enemies)if(pursues(foe,bow)){
+   for(const guard of livingFront){
+    const depth=dir*(guard.x-bow.x),rear=dir*(guard.x-foe.x);
+    if(guard.attack||guard.charging||depth<35||depth>175||rear<35||!valid(guard,bow,foe))continue;
+    const score=Math.abs(guard.x-foe.x);
+    if(!best||score<best.score)best={guard,bow,foe,score,until:tick+44,retry:tick+73};
+   }
+  }
+ }
+ return best??null;
+}
+function rearReserveInput(p,order,shots,m){
+ if(p!==order?.guard||!m||battleTick>order.until||!rearGuardFit(p))return;
+ const {foe,bow}=order,dx=foe.x-p.x,d=Math.sign(dx);
+ if(foe.dead||foe.down||bow.dead||bow.down||Math.abs(foe.x-bow.x)>132)return;
+ if(!d||Math.abs(dx)<15||Math.abs(dx)>245)return;
+ const reaction=(shots.length||m.missileReaction)&&reactToMissile(p,shots,m,foe);
+ if(reaction)return reaction;
+ if(m.rearReservePlan!==order){
+  m.rearReservePlan=order;m.nextLook=0;m.nextPick=0;m.until=m.now;
+ }
+ m.rearReserveTick=battleTick;
+ if(Math.abs(dx)>119&&!p.attack&&!p.charging)
+  return {axis:d*.67,pass:true,jump:floorAt(p.x+d*24)>p.y+20};
+ return decide(p,[foe],shots,m,dt,floorAt,W,foe.id);
+}
 function tickBots(){
  if(!commanders.size&&![...players.values()].some(p=>p.chosen&&!p.bot)){for(const [key,p] of players)if(p.bot){players.delete(key);minds.delete(p.id)}return;}
  if(!minds.size)return;
@@ -2731,6 +2789,10 @@ function tickBots(){
  for(const team of [0,1])preparedSpearPlans[team]=castleNeeds.length?
   planPreparedSpearLine(team,field[team],field[1-team],preparedSpearPlans[team],battleTick,
    typeof nextEnemyWatch==='function'?nextEnemyWatch(team):null):null;
+ if(battleTick%5===0)for(const team of [0,1]){
+  rearReserves[team]=castleNeeds.length?
+   planRearReserve(team,field[team],field[1-team],rearReserves[team],battleTick):null;
+ }
  const hostileShots=[arrows.filter(a=>a.team===1),arrows.filter(a=>a.team===0)];
  const solo=contenders.filter(p=>p.team===undefined),soloShots=arrows.filter(a=>a.team===undefined);
  if(commanders.size===2&&battleTick>=nextSquadTick){
@@ -2748,7 +2810,7 @@ function tickBots(){
    p.input=reaction||decide(p,solo,soloShots,mind,dt,floorAt,W);
   }
   else p.input=p.unit==='dragon'||p.unit==='giant'||p.unit==='wizard'||p.grabbedBy||p.hurled||p.wizardCaught?{}:
-   preparedSpearInput(p,field[1-p.team],preparedSpearPlans[p.team],minds.get(p.id))??castleArcherOrder(p,field[1-p.team],castleNeeds[p.team])??watchArcherOrder(p,field[p.team],field[1-p.team],watchNeeds)??armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
+   preparedSpearInput(p,field[1-p.team],preparedSpearPlans[p.team],minds.get(p.id))??rearReserveInput(p,rearReserves[p.team],hostileShots[p.team],minds.get(p.id))??castleArcherOrder(p,field[1-p.team],castleNeeds[p.team])??watchArcherOrder(p,field[p.team],field[1-p.team],watchNeeds)??armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
  }
 }
 resetGiantProps();
