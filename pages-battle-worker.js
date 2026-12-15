@@ -1524,6 +1524,27 @@ function rangedShotAngle(p,q,cross){
  return angle;
 }
 
+// Warn the next spear rank when the same rider is already bearing down
+// on the front rank. Preserve active strikes; an early wind-up may be
+// dropped when the rank would otherwise take the charge unbraced.
+function spearScreenBrace(p,allies,enemies){
+ if(p.role!=='spearman'||!p.grounded||p.attack||p.down||p.burn||p.wizardCaught||
+    p.moraleRetreat||p.st<=16||p.charging&&p.charge>.38)return;
+ let best=null,nearest=Infinity;
+ for(const q of enemies){
+  const dx=q.x-p.x,d=Math.abs(dx),side=Math.sign(dx);
+  if(q.dead||!q.mounted||d>=nearest||d>326||Math.abs(q.y-p.y)>=49||
+     q.face!==-side||-(q.vx||0)*side<=105)continue;
+  const leading=allies.some(a=>a!==p&&!a.dead&&!a.down&&!a.moraleRetreat&&a.role==='spearman'&&
+    Math.abs(a.y-p.y)<45&&side*(a.x-p.x)>14&&side*(a.x-p.x)<=100&&side*(q.x-a.x)>0&&
+    Math.abs(q.x-a.x)<230&&a.face===side);
+  if(d>=230&&!leading)continue;
+  best=side;nearest=d;
+ }
+ if(best===null)return;
+ if(p.charging){p.charging=false;p.charge=0;}
+ return best===p.face?{axis:0,block:true,brace:true}:{axis:best*.35};
+}
 function armyDecision(p,allies,enemies,shots,m,squad){
  if(p.dead||!m||commanders.size<2||victory!==null)return {};
  if((p.role==='axeman'||p.role==='spearman')&&tryAxeParry(p,shots,enemies))return {};
@@ -1612,14 +1633,8 @@ function armyDecision(p,allies,enemies,shots,m,squad){
  }
  // Spearmen plant the spear against a mounted charge, not a slow rider or
  // a flanker coming from behind. Give them time to bring the point around.
- if(p.role==='spearman'&&p.grounded&&!p.attack&&!p.charging&&!p.down&&p.st>16){
-  const rider=enemies.find(q=>q.mounted&&Math.abs(q.y-p.y)<49&&Math.abs(q.x-p.x)<230&&
-   (q.vx||0)*Math.sign(p.x-q.x)>105&&q.face===Math.sign(p.x-q.x));
-  if(rider){
-   const side=Math.sign(rider.x-p.x);
-   return side===p.face?{axis:0,block:true,brace:true}:{axis:side*.35};
-  }
- }
+ const brace=p.role==='spearman'?spearScreenBrace(p,allies,enemies):null;
+ if(brace)return brace;
  // Knights can cover themselves while advancing, including against tower arrows.
  if(p.role==='knight'&&p.unit!=='cavalry'&&!p.shieldBroken&&!p.attack&&!p.charging&&!p.down&&p.stagger<.16&&p.st>15){
   const incoming=shots.length?incomingArrow(p,shots,battleTick*dt,true):null;
