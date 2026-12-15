@@ -77,7 +77,7 @@ test('orchard field atlas is compact, lazily decoded and has only visible finite
 test('river uses only visible atlas cuts, a single stable mill and a lazily loaded sheet',()=>{
  const sheet=fs.readFileSync(path.resolve(__dirname,'../art/landscapes/river-atlas.webp'));
  const width=sheet.readUIntLE(24,3)+1,height=sheet.readUIntLE(27,3)+1;
- assert.ok(sheet.length<38*1024);
+ assert.ok(sheet.length<112*1024);
  const src=html.slice(html.indexOf('const riverAtlasCuts='),html.indexOf('const folioSkyStart='));
  let images=0,depth=0,draws=[],curves=0,clips=0;
  const g={
@@ -97,13 +97,13 @@ test('river uses only visible atlas cuts, a single stable mill and a lazily load
  for(const offset of [0,809,4213])for(const camera of [0,640,1500,2400,3850,4800]){
   draws=[];clips=0;
   render(24,730,455,camera,offset);
-  assert.equal(clips,2);
+  assert.equal(clips,3);
   assert.equal(depth,0);
-  assert.ok(draws.length>=4&&draws.length<=15);
+  assert.ok(draws.length>=4&&draws.length<=30);
   assert.ok(draws.every(d=>d[4]<=730&&d[4]+d[6]>=24));
-  const mill=draws.find(d=>d[0]===288);
+  const mill=draws.find(d=>d[0]===460&&d[1]===2);
   if(mill)mills.add(offset+':'+Math.round(mill[4]+camera*.55));
-  assert.ok(draws.filter(d=>d[0]===288).length<=1);
+  assert.ok(draws.filter(d=>d[0]===460&&d[1]===2).length<=1);
   const previous=draws;draws=[];
   render(24,730,455,camera,offset);
   assert.deepEqual(draws,previous);

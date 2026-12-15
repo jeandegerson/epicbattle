@@ -629,6 +629,12 @@ function randomizeConquestTerrain(){
   const lower=119+Math.round((rear-65)*.29),upper=158+Math.round((front-85)*.21);
   const saddle=88+Math.round((center-45)*.24);
   anchors=[[680,72],[873,100],[1085,lower],[1225,lower],[1480,lower+14],[1670,upper-5],[1780,upper],[1920,upper],[2100,upper-33],[2280,saddle+13],[2400,saddle]];
+ }else if(landscapeFamily==='river valley'){
+  // Broad, uneven floodplain shelves, with dry ramps to the watches.
+  const bank=81+Math.round((rear-65)*.29),rise=117+Math.round((front-85)*.25);
+  const hollow=62+Math.round((center-45)*.28);
+  anchors=[[681,70],[904,73],[1085,bank],[1225,bank],[1470,bank-12],[1675,rise-3],
+    [1780,rise],[1920,rise],[2170,hollow+16],[2400,hollow]];
  }else if(landscapeFamily==='open grassland'){
   // A broad gentle meadow: keep castle and tower foundations level, with
   // low swells rather than the upland saddle or abrupt hillocks.
@@ -652,16 +658,16 @@ function randomizeConquestTerrain(){
  const zones=woodland?[[526,1000],[1290,1640],[2020,2222]]:[[510,1000],[1300,1640],[2050,2350]];
  const grovePalettes=[[5,4,1,0,4,5],[0,4,5,1],[5,4,5]];
  for(const [zone,[lo,hi]] of zones.entries()){
-  const orchard=landscapeFamily==='orchard';
+  const orchard=landscapeFamily==='orchard',river=landscapeFamily==='river valley';
   const count=woodland?grovePalettes[zone].length:orchard?[4,3,2][zone]:landscapeFamily==='open grassland'?1:2;
-  const gap=orchard?98:Math.min(78,Math.floor((hi-lo-36)/Math.max(1,count-1)));
+  const gap=orchard?98:river?113:Math.min(78,Math.floor((hi-lo-36)/Math.max(1,count-1)));
   const available=hi-lo-(count-1)*gap;
   const start=lo+Math.round(available*(.18+rand()*.64));
   for(let i=0;i<count;i++){
    const x=start+i*gap+(woodland&&i>0&&i<count-1?Math.round((rand()-.5)*18):0);
-   const variant=woodland?grovePalettes[zone][i]:orchard?2+(zone+i)%2:-1;
+   const variant=woodland?grovePalettes[zone][i]:orchard?2+(zone+i)%2:river?[[4,1],[3,4],[4,5]][zone][i]:-1;
    const h=woodland?(variant===4?144:variant===5?84:108)+12*Math.floor(rand()*3):
-    orchard?84+Math.round(rand()*12)+(zone===0?6:0):75+Math.round(rand()*45);
+    orchard?107+Math.round(rand()*16)+(zone===0?7:0):river?(variant===4?151:variant===5?117:133)+Math.round(rand()*25):98+Math.round(rand()*50);
    const sprite=variant>=0?variant:rand()<.5?1:0;
    landscapeTrees.push([x,h,sprite],[W-x,h,sprite]);
   }
@@ -733,7 +739,7 @@ function garrison(x,team,id,perch,offset=0,spread=37){
 // Two checkpoints on each approach, 695 units apart with a wide central field.
 const outposts=[[1850,0],[2950,1],[1155,0],[3645,1]].map(([x,team],slot)=>{
  const id='watch-'+team+'-'+(slot<2?'front':'rear');
- return {id,x,team,hp:OUTPOST_HP,max:OUTPOST_HP,renderHeight:246,renderWidth:146,archers:garrison(x,team,id,114,slot*16)};
+ return {id,x,team,hp:OUTPOST_HP,max:OUTPOST_HP,renderHeight:290,renderWidth:146,archers:garrison(x,team,id,134,slot*16)};
 });
 const WATCH_ARCHER_CAP=3;
 // Recruits leave the marching roster while on duty, but still use an army slot.
@@ -763,7 +769,7 @@ function watchArcherOrder(p,enemies){
   return {axis:Math.sign(post.x-p.x)*.86,pass:true};
  }
  const open=post.archers.findIndex(a=>a.dead);
- const pos=open>=0?post.archers[open]:{x:post.x,perch:112};
+ const pos=open>=0?post.archers[open]:{x:post.x,perch:132};
  const a={id:p.id,team:p.team,x:pos.x,perch:pos.perch,offset:46,recruited:true,unit:p.unit,
   face:dir,hp:p.hp,honor:p.honor,nextShot:Math.max(battleTick+46,p.crossbowReloadUntil||0),shot:0};
  if(open>=0)post.archers[open]=a;else post.archers.push(a);
@@ -817,7 +823,7 @@ for(let t=0;t<castles.length;t++){
  const c=castles[t];
  c.towers=[-134,134].map((dx,i)=>{
   const x=c.door+dx,perch=i?209:225;
-  const renderHeight=perch+57,renderWidth=Math.round(renderHeight*.57);
+  const renderHeight=perch+93,renderWidth=Math.round((perch+57)*.57);
   return {x,team:t,perch,renderHeight,renderWidth,archers:garrison(x,t,'castle-'+t+'-'+i,Math.round(renderHeight*.465),i*16,36)};
  });
 }

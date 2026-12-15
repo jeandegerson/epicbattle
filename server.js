@@ -85,7 +85,7 @@ function garrison(x,team,id,perch,offset=0,spread=37){
 // Two checkpoints on each approach, 695 units apart with a wide central field.
 const outposts=[[1850,0],[2950,1],[1155,0],[3645,1]].map(([x,team],slot)=>{
  const id='watch-'+team+'-'+(slot<2?'front':'rear');
- return {id,x,team,hp:OUTPOST_HP,max:OUTPOST_HP,renderHeight:246,renderWidth:146,archers:garrison(x,team,id,114,slot*16)};
+ return {id,x,team,hp:OUTPOST_HP,max:OUTPOST_HP,renderHeight:290,renderWidth:146,archers:garrison(x,team,id,134,slot*16)};
 });
 const WATCH_ARCHER_CAP=3;
 // Recruits leave the marching roster while on duty, but still use an army slot.
@@ -115,7 +115,7 @@ function watchArcherOrder(p,enemies){
   return {axis:Math.sign(post.x-p.x)*.86,pass:true};
  }
  const open=post.archers.findIndex(a=>a.dead);
- const pos=open>=0?post.archers[open]:{x:post.x,perch:112};
+ const pos=open>=0?post.archers[open]:{x:post.x,perch:132};
  const a={id:p.id,team:p.team,x:pos.x,perch:pos.perch,offset:46,recruited:true,unit:p.unit,
   face:dir,hp:p.hp,honor:p.honor,nextShot:Math.max(battleTick+46,p.crossbowReloadUntil||0),shot:0};
  if(open>=0)post.archers[open]=a;else post.archers.push(a);
@@ -156,7 +156,7 @@ for(let t=0;t<castles.length;t++){
  const c=castles[t];
  c.towers=[-134,134].map((dx,i)=>{
   const x=c.door+dx,perch=i?209:225;
-  const renderHeight=perch+57,renderWidth=Math.round(renderHeight*.57);
+  const renderHeight=perch+93,renderWidth=Math.round((perch+57)*.57);
   return {x,team:t,perch,renderHeight,renderWidth,archers:garrison(x,t,'castle-'+t+'-'+i,Math.round(renderHeight*.465),i*16,36)};
  });
 }

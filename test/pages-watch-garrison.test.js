@@ -81,11 +81,11 @@ test('a crossbowman fills the lower gallery, launches bolts and takes exactly on
  const crossbow=a.deploy(0,'crossbowman');crossbow.x=tower.x;crossbow.y=a.floorAt(crossbow.x);a.tick();
  const seated=tower.archers.find(x=>x.id===crossbow.id);
  assert.equal(seated.unit,'crossbowman');assert.equal(tower.archers.length,3);
- assert.equal(tower.renderHeight,246);assert.equal(tower.renderWidth,146);
- assert.ok(tower.archers.every(x=>x.perch>=110&&x.perch<=122));
+ assert.equal(tower.renderHeight,290);assert.equal(tower.renderWidth,146);
+ assert.ok(tower.archers.every(x=>x.perch>=130&&x.perch<=142));
  const positions=Array.from(tower.archers,a=>a.x).sort((a,b)=>a-b);
  assert.ok(positions.slice(1).every((x,i)=>x-positions[i]>=36));
- assert.ok(a.castles.flatMap(c=>c.towers).every(t=>t.archers.every(x=>x.perch>=122&&x.perch<=138)));
+ assert.ok(a.castles.flatMap(c=>c.towers).every(t=>t.archers.every(x=>x.perch>=138&&x.perch<=155)));
  assert.equal(a.armySize(0),1);
  const intruder=a.deploy(1,'giant');intruder.bot=false;intruder.last=1e8;
  intruder.x=tower.x+300;intruder.y=a.floorAt(intruder.x);

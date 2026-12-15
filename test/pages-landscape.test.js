@@ -120,6 +120,11 @@ test('the river valley family is sent to both seats and keeps siege geometry',()
  assert.equal(guest.war.landscapeFamily,'river valley');
  assert.deepEqual(local.war.terrain,guest.war.terrain);
  assert.deepEqual(local.war.landscapeTrees,guest.war.landscapeTrees);
+ assert.ok(local.war.landscapeTrees.every(([,h])=>h>=117));
+ assert.ok(local.war.landscapeTrees.some(([,h,variant])=>h>=150&&variant===4));
+ assert.ok(local.war.outposts.every(t=>t.renderHeight===290));
+ for(const t of local.war.outposts)
+  assert.ok(Math.abs(h.engine.floorAt(t.x-60)-h.engine.floorAt(t.x+60))<2);
  assert.equal(local.war.castles.length,2);
  assert.equal(local.war.outposts.length,4);
 });

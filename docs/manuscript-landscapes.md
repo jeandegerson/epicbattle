@@ -340,3 +340,23 @@ landscape families remain release gates.
   engine, battle terrain or interactive-tree data changed. Matched-seed
   phone and desktop previews and 24 focused tests were checked. This
   work remains on the development branch.
+
+
+## River valley refinement
+
+This revision works from the public-domain 1200×1714 Luttrell Psalter
+folio 181r scan and the 1000×1121 Casanatense Fishing plate, already
+linked in the game credits. The former water crop was downsampled and
+then stretched across the whole river. The replacement cuts native
+pixels, keeps the deep current and shallows separate, and applies the
+painted textures to a winding channel with exposed banks and clusters
+of reeds. The low floodplain shelves leave clear battle lanes;
+watchtower and castle foundations stay level. No visible rooted trees
+are decorative: the Worker supplies the same taller trees to both
+clients and to the giant interaction system.
+
+Rebuild with `python scripts/extract-river-atlas.py mill.jpg fish.jpg`
+using the original whole-folio scans linked in credits. The WebP still
+loads only in river matches. Tower art is taller without moving
+defenders out of the lower gallery or shrinking them; siege health,
+reach rules and capture rules are unchanged.
