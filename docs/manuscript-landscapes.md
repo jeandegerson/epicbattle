@@ -300,3 +300,24 @@ landscape families remain release gates.
   failed intermittently over 24 stand-alone retries on the unmodified
   parent. The production Worker and server simulation are byte-identical
   to that parent.
+
+## Orchard composition follow-up
+
+- The first orchard's independent pale strips were too much like separate
+  stickers. Its new lazy field atlas has two complete paired plots, each
+  built offline from the original cropped shelf, harvested wheat, and
+  one distinct leafy bed. The quiet surrounding soil uses the existing
+  separately credited pigment wash, and further crops sit in their own
+  parallax register. The groups are deliberately staggered in width,
+  height and depth rather than appearing at equal intervals.
+- A new source is the [Casanatense MS 4182 vegetable plate](https://commons.wikimedia.org/wiki/File:2-ortaggio,Taccuino_Sanitatis,_Casanatense_4182..jpg)
+  (late fourteenth century, public-domain reproduction). The green bank
+  is extracted entirely to the left of the gardener and tree. All
+  orchard source photographs are now linked in the game's credits.
+  Rebuild from pom.jpg, wheat.jpg and kitchen.jpg with
+  `scripts/extract-field-atlas.py`.
+- The renderer now composites a field group as a single draw, with
+  culling and fewer pieces in view; the atlas is about 40 KiB and no
+  engine, battle terrain or interactive-tree data changed. Matched-seed
+  phone and desktop previews and 24 focused tests were checked. This
+  work remains on the development branch.

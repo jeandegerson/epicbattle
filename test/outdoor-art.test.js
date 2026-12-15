@@ -60,15 +60,18 @@ test('orchard field atlas is compact, lazily decoded and has only visible finite
  };
  const render=vm.runInNewContext(src+'\norchardFields',env);
  assert.equal(allocations,0);
+ const visiblePlots=new Set();
  for(const offset of [0,3175,10000])for(const camera of [0,870,2400,3600,4800]){
    draws=[];render(25,672,550,camera,offset);const first=draws;
-   assert.ok(first.length>=1&&first.length<=12);
-   assert.ok(first.every(d=>d[4]<=672&&d[4]+d[6]>=25&&d[7]<=62));
+   assert.ok(first.length>=1&&first.length<=6);
+   assert.ok(first.every(d=>d[4]<=672&&d[4]+d[6]>=25&&d[7]<=94));
+   for(const cut of first)visiblePlots.add(cut.slice(0,2).join(':'));
    assert.equal(stack.length,0);
    draws=[];render(25,672,550,camera,offset);
    assert.deepEqual(draws,first);
  }
  assert.equal(allocations,1);
+ assert.equal(visiblePlots.size,3);
 });
 
 test('river uses only visible atlas cuts, a single stable mill and a lazily loaded sheet',()=>{

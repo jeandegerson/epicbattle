@@ -1425,13 +1425,13 @@ function skyPigment(){
   }
   outdoorGrain=g.createPattern(c,'repeat');return outdoorGrain;
 }
-const fieldAtlasCuts=[[2,2,249,117],[254,2,203,85],[2,121,252,103]];
-// A shallow strip of cultivated land in two registers: broad ochre terraces
-// with narrower rows of grain. No field patch is part of the collision map.
+const fieldAtlasCuts=[[2,2,378,104],[2,112,378,104],[384,2,252,103]];
+// The larger paired plots have one shared earth shelf, not separate sprites
+// at equal intervals. Open intervals break the cultivated register at the
+// tower approaches and at the central meeting ground.
 const orchardFieldGroups=[
- [215, 17, 245, 0], [526, 12, 226, 1], [854, 24, 276, 0],
- [1272, 15, 254, 1], [1578, 19, 245, 0], [1939, 13, 294, 1],
- [2355, 20, 257, 0], [2716, 14, 240, 1], [3078, 18, 286, 0]
+ [214,24,354,94,0],[622,39,289,76,1],[1178,16,353,86,1],
+ [1698,33,308,82,0],[2255,21,370,93,1],[2805,36,305,79,0]
 ];
 let orchardFieldAtlas;
 function orchardFields(left,right,horizon,camera,offset){
@@ -1449,15 +1449,12 @@ function orchardFields(left,right,horizon,camera,offset){
   else g.drawImage(orchardFieldAtlas,...fieldAtlasCuts[piece],x,y,w,h);
   g.restore();
  }
- for(const [i,[center,rise,span,flip]] of orchardFieldGroups.entries()){
-  const variety=(offset+i*3)%5,w=span*(.86+variety*.08);
-  const phase=drift+(i%3-1)*24;
-  const x=center+phase-far;
-  if(variety!==1)stamp(2,x-w*.54,horizon+rise+1,w*.86,29,!flip,.53);
-  const foot=center+phase-near;
-  const y=horizon+rise+21;
-  if(variety!==4)stamp(0,foot-w*.50,y,w,51+variety*3,flip,.67);
-  if(variety!==2)stamp(1,foot-w*.36,y+5,w*.64,36,flip,.50);
+ for(const [i,[world,rise,span,depth,flip]] of orchardFieldGroups.entries()){
+  const variety=(offset+i*3)%5,w=span*(.90+variety*.052);
+  const phase=drift+(i%3-1)*22;
+  if(i%2!==1)stamp(2,world+phase-far-w*.44,horizon+rise-6,w*.92,27,!flip,.46);
+  const foot=world+phase-near;
+  stamp((i+(offset>>>4))%2,foot-w*.50,horizon+rise+6,w,depth,flip,.84);
  }
 }
 // The river is a mask over the original Luttrell water pigment, not a
@@ -1735,7 +1732,8 @@ const openMeadow=landscapeStyle?.family==='open grassland';
     g.save();g.globalAlpha=.46+z*.20;
     landscapeCut('ridge',x,y,span,154-z*31,z>.5);g.restore();
  }
- const meadowNear=openMeadow?preparedMeadowPattern(false):null;
+ const texturedField=openMeadow||landscapeStyle?.family==='orchard';
+ const meadowNear=texturedField?preparedMeadowPattern(false):null;
  if(meadowNear?.setTransform)meadowNear.setTransform(new DOMMatrix([1,0,0,1,-nearShift % 600,horizon % 288]));
  earth(nearShift,32,openMeadow?8:21,384,meadowNear||'#9da176','#798060');
  if(landscapeStyle?.family==='rocky uplands')manuscriptUplands(left,right,horizon,camera,landscapeStyle.offset);
