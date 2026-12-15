@@ -1302,6 +1302,17 @@ function woundedRankOrder(p,allies,nearest,dragon,m){
  const foe=dragonClose?dragon:nearest;
  const hp=maxFighterHealth(p);
  let rally=m.woundedRally;
+ // Keep a useful refuge even if the original guard falls. But do not
+ // continue along the retreat lane into a new, plainly visible pursuer.
+ if(rally&&nearest&&!nearest.dead&&!nearest.down&&nearest.unit!=='dragon'&&
+    Math.abs(nearest.y-p.y)<60){
+  const enemyDepth=(p.x-nearest.x)*rally.side;
+  const distance=(p.x-rally.target)*rally.side;
+  if(enemyDepth>18&&enemyDepth<155&&enemyDepth<distance+12&&distance>24){
+   m.woundedRally=null;p.woundedRallyUntil=0;
+   return null;
+  }
+ }
  if(rally&&(rally.until<=battleTick||rally.cover.dead||rally.cover.burn>0||
     (rally.cover.x-p.x)*rally.side>240||p.hp>=rally.rejoinHp||
     (p.x-rally.target)*rally.side<16&&nearest&&Math.abs(nearest.x-p.x)<105)){
