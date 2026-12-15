@@ -34,3 +34,13 @@ Free-running release check (three-minute horizon):
 The two river games are still losses on the combined candidate. Bracing without stepping did not fix them. Adding the handoff by itself to the live Worker removed one river loss but created another; we are not using the isolated experiment as an automatic release shortcut.
 
 Next: test a shared regroup order for the spears and their ranged cover after a hard impact, with enough space for the wounded rank to fall behind. Reuse this fixed-recruit replay; measure surviving spears and continued coverage at 21, 30, and 36 s, then rerun all four cavalry maps and the bow-stall gate. Keep live v0.3.74 in place until a stronger result.
+
+## Shared fallback: improves the first recovery, not the battle
+
+The saved fallback assigns a nearby, bounded regroup to hurt spears and their ranged screen, keeps one grounded spear covering the line, and lets ranged troops already behind that sentry keep shooting. A fixed anchor, short expiry, and cooldown prevent a perpetual retreat. It replaces the previous one-reserve experiment in the tick dispatcher instead of stacking both. It changes no costs, combat statistics, or movement physics.
+
+48 focused tests passed, and the full run had 296 passes, with the same seven known failures as live. In the fixed-purchase red river replay, at 21 s the new group retained four spears and one enemy horse remained, versus three spears and two horses on live. At 30 s it had just one spear vs three live, even though its ranged support had fired 25 projectiles vs 19. More supporting shots and a short-lived fallback are therefore not sufficient to keep the line intact.
+
+The integrated fallback lost two of the four river/woodland encounters; live lost neither by 180 s. Shorter fallback and a stricter trigger did not pass either. An isolated live-plus-fallback variant initially looked safer because it lost none of those by 180 s, but at a 360-second horizon the red river game was still unfinished where live won in 210 s, and the red woodland game flipped from a CPU victory at 196 s to a loss at 312 s. Held-out grassland and upland matches also remained mixed. Keep the feature off production.
+
+Next experiment should test the group before the hit, not another retreat override: assign a shared holding point, a first spear rank, a second rank far enough back to avoid the same disruption, and specific bow support. Validate both first impact and recovery with fixed purchases before adjudicating by free-run victories. Retain this fallback experiment for comparison and leave v0.3.74 live.
