@@ -2731,16 +2731,31 @@ function planRearReserve(team,allies,enemies,old,tick){
   !bow.dead&&!bow.down&&Math.abs(bow.y-foe.y)<60&&Math.abs(bow.x-foe.x)<=125&&
   ((foe.attack||foe.charging)&&(bow.x-foe.x)*foe.face>8||
     (foe.vx||0)*Math.sign(bow.x-foe.x)>100);
- const valid=(guard,bow,foe)=>rearGuardFit(guard)&&pursues(foe,bow)&&
+ const valid=(guard,bow,foe,unavailable=null)=>rearGuardFit(guard)&&pursues(foe,bow)&&
   Math.abs(guard.y-bow.y)<65&&Math.abs(guard.x-bow.x)<225&&Math.abs(guard.x-foe.x)<245&&
   Math.abs(guard.x-castles[team].door)>380&&Math.abs(guard.x-castles[1-team].door)>380&&
-  livingFront.filter(q=>q!==guard&&dir*(q.x-guard.x)>24&&dir*(q.x-guard.x)<285).length>=2&&
+  livingFront.filter(q=>q!==guard&&q!==unavailable&&dir*(q.x-guard.x)>24&&dir*(q.x-guard.x)<285).length>=2&&
   !enemies.some(e=>e!==foe&&!e.dead&&Math.abs(e.y-guard.y)<70&&
     (dir*(e.x-guard.x)>0&&Math.abs(e.x-guard.x)<125||
      e.mounted&&Math.abs(e.x-guard.x)<270&&(e.vx||0)*Math.sign(guard.x-e.x)>100));
  if(old){
   if(tick<=old.until&&allies.includes(old.guard)&&allies.includes(old.bow)&&
       enemies.includes(old.foe)&&valid(old.guard,old.bow,old.foe))return old;
+  // A single handoff can fill a real vacancy without renewing the chase.
+  // The same bow and foe must still qualify, and two fit fighters stay ahead.
+  const lost=old.guard;
+  if(lost&&!old.handedOff&&tick<old.until&&(lost.dead||lost.down>.35||
+     lost.grabbedBy||lost.hurled||lost.wizardCaught)&&allies.includes(old.bow)&&enemies.includes(old.foe)){
+   let next=null,bestDistance=Infinity;
+   for(const guard of livingFront){
+    if(guard===lost||guard.attack||guard.charging||!valid(guard,old.bow,old.foe,lost))continue;
+    const depth=dir*(guard.x-old.bow.x),rear=dir*(guard.x-old.foe.x);
+    if(depth<35||depth>175||rear<35)continue;
+    const distance=Math.abs(guard.x-old.foe.x);
+    if(distance<bestDistance){next=guard;bestDistance=distance;}
+   }
+   if(next)return {...old,guard:next,handedOff:true};
+  }
   if(tick<old.retry)return {until:-1,retry:old.retry};
  }
  let best;
