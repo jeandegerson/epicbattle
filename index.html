@@ -1058,7 +1058,7 @@ function applyConquestLandscape(w){
   const stones=0; // Suspend contaminated stone cuttings until clean masks are available.
   for(let i=0;i<stones;i++){const x=lo+rand()*(hi-lo),h=15+rand()*(family==='rocky uplands'?65:20),variant=Math.floor(rand()*4);rocks.push({x,h,variant},{x:4800-x,h,variant});}
  }
- folioTrees=roots;landscapeRocks=rocks;artRevision++;
+ folioTrees=Array.isArray(w.landscapeTrees)?w.landscapeTrees.map(([x,h,oak],i)=>({x,h,kind:oak?'oak':'tree',flip:i%2===1})):roots;landscapeStyle.family=w.landscapeFamily||family;landscapeRocks=rocks;artRevision++;
 }
 function restoreArenaLandscape(){landscapeSeed=null;landscapeStyle=null;landscapeRocks=[];terrain.splice(0,terrain.length,...originalTerrain);folioTrees=originalTrees.slice();artRevision++;}
 const terrainSections=[
