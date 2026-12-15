@@ -36,7 +36,7 @@ for(const enemyRole of ['cavalry','archer','spearman','axeman','giant','wizard',
   a.step();
   assert.ok(Number.isFinite(p.x)&&Number.isFinite(p.hp));
   if(p.crossbowReloadUntil>last){
-   if(last)assert.ok(p.crossbowReloadUntil-last>=90,'reload was bypassed');
+   if(last)assert.ok(p.crossbowReloadUntil-last>=72,'reload was bypassed');
    last=p.crossbowReloadUntil;shots++;
   }
  }

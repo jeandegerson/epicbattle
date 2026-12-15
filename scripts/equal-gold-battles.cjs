@@ -1,13 +1,14 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const source=fs.readFileSync(process.argv[2]||'pages-battle-worker.js','utf8');
-const costs={knight:30,archer:25,crossbowman:50,spearman:30,cavalry:90,dragon:200,axeman:45,giant:180,wizard:150};
+const costs={knight:30,archer:25,crossbowman:40,spearman:30,cavalry:90,dragon:200,axeman:45,giant:180,wizard:150};
 const cases=[
 ['spears/cavalry',['spearman','spearman','spearman'],['cavalry']],
 ['axes/knights',Array(2).fill('axeman'),Array(3).fill('knight')],
-['crossbows/knights',Array(3).fill('crossbowman'),Array(5).fill('knight')],
+['crossbows/knights',Array(3).fill('crossbowman'),Array(4).fill('knight')],
+['crossbows/archers',Array(5).fill('crossbowman'),Array(8).fill('archer')],
 ['cavalry/archers',['cavalry','knight','knight'],Array(6).fill('archer')],
 ['archers/spears',Array(6).fill('archer'),Array(5).fill('spearman')],
-['crossbows/giant',['crossbowman','crossbowman','crossbowman','knight'],['giant']],
+['crossbows/giant',['crossbowman','crossbowman','crossbowman','knight','knight'],['giant']],
 ['archers/dragon',Array(8).fill('archer'),['dragon']],
 ['cavalry/wizard',['cavalry','knight','knight'],['wizard']],
 ['mixed',['cavalry','knight','spearman','knight','knight'],['knight','knight','spearman','axeman','archer','archer','archer']]
