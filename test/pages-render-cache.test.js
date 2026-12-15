@@ -2,12 +2,13 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm');
 const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
 const block=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
-function fixture(){
+function fixture(mobileRender=false){
  const calls={terrain:0,scene:0,blit:0,created:0};
  const tile={setTransform(){},clearRect(){}},screen={drawImage(){calls.blit++},getTransform(){return {a:1.16}}};
- const ctx=vm.createContext({zoomInMotion:false,artRevision:0,conquest:true,c:{width:780,height:1688},g:screen,
+ const ctx=vm.createContext({zoomInMotion:false,mobileRender,performance:{now:()=>0},outdoorAtlas:{naturalWidth:1024},artRevision:0,conquest:true,c:{width:780,height:1688},g:screen,
    document:{createElement(){calls.created++;return {getContext:()=>tile}}},
    paintGroundScenery(){calls.terrain++},folioField(){calls.scene++}});
+ vm.runInContext(block('const folioSkyStart=','const folioSkyPalettes=')+block('function visibleFolioClouds(','function paintedOutdoors('),ctx);
  vm.runInContext(block('const restingScene=','function folioPennon('),ctx);
  return {calls,ctx,view:vm.runInContext('drawBattlefield',ctx)};
 }
@@ -58,4 +59,30 @@ test('Conquest reserves the full measured HUD and keeps even the lowest nearby t
  }
  assert.match(html,/observe\(warPanel\)/);
  assert.match(html,/folioPanelPath\(25,83,w-25,base\);g.clip\(\)/);
+});
+
+test('mobile Conquest repaints its resting backdrop only for visible cloud motion',()=>{
+ const run=(mobile,w,view)=>{
+  const f=fixture(mobile);
+  for(let i=0;i<60;i++)f.view(w,1455,1048,view,i*1000/60,.725);
+  return f;
+ };
+ const live=run(false,673,300),candidate=run(true,673,300);
+ assert.ok(candidate.calls.scene<live.calls.scene);
+ assert.ok(candidate.calls.scene>3,'visible clouds still move');
+ const empty=run(true,360,1550);
+ assert.equal(empty.calls.scene,3,'two settling frames and one cache raster');
+ assert.equal(empty.calls.created,1);
+ for(let i=0;i<180;i++)empty.view(360,1455,1048,1550,1000+i*1000/60,.725);
+ assert.equal(empty.calls.scene,3);
+ empty.ctx.artRevision++;
+ empty.view(360,1455,1048,1550,5000,.725);
+ assert.equal(empty.calls.scene,4,'loaded art or an uprooted tree refreshes immediately');
+});
+test('the visible-cloud cache detects entry, exit and changes at backing-pixel scale',()=>{
+ const f=fixture(true);
+ assert.equal(vm.runInContext('cloudPoseChanged([0,20,30],[0,20.6,30],1)',f.ctx),false);
+ assert.equal(vm.runInContext('cloudPoseChanged([0,20,30],[0,20.7,30],1)',f.ctx),true);
+ assert.equal(vm.runInContext('cloudPoseChanged([0,20,30],[],1)',f.ctx),true);
+ assert.equal(vm.runInContext('cloudPoseChanged([],[2,100,30],1)',f.ctx),true);
 });
