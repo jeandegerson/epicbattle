@@ -1777,12 +1777,7 @@ const openMeadow=landscapeStyle?.family==='open grassland';
  }
 
 }
-function folioField(w,h,ground,camera,now=performance.now(),base=h-30){
-  g.fillStyle=folioPattern('vellum');g.fillRect(0,0,w,h);
-  const top=83,left=25,right=w-25;
-  if(base-top<8||right-left<8)return;
-  g.save();folioPanelPath(left,top,right,base);g.clip();
-  paintedOutdoors(left,top,right,base,ground,camera,now);
+function paintBattlefieldGround(w,h,ground,camera,base,left=25,right=w-25){
   if(landscapeStyle?.family==='woodland')woodlandUnderstory(left,right,ground,camera,landscapeStyle.offset);
   for(const root of folioTrees){
     if(conquest&&cutGiantTrees.has(root.x))continue;
@@ -1833,14 +1828,48 @@ function folioField(w,h,ground,camera,now=performance.now(),base=h-30){
     const [,threshold]=terrainDetail(wx);
     if(z>threshold)folioStamp('sprig',x,y+3,13+z*16,j%2===0,.92);
   }
+}
+// A single padded, transparent foreground at the current backing resolution.
+// Camera parallax, clouds, fortifications, units, and the page frame stay live.
+const movingGround={canvas:null,key:'',left:0,top:0};
+function drawMovingGround(w,h,ground,camera,base,scale){
+ const paddingX=160,paddingY=96;
+ const left=Math.round(camera*scale),top=Math.round(-ground*scale);
+ const screenW=Math.ceil(w*scale),screenH=Math.ceil(base*scale);
+ const width=screenW+2*paddingX,height=screenH+2*paddingY;
+ if(width*height>3000000)return false;
+ const f=movingGround,key=[scale,width,height,artRevision].join(':');
+ if(key!==f.key||left<f.left||left+screenW>f.left+width||top<f.top||top+screenH>f.top+height){
+  const tile=f.canvas||(f.canvas=document.createElement('canvas'));
+  if(tile.width!==width||tile.height!==height){tile.width=width;tile.height=height}
+  const ctx=tile.getContext('2d');
+  if(!ctx)return false;
+  const x=left-paddingX,y=top-paddingY,screen=g;
+  try{
+   g=ctx;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,width,height);
+   g.setTransform(scale,0,0,scale,0,0);
+   const tileW=width/scale,tileH=height/scale;
+   paintBattlefieldGround(tileW,tileH,-y/scale,x/scale,tileH,0,tileW);
+  }finally{g=screen}
+  f.key=key;f.left=x;f.top=y;
+ }
+ g.drawImage(f.canvas,left-f.left,top-f.top,screenW,screenH,0,0,screenW/scale,screenH/scale);
+ return true;
+}
+function folioField(w,h,ground,camera,now=performance.now(),base=h-30,movingScale=0){
+  g.fillStyle=folioPattern('vellum');g.fillRect(0,0,w,h);
+  const top=83,left=25,right=w-25;
+  if(base-top<8||right-left<8)return;
+  g.save();folioPanelPath(left,top,right,base);g.clip();
+  paintedOutdoors(left,top,right,base,ground,camera,now);
+  if(!movingScale||!drawMovingGround(w,h,ground,camera,base,movingScale))paintBattlefieldGround(w,h,ground,camera,base);
   g.restore();
   folioFrame(w,h,left,top,right,base);
   g.fillStyle='#8a3d35';g.textAlign='center';
   g.font='12px Georgia';g.fillText(conquest?'✦   L E   S I È G E   ✦':'✦   L E   T O U R N O I   ✦',w/2,39);
 }
 // The manuscript backdrop is static except for subpixel cloud drift.
- // Cache it at full backing resolution while the camera rests; keep drawing
- // the live artwork directly when scrolling, with no tiles or seams.
+// Cache the whole view at rest; share the padded foreground between pan frames.
 const restingScene={canvas:null,key:'',lastX:NaN,lastY:NaN,x:0,y:0,frames:0,at:0};
 function drawBattlefield(w,h,ground,view,now,scale,base=h-30){
  const f=restingScene,tolerance=.42/scale;
@@ -1848,7 +1877,7 @@ function drawBattlefield(w,h,ground,view,now,scale,base=h-30){
  const moving=Math.abs(view-f.lastX)>tolerance||Math.abs(ground-f.lastY)>tolerance;
  f.lastX=view;f.lastY=ground;
  f.frames=moving?0:f.frames+1;
- if(f.frames<3){f.key='';folioField(w,h,ground,view,now,base);return}
+ if(f.frames<3){f.key='';folioField(w,h,ground,view,now,base,conquest&&mobileRender?scale:0);return}
  const key=[c.width,c.height,w,h,base,scale,artRevision,conquest].join(':');
  if(key!==f.key||now-f.at>155||Math.abs(view-f.x)>tolerance||Math.abs(ground-f.y)>tolerance){
   const tile=f.canvas||(f.canvas=document.createElement('canvas'));
