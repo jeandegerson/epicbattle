@@ -614,13 +614,15 @@ for(let x=0,j=1;x<=W;x++){
 }
 }
 rebuildFloorIndex();
-let terrainSeed=0;
+let terrainSeed=0,landscapeTrees=[],landscapeFamily='woodland';
 function randomizeConquestTerrain(){
  terrainSeed=(Math.random()*4294967296)>>>0;
  let state=terrainSeed;const rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
  const left=[[0,58],[465,58]];const rear=65+Math.round(rand()*65),front=85+Math.round(rand()*90),center=45+Math.round(rand()*100);
  const anchors=[[700,58+Math.round(rand()*95)],[950,45+Math.round(rand()*80)],[1085,rear],[1225,rear],[1450,45+Math.round(rand()*110)],[1640,front],[1780,front],[1920,front],[2140,45+Math.round(rand()*105)],[2400,center]];
  for(const [x,y] of anchors){const [px,py]=left[left.length-1];left.push([x,Math.round(Math.max(py-(x-px)*.32,Math.min(py+(x-px)*.32,y)))]);}
+ landscapeTrees=[];state=terrainSeed;landscapeFamily=['woodland','rocky uplands','open grassland','orchard','rolling valley'][Math.floor(rand()*5)];rand();rand();rand();
+ for(const [lo,hi] of [[510,1000],[1300,1640],[2050,2350]]){const count=landscapeFamily==='woodland'?5:landscapeFamily==='orchard'?4:landscapeFamily==='open grassland'?1:2;const center=lo+(hi-lo)*(.35+rand()*.3);for(let i=0;i<count;i++){const x=Math.round(Math.max(lo,Math.min(hi,center+(i-(count-1)/2)*78)));const h=landscapeFamily==='orchard'?90:75+Math.round(rand()*45),oak=rand()<.5?1:0;landscapeTrees.push([x,h,oak],[W-x,h,oak]);}}
  terrain.splice(0,terrain.length,...left,...left.slice(0,-1).reverse().map(([x,y])=>[W-x,y]));rebuildFloorIndex();
 }
 function floorAt(x){
@@ -1689,7 +1691,7 @@ const giantProps=[];
 function resetGiantProps(){
  giantProps.length=0;
  const add=(kind,x,h,oak=0,tower=null)=>giantProps.push({id:giantProps.length+1,kind,root:x,x,y:floorAt(x),h,oak,tower,state:'ready'});
- for(const [x,h,oak] of GIANT_TREES)add('tree',x,h,oak);
+ for(const [x,h,oak] of (landscapeTrees.length?landscapeTrees:GIANT_TREES))add('tree',x,h,oak);
  for(const t of outposts){add('rubble',t.x-37,36,0,t);add('rubble',t.x+44,32,0,t);}
 }
 function propReady(a){
@@ -2736,7 +2738,7 @@ const roster=[...players.values()].filter(p=>p.chosen);
   for(const c of commanders.values())names[c.team]=c.name;
   for(const p of roster)if(p.team!==undefined){if(!p.dead)count[p.team]++;warPlayers.push(wirePlayer(p));}
   const warFrame={wizardSpells:wireWizardSpells(),giantProps:wireGiantProps(),horses:horses.filter(h=>h.team!==undefined),players:warPlayers,arrows:arrows.filter(a=>a.team!==undefined),wounds:wounds.filter(a=>a.team!==undefined)};
-  for(const [ws,c] of commanders)if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(JSON.stringify({...warFrame,war:{team:c.team,names,count:count[c.team],cap:ARMY_CAP,gold:Math.floor(c.gold),order:c.order,income:currentGoldIncome(),towerPrize:OUTPOST_PRIZE,terrainSeed,terrain,castles,outposts,tick:battleTick,victory,cpu:commanders.has(cpuKey),ready:commanders.size===2}}));
+  for(const [ws,c] of commanders)if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(JSON.stringify({...warFrame,war:{team:c.team,names,count:count[c.team],cap:ARMY_CAP,gold:Math.floor(c.gold),order:c.order,income:currentGoldIncome(),towerPrize:OUTPOST_PRIZE,terrainSeed,terrain,landscapeTrees,landscapeFamily,castles,outposts,tick:battleTick,victory,cpu:commanders.has(cpuKey),ready:commanders.size===2}}));
  }
 },1000/30);
 self.postMessage({type:'ready'});
