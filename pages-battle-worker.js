@@ -1230,7 +1230,7 @@ function conquestTick(){
   }else castle.capture=0;
  }
 }
-function resetConquest(){resetWatchRecruits();conquestIncomeTicks=0;randomizeConquestTerrain();resetGiantProps();wizardSpells.length=0;squadPlans[0]=squadPlans[1]=null;nextSquadTick=0;for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined)horses.splice(j,1);for(const [k,p] of players)if(p.team!==undefined){players.delete(k);minds.delete(p.id)}for(let j=arrows.length-1;j>=0;j--)if(arrows[j].team!==undefined)arrows.splice(j,1);victory=null;for(const c of castles){c.gate=360;c.capture=0;c.occupants=0;for(const post of c.towers)for(const a of post.archers)clearTowerArcher(a)}for(const t of outposts){t.hp=OUTPOST_HP;t.damaged=0;t.fell=0;for(const a of t.archers)clearTowerArcher(a)}for(const c of commanders.values()){c.gold=240;c.order='advance';c.next=0;c.think=0;c.enemyHistory={}}}
+function resetConquest(){preparedSpearPlans.fill(null);resetWatchRecruits();conquestIncomeTicks=0;randomizeConquestTerrain();resetGiantProps();wizardSpells.length=0;squadPlans[0]=squadPlans[1]=null;nextSquadTick=0;for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined)horses.splice(j,1);for(const [k,p] of players)if(p.team!==undefined){players.delete(k);minds.delete(p.id)}for(let j=arrows.length-1;j>=0;j--)if(arrows[j].team!==undefined)arrows.splice(j,1);victory=null;for(const c of castles){c.gate=360;c.capture=0;c.occupants=0;for(const post of c.towers)for(const a of post.archers)clearTowerArcher(a)}for(const t of outposts){t.hp=OUTPOST_HP;t.damaged=0;t.fell=0;for(const a of t.archers)clearTowerArcher(a)}for(const c of commanders.values()){c.gold=240;c.order='advance';c.next=0;c.think=0;c.enemyHistory={}}}
 const minds=new Map();
 let nextBotRole=0,nextBotProfile=0,lastLobbySpawn=0;
 const roles=['knight','archer','spearman'];
@@ -2447,6 +2447,63 @@ function wireWizardSpells(){
  return wizardSpells.map(s=>({id:s.id,kind:s.kind,x:Math.round(s.x),y:Math.round(s.y),age:(battleTick-s.start)/30}));
 }
 
+const preparedSpearPlans=[null,null];
+function preparedSpearReady(p){
+ return p.role==='spearman'&&!p.dead&&p.grounded&&!p.down&&!p.burn&&!p.wizardCaught&&
+  !p.grabbedBy&&!p.hurled&&!p.moraleRetreat&&!p.attack&&!p.charging&&p.st>18&&
+  p.hp>maxFighterHealth(p)*.4;
+}
+// Conquest's two spear ranks share one ground coordinate before contact.
+// Only plan against observable movement; a stationary horse is not a charge.
+function planPreparedSpearLine(team,allies,enemies,old,tick=battleTick,watch=null){
+ const dir=team===0?1:-1,ready=allies.filter(preparedSpearReady);
+ if(old){
+  const rider=enemies.find(q=>q.id===old.threat&&!q.dead&&q.mounted);
+  const local=old.slots?ready.filter(q=>old.slots.has(q.id)):[];
+  const ahead=rider?dir*(rider.x-old.anchor):Infinity;
+  if(tick<=old.until&&local.length>=2&&ahead>20&&ahead<560&&
+    (-(rider.vx||0)*dir>22||ahead<193))return old;
+  if(tick<old.retry)return {until:-1,retry:old.retry};
+ }
+ if(ready.length<3)return null;
+ const front=ready.reduce((a,b)=>dir*(a.x-b.x)>0?a:b);
+ if(dir*(front.x-castles[1-team].door)>-105)return null;
+ const line=ready.filter(q=>dir*(front.x-q.x)<=270&&Math.abs(q.y-front.y)<63)
+  .sort((a,b)=>dir*(b.x-a.x)||String(a.id).localeCompare(String(b.id)));
+ if(line.length<3)return null;
+ const threats=enemies.filter(q=>{
+  const gap=dir*(q.x-front.x),speed=-(q.vx||0)*dir;
+  return !q.dead&&q.mounted&&q.face===-dir&&gap>=150&&gap<=610&&speed>=110&&
+    (gap-120)/speed<=1.95&&Math.abs(q.y-front.y)<105&&(!watch||dir*(q.x-watch.x)<40);
+ }).sort((a,b)=>dir*(a.x-b.x)||String(a.id).localeCompare(String(b.id)));
+ if(!threats.length)return null;
+ const anchor=front.x,slots=new Map();
+ for(let i=0;i<Math.min(line.length,5);i++){
+  // Different ranks stay outside each other's impact envelope.
+  const depth=i<2?i*38:170+(i-2)*39;
+  slots.set(line[i].id,{x:anchor-dir*depth,reserve:i>=2});
+ }
+ return {anchor,dir,slots,threat:threats[0].id,until:tick+56,retry:tick+82};
+}
+function preparedSpearInput(p,enemies,plan,m){
+ if(!plan?.slots?.has(p.id)||battleTick>plan.until||!preparedSpearReady(p))return;
+ const rider=enemies.find(q=>q.id===plan.threat&&q.mounted&&!q.dead);
+ if(!rider)return;
+ const {dir}=plan,slot=plan.slots.get(p.id);
+ if(!slot.reserve)return; // Keep the front rank on its proven attack and brace rules.
+ const gap=dir*(rider.x-p.x),speed=-(rider.vx||0)*dir;
+ // The second rank holds its distance unless a rider actually reaches it.
+ if(gap>24&&gap<=230&&speed>105&&Math.abs(rider.y-p.y)<49){
+  if(m)m.preparedSpear={tick:battleTick,role:slot.reserve?'reserve':'front',kind:'brace'};
+  return p.face===dir?{axis:0,brace:true,block:true}:{axis:dir*.35};
+ }
+ if(gap<22||gap>650)return;
+ const dx=slot.x-p.x,velocity=p.vx||0;
+ const error=dx-velocity*Math.abs(velocity)/1550;
+ const movement=Math.abs(dx)<18||Math.abs(error)<11||error*dx<=0?0:Math.sign(error)*Math.min(.59,Math.max(.18,Math.abs(error)/150));
+ if(m)m.preparedSpear={tick:battleTick,role:slot.reserve?'reserve':'front',kind:movement?'space':'hold'};
+ return {axis:movement,aimY:movement*dir<0?-.55:0,pass:true};
+}
 function tickBots(){
  if(!commanders.size&&![...players.values()].some(p=>p.chosen&&!p.bot)){for(const [key,p] of players)if(p.bot){players.delete(key);minds.delete(p.id)}return;}
  if(!minds.size)return;
@@ -2462,6 +2519,9 @@ function tickBots(){
  const castleNeeds=commanders.size===2&&victory===null?[0,1].map(t=>castleRangedNeed(t,field[t],field[1-t])):[];
  const watchNeeds=castleNeeds.length?new Map(outposts.filter(t=>t.hp).map(t=>[t,watchRangedNeed(t,field[1-t.team])])):null;
  if(watchNeeds&&watchRecruits.size)releaseQuietReserves(castleNeeds,watchNeeds);
+ for(const team of [0,1])preparedSpearPlans[team]=castleNeeds.length?
+  planPreparedSpearLine(team,field[team],field[1-team],preparedSpearPlans[team],battleTick,
+   typeof nextEnemyWatch==='function'?nextEnemyWatch(team):null):null;
  const hostileShots=[arrows.filter(a=>a.team===1),arrows.filter(a=>a.team===0)];
  const solo=contenders.filter(p=>p.team===undefined),soloShots=arrows.filter(a=>a.team===undefined);
  if(commanders.size===2&&battleTick>=nextSquadTick){
@@ -2479,7 +2539,7 @@ function tickBots(){
    p.input=reaction||decide(p,solo,soloShots,mind,dt,floorAt,W);
   }
   else p.input=p.unit==='dragon'||p.unit==='giant'||p.unit==='wizard'||p.grabbedBy||p.hurled||p.wizardCaught?{}:
-   castleArcherOrder(p,field[1-p.team],castleNeeds[p.team])??watchArcherOrder(p,field[p.team],field[1-p.team],watchNeeds)??armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
+   preparedSpearInput(p,field[1-p.team],preparedSpearPlans[p.team],minds.get(p.id))??castleArcherOrder(p,field[1-p.team],castleNeeds[p.team])??watchArcherOrder(p,field[p.team],field[1-p.team],watchNeeds)??armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
  }
 }
 resetGiantProps();
