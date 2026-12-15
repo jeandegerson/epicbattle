@@ -1500,10 +1500,26 @@ function criticalRoll(){
  criticalState=seed>>>0;
  return criticalState/4294967296;
 }
-function weaponDamage(base,rank,eligible){
- const critical=eligible&&criticalRoll()<.06;
- const damage=eligible?honoredDamage(base,rank):base;
- return {damage:damage+(critical?Math.min(18,Math.ceil(base*.40)):0),critical};
+// A separate seeded stream keeps normal damage independent of crits and AI.
+let variationState=0;
+function damageVariationRoll(){
+ let seed=variationState||((Date.now()^0xb5297a4d)>>>0)||1;
+ seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
+ variationState=seed>>>0;
+ return variationState/4294967296;
+}
+function weaponDamage(base,rank,clean,fieldBoltPower=0){
+ if(!clean)return {damage:base,critical:false};
+ const nominal=honoredDamage(base,rank);
+ if(criticalRoll()<.06){
+  // A field bolt at full power can crit for 42 + 26 = 68. The
+  // extra punch falls with the existing damage reduction on tough targets.
+  const bonus=fieldBoltPower>0?Math.round(26*fieldBoltPower):Math.min(18,Math.ceil(base*.40));
+  return {damage:nominal+bonus,critical:true};
+ }
+ const spread=Math.floor(nominal/10);
+ const offset=spread?Math.floor(damageVariationRoll()*(2*spread+1))-spread:0;
+ return {damage:nominal+offset,critical:false};
 }
 function fighterById(id){
  const post=watchRecruits.get(id)?.p||garrisonById.get(id);
@@ -1763,7 +1779,7 @@ function resolveArrowImpact(a,ox,oy){
  // This large silhouette attracts far more arrows than one infantryman.
  const baseDamage=isDragon?Math.max(1,Math.round(a.damage*dragon.damageScale)):
   q.unit==='giant'&&height<136?Math.max(1,Math.round(a.damage*.83)):a.damage;
- const {damage,critical}=weaponDamage(baseDamage,a.honor,!guard&&a.honor!==undefined);
+ const {damage,critical}=weaponDamage(baseDamage,a.honor,!guard&&a.honor!==undefined,a.fieldBolt&&a.damage>0?baseDamage/a.damage:0);
  const owner=!guard&&q.team!==undefined?fighterById(a.owner):undefined;
  if(!guard)applyDamage(q,damage,ix,iy,dir,false,critical,owner);
  q.impact=isDragon&&dragon.zone!=='head'?.32:guard?.26:.42;

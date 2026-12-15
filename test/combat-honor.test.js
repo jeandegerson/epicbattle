@@ -12,7 +12,7 @@ function game(){
    if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
    return require(mod.startsWith('./')?path.join(root,mod):mod);
   }});
- vm.runInContext(read('server.js')+'\ncriticalRoll=takeRoll;globalThis.api={players,commanders,wounds,spawn,woundedRankOrder,recoverFighters,applyDamage,resolveBracedCharges,recruit,floorAt,setTick:n=>battleTick=n,weaponDamage,awardDefeat,resolveArrowImpact,wirePlayer,resetConquest,outposts};',ctx);
+ vm.runInContext(read('server.js')+'\ncriticalRoll=takeRoll;damageVariationRoll=()=>.5;globalThis.api={players,commanders,wounds,spawn,woundedRankOrder,recoverFighters,applyDamage,resolveBracedCharges,recruit,floorAt,setTick:n=>battleTick=n,weaponDamage,awardDefeat,resolveArrowImpact,wirePlayer,resetConquest,outposts};',ctx);
  return {...ctx.api,setRoll(v){roll=v},rollCount:()=>rolls};
 }
 test('only clean contacts may crit, with six percent odds and a capped damage bonus',()=>{
@@ -73,7 +73,7 @@ test('a veteran drawing a weapon makes the same AI bot act more cautiously',()=>
 });
 test('a critical wound paints more ink even on a nearly dead target and plays one distinct sound',()=>{
  const source=read('index.html');
- const ctx=vm.createContext({folioHash:()=>.5,tones:[],sound:(kind)=>ctx.tones.push(kind)});
+ const ctx=vm.createContext({mobileRender:true,folioHash:()=>.5,tones:[],sound:(kind)=>ctx.tones.push(kind)});
  const draw=vm.runInContext(source.slice(source.indexOf('const redInk='),source.indexOf('function drawWoundInk'))+
  '\n({recordWounds,redInk})',ctx);
  const hit={id:1,x:20,y:60,lost:3,dir:1};
