@@ -1413,6 +1413,32 @@ function courtyardEntry(p,allies,enemies,castle,watch,dir){
  return {axis,pass:true,lookDir:dir,aimY:axis*dir<0?-.55:0,
   jump:!!axis&&p.grounded&&floorAt(p.x+Math.sign(axis)*24)>p.y+20};
 }
+// A ground soldier directly behind a closed door cannot threaten a
+// crossbowman through it. Keep the direct bolt on the actual obstacle.
+function screenedGateShot(p,enemies,castle,watch,dir){
+ const dist=dir*(castle.door-p.x);
+ if(p.unit!=='crossbowman'||watch||castle.gate<=0||dist<86||dist>=145||
+  p.dead||p.down||p.burn||p.wizardCaught||p.moraleRetreat||p.stagger>.12||!p.grounded)return;
+ const ground=floorAt(castle.door);
+ if(p.y+45>ground+92||p.y+45<ground-10)return;
+ let screened=false;
+ for(const q of enemies){
+  if(q.dead||Math.abs(q.x-p.x)>460)continue;
+  const depth=dir*(q.x-castle.door);
+  if(depth>0&&q.unit!=='dragon'&&q.unit!=='giant'&&!q.mounted&&
+   q.y+76<=ground+106&&q.y>=ground-28){
+   screened||=Math.abs(q.x-p.x)<(q.role==='archer'?105:145);continue;
+  }
+  // A defender on this side or a high target can really be in a firing lane.
+  return;
+ }
+ if(!screened)return;
+ if(p.attack||(p.crossbowReloadUntil||0)>battleTick)return {axis:0};
+ if(p.face!==dir)return p.charging?undefined:{axis:dir*.32,lookDir:dir};
+ const flight=Math.max(.03,(dist-26)/1050);
+ const angle=Math.atan2(ground+55-p.y-45+190*flight*flight,Math.max(15,dist-26));
+ return {axis:0,aimX:Math.cos(angle),aimY:Math.sin(angle),hit:!p.charging||p.charge<.45};
+}
 function armyDecision(p,allies,enemies,shots,m,squad){
  if(p.dead||!m||commanders.size<2||victory!==null)return {};
  if((p.role==='axeman'||p.role==='spearman')&&tryAxeParry(p,shots,enemies))return {};
@@ -1434,6 +1460,15 @@ function armyDecision(p,allies,enemies,shots,m,squad){
   const rangedEnemies=enemies.some(q=>q.unit==='dragon'&&!q.dead&&Math.abs(q.x-p.x)<550)?[]:enemies;
   const volley=preparedVolley(p,allies,rangedEnemies,preparedSpearPlans[p.team],typeof nextEnemyWatch==='function'?nextEnemyWatch(p.team):null,m);
   if(volley)return volley;
+ }
+ if(p.unit==='crossbowman'){
+  const shot=screenedGateShot(p,enemies,castle,watch,dir);
+  if(shot){
+   const reaction=(shots.length||m.missileReaction)&&reactToMissile(p,shots,m,nearest);
+   if(reaction)return reaction;
+   m.screenedGateTick=battleTick;
+   return shot;
+  }
  }
  if(p.unit==='crossbowman'&&!p.down&&!p.wizardCaught&&!p.burn&&!p.moraleRetreat){
   const threat=enemies.filter(q=>!q.dead&&Math.abs(q.y-p.y)<100).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
