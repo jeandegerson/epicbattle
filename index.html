@@ -1993,9 +1993,10 @@ function folioTowerFoundation(worldX,ground,width){
  g.lineTo(x-edge+2,y-5);g.lineTo(x-edge*.70,y-7);
  g.lineTo(x-edge*.32,y-3);g.lineTo(x+edge*.28,y-2);
  g.lineTo(x+edge*.71,y-7);g.lineTo(x+edge+2,y-5);
- g.lineTo(x+edge+12,y+1);g.closePath();g.clip();
+ g.lineTo(x+edge+12,y+1);g.lineTo(x+edge+12,y+12);
+ g.lineTo(x-edge-11,y+12);g.closePath();g.clip();
  g.translate(-camera,ground);g.fillStyle=meadow||folioSward();
- g.fillRect(worldX-edge-13,y-ground-8,2*edge+26,10);
+ g.fillRect(worldX-edge-13,y-ground-8,2*edge+26,21);
  g.restore();
  // Two small fragments of original painted vegetation break the seam.
  folioStamp('sprig',x-side*(edge-4),y+1,13,side===1,.85);
