@@ -134,3 +134,25 @@ landscape families remain release gates.
   peaks and a lower double shoulder. Browser profiles are emulated;
   hardware smoothness, actual relay play, and the remaining landscape
   families are still release gates.
+
+## Woodland prototype
+
+- Added tall chestnuts from ÖNB Cod. Ser. n. 2644, f. 17r (1380–1399)
+  and a low wind-bent tree and stemless scrub from Casanatense MS 4182
+  (late 14th century). All three cuts are lazy transparent WebPs
+  totalling roughly 54 KiB. Rebuild from the credited chestnut and
+  East Wind plates using `scripts/extract-woodland.py`.
+- A host-authoritative woodland now has three asymmetrically spaced
+  groves on each mirrored flank, with 26 roots in total, level-of-art
+  variation in the crowns, and an open middle at least 356 world units
+  across. Tower approaches are clear. The new art IDs are carried into
+  carried, thrown and fallen tree objects without changing giant rules.
+  Terrain elevations, recruitment and siege rules did not change.
+- Moved scrub out of the distant sky register onto the ground behind
+  the large trunks, after rejecting the first preview's airborne-looking
+  strokes. Decorative cuttings have no trunks and don't pass as trees.
+- Browser viewport checks compared four woodland seeds at desktop,
+  iPhone 13 and Pixel 7 sizes. Focused tests check both host seats' prop
+  state, culling, alpha format and root/monument clearance. Live Pages
+  unchanged; real-device performance and actual multiplayer are still
+  release gates.

@@ -634,16 +634,23 @@ function randomizeConquestTerrain(){
  // The simulation owns foreground roots and the sprite variant carried by each prop.
  // Fit a clump as a unit instead of clamping individual roots onto the same x.
  landscapeTrees=[];
- for(const [zone,[lo,hi]] of [[510,1000],[1300,1640],[2050,2350]].entries()){
+ const woodland=landscapeFamily==='woodland';
+ // Leave a 356+ unit central clearing and open ground around every tower.
+ const zones=woodland?[[526,1000],[1290,1640],[2020,2222]]:[[510,1000],[1300,1640],[2050,2350]];
+ const grovePalettes=[[5,4,1,0,4,5],[0,4,5,1],[5,4,5]];
+ for(const [zone,[lo,hi]] of zones.entries()){
   const orchard=landscapeFamily==='orchard';
-  const count=orchard?[4,3,2][zone]:landscapeFamily==='woodland'?5:landscapeFamily==='open grassland'?1:2;
+  const count=woodland?grovePalettes[zone].length:orchard?[4,3,2][zone]:landscapeFamily==='open grassland'?1:2;
   const gap=orchard?98:Math.min(78,Math.floor((hi-lo-36)/Math.max(1,count-1)));
   const available=hi-lo-(count-1)*gap;
   const start=lo+Math.round(available*(.18+rand()*.64));
   for(let i=0;i<count;i++){
-   const x=start+i*gap,h=orchard?84+Math.round(rand()*12)+(zone===0?6:0):75+Math.round(rand()*45);
-   const variant=orchard?2+(zone+i)%2:rand()<.5?1:0;
-   landscapeTrees.push([x,h,variant],[W-x,h,variant]);
+   const x=start+i*gap+(woodland&&i>0&&i<count-1?Math.round((rand()-.5)*18):0);
+   const variant=woodland?grovePalettes[zone][i]:orchard?2+(zone+i)%2:-1;
+   const h=woodland?(variant===4?144:variant===5?84:108)+12*Math.floor(rand()*3):
+    orchard?84+Math.round(rand()*12)+(zone===0?6:0):75+Math.round(rand()*45);
+   const sprite=variant>=0?variant:rand()<.5?1:0;
+   landscapeTrees.push([x,h,sprite],[W-x,h,sprite]);
   }
  }
  terrain.splice(0,terrain.length,...left,...left.slice(0,-1).reverse().map(([x,y])=>[W-x,y]));rebuildFloorIndex();

@@ -143,3 +143,30 @@ test('uplands provide a mirrored pass with climbable approaches and level tower 
  }
  assert.ok(examples>=12);
 });
+
+test('woodland keeps siege clearings and wires both new tree cuttings through giant prop state',()=>{
+ const h=host();let found=0,seed;
+ for(let i=1;i<100;i++){
+  const n=Math.imul(i,2654435761)>>>0,w=h.reset(n);
+  if(w.family!=='woodland')continue;
+  found++;seed??=n;
+  assert.equal(w.roots.length,26);
+  assert.ok(w.roots.every(([x])=>Math.abs(x-2400)>=178));
+  assert.ok(w.roots.every(([x])=>w.outposts.every(t=>Math.abs(x-t.x)>=80)));
+  assert.deepEqual(new Set(w.roots.map(r=>r[2])),new Set([0,1,4,5]));
+  const sorted=w.roots.map(r=>r[0]).sort((a,b)=>a-b);
+  assert.ok(sorted.slice(1).every((x,i)=>x-sorted[i]>=45));
+ }
+ assert.ok(found>=12);
+ h.connect(seed);
+ const trees=h.engine.giantProps.filter(t=>t.kind==='tree'&&(t.oak===4||t.oak===5));
+ for(const variant of [4,5]){
+  const a=trees.find(t=>t.oak===variant);
+  Object.assign(a,{state:'fallen',x:a.x+90,land:1});
+  const {local,guest}=h.packet();
+  assert.deepEqual(local.giantProps,guest.giantProps);
+  assert.ok(local.giantProps.cut.includes(a.root));
+  assert.deepEqual(local.giantProps.draw.find(row=>row[0]===a.id).slice(4,7),[a.h,variant,'fallen']);
+ }
+ assert.match(html,/const treeArt=\['tree','oak','pomegranate','fig','chestnut','wind-tree'\]/);
+});

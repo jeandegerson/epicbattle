@@ -136,3 +136,26 @@ test('the upland atlas is lazy and mountain groups stay bounded while panning',(
  }
  assert.equal(images,1);
 });
+
+test('woodland assets are compact transparent scans and scrub is culled by the camera',()=>{
+ for(const name of ['chestnut','wind-tree','wood-scrub']){
+  const art=fs.readFileSync(path.resolve(__dirname,'../art/landscapes/'+name+'.webp'));
+  assert.equal(art.toString('ascii',12,16),'VP8X');
+  assert.ok(art[20]&0x10);
+  assert.ok(art.length<40*1024);
+ }
+ const src=html.slice(html.indexOf('const woodlandEdges='),html.indexOf('const folioSkyStart='));
+ let draws=[],stack=[],xpos=0,flipped=false;
+ const g={
+  save(){stack.push([xpos,flipped]);},restore(){[xpos,flipped]=stack.pop();},
+  translate(x){xpos=x;},scale(x){flipped=x<0;},
+  drawImage(_img,x,y,w,h){assert.ok([x,y,w,h].every(Number.isFinite));draws.push([flipped?xpos-w:x,y,w,h]);}
+ };
+ const render=vm.runInNewContext(src+'\nwoodlandUnderstory',{g,floorAt:()=>120,landscapeSprite(name){assert.equal(name,'wood-scrub');return {naturalWidth:200};}});
+ for(const seed of [0,7864,9914])for(const camera of [0,870,1600,2400,4200,4800]){
+  draws=[];render(25,725,420,camera,seed);
+  assert.ok(draws.length<=13);
+  assert.ok(draws.every(d=>d[0]<=725&&d[0]+d[2]>=25&&d[3]<=31));
+  assert.equal(stack.length,0);
+ }
+});

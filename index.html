@@ -1043,7 +1043,7 @@ let folioTrees=[
 ].map(([x,h,kind],i)=>({x,h,kind,flip:i%3===1}));
 let landscapeSeed=null,landscapeStyle=null;
 const originalTerrain=terrain.map(p=>p.slice()),originalTrees=folioTrees.slice();
-const treeArt=['tree','oak','pomegranate','fig'];
+const treeArt=['tree','oak','pomegranate','fig','chestnut','wind-tree'];
 // Older online hosts omitted the list and used these eight fixed prop roots.
 const legacyConquestTrees=[[626,118,0],[1170,69,0],[1775,101,1],[2142,117,0],[2612,121,0],[3095,83,1],[3536,115,1],[4054,126,1]];
 function conquestTrees(roots){
@@ -1086,19 +1086,19 @@ function terrainDetail(x){
   if(x>540&&x<1070||x>3765&&x<4210)return [3,.51];
   return [2,.63];
 }
-const stampCache=new Map(),orchardImages=new Map();
-function orchardArt(name){
- if(name!=='pomegranate'&&name!=='fig')return null;
- if(!orchardImages.has(name)){
+const stampCache=new Map(),landscapeImages=new Map();
+function landscapeSprite(name){
+ if(!['pomegranate','fig','chestnut','wind-tree','wood-scrub'].includes(name))return null;
+ if(!landscapeImages.has(name)){
   const img=new Image();
   img.onload=()=>artRevision++;
   img.src='./art/landscapes/'+name+'.webp';
-  orchardImages.set(name,img);
+  landscapeImages.set(name,img);
  }
- return orchardImages.get(name);
+ return landscapeImages.get(name);
 }
 function folioStamp(name,x,y,height,flip=false,alpha=1){
-  const img=folioArt[name]||orchardArt(name); if(!img?.naturalWidth)return false;
+  const img=folioArt[name]||landscapeSprite(name); if(!img?.naturalWidth)return false;
   const width=height*img.naturalWidth/img.naturalHeight;
   g.save();g.globalAlpha*=alpha;g.translate(x,y);if(flip)g.scale(-1,1);
   const key=name+':'+Math.round(height*2);let stamp=stampCache.get(key);
@@ -1518,6 +1518,31 @@ function manuscriptUplands(left,right,horizon,camera,offset){
   place(1+i%2,world-near+sh,horizon+19+phaseY-h*.33,w,h,flip,.59+(i%3)*.055);
  }
 }
+// Low stemless scrub is planted in the same terrain space as the
+// foreground trees. Nothing in this layer reads as a second tree line.
+const woodlandEdges=[
+ [574,94,28],[735,65,22],[924,86,26],[1332,85,22],[1511,93,28],
+ [2055,68,24],[2190,58,19],[2698,69,25],[2785,74,26],[3226,94,27],
+ [3421,86,25],[3842,111,31],[4115,97,26],[4249,70,24]
+];
+function woodlandUnderstory(left,right,ground,camera,offset){
+ const scrub=landscapeSprite('wood-scrub');
+ if(!scrub.naturalWidth)return;
+ const drift=offset%35-17;
+ for(const [i,[world,width,height]] of woodlandEdges.entries()){
+  const wx=world+drift,x=wx-camera;
+  if(x+width<left||x>right)continue;
+  g.save();g.globalAlpha=.77;
+  for(const [j,[fraction,size]] of [[0,.38],[.29,.45],[.66,.34]].entries()){
+   const w=width*size,px=x+width*fraction,h=height*(j===1?1:.76);
+   if(px+w<left||px>right)continue;
+   const y=ground-floorAt(wx+width*fraction+w*.50)-h+3;
+   if((i+j)%2===0)g.drawImage(scrub,px,y,w,h);
+   else{g.save();g.translate(px+w,y);g.scale(-1,1);g.drawImage(scrub,0,0,w,h);g.restore();}
+  }
+  g.restore();
+ }
+}
 const folioSkyStart=performance.now();
 const cloudPlan=[
  {x:140,y:.18,w:390,h:65,speed:2.3,art:'cloud'},
@@ -1595,6 +1620,7 @@ function folioField(w,h,ground,camera,now=performance.now(),base=h-30){
   if(base-top<8||right-left<8)return;
   g.save();folioPanelPath(left,top,right,base);g.clip();
   paintedOutdoors(left,top,right,base,ground,camera,now);
+  if(landscapeStyle?.family==='woodland')woodlandUnderstory(left,right,ground,camera,landscapeStyle.offset);
   for(const root of folioTrees){
     if(conquest&&cutGiantTrees.has(root.x))continue;
     const {x,y}=folioFoot(root.x,ground,camera);
