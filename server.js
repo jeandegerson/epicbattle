@@ -114,14 +114,72 @@ function watchArcherOrder(p,enemies){
   if(enemies.some(q=>Math.abs(q.x-p.x)<123&&Math.abs(q.y-p.y)<82))return;
   return {axis:Math.sign(post.x-p.x)*.86,pass:true};
  }
+ return occupyRangedPerch(p,post);
+}
+function occupyRangedPerch(p,post){
  const open=post.archers.findIndex(a=>a.dead);
  const pos=open>=0?post.archers[open]:{x:post.x,perch:132};
  const a={id:p.id,team:p.team,x:pos.x,perch:pos.perch,offset:46,recruited:true,unit:p.unit,
-  face:dir,hp:p.hp,honor:p.honor,nextShot:Math.max(battleTick+46,p.crossbowReloadUntil||0),shot:0};
+  face:p.team===0?1:-1,hp:p.hp,honor:p.honor,nextShot:Math.max(battleTick+46,p.crossbowReloadUntil||0),shot:0};
  if(open>=0)post.archers[open]=a;else post.archers.push(a);
- watchRecruits.set(p.id,{p,post,archer:a});players.delete(p);
+ watchRecruits.set(p.id,{p,post,archer:a,quietSince:null});players.delete(p);
  p.input={};p.vx=0;p.vy=0;p.knock=0;
  return {};
+}
+// Paid reinforcements share the watchtower roster lifecycle but do not
+// automatically abandon an attack just because a castle perch is empty.
+function castleRangedNeed(team,allies,enemies){
+ const castle=castles[team],dir=team===0?1:-1;
+ let nearest=Infinity,approaching=0,target=null;
+ for(const e of enemies){
+  const d=Math.abs(e.x-castle.door);
+  if(e.dead||e.unit==='horse'||d>810)continue;
+  if(d<nearest){nearest=d;target=e;}
+  if(d<510||dir*(e.vx||0)<-15)approaching++;
+ }
+ const emergency=nearest<225||(nearest<460&&approaching>=3);
+ const underPressure=emergency||nearest<405||approaching>=2;
+ const alive=castle.towers.reduce((n,t)=>n+t.archers.filter(a=>!a.dead).length,0);
+ const support=allies.filter(a=>!a.dead&&(a.unit==='archer'||a.unit==='crossbowman')&&dir*(a.x-castle.door)>285).length;
+ const attack=allies.some(a=>!a.dead&&dir*(a.x-castle.door)>575);
+ const desired=!underPressure?0:emergency?6:attack&&support===0?0:4;
+ return {castle,nearest,target,desired,alive};
+}
+function castleArcherOrder(p,enemies,need){
+ if(!need||need.alive>=need.desired||p.dead||p.down||p.burn||p.grabbedBy||p.hurled||p.wizardCaught||
+    p.moraleRetreat||p.attack||p.charging||!p.grounded||(p.castlePerchRestUntil||0)>battleTick||
+    (p.unit!=='archer'&&p.unit!=='crossbowman')||Math.abs(p.x-need.castle.door)>270)return;
+ let post=null,score=Infinity;
+ for(const t of need.castle.towers){
+  if(!t.archers.some(a=>a.dead))continue;
+  const cost=Math.abs(t.x-p.x)+Math.abs(t.x-need.target.x)*.46;
+  if(cost<score){score=cost;post=t;}
+ }
+ if(!post)return;
+ const distance=Math.abs(post.x-p.x);
+ if(distance>17){
+  const axis=Math.sign(post.x-p.x);
+  if(enemies.some(q=>!q.dead&&(q.x-p.x)*axis>=0&&(post.x-q.x)*axis>=0&&
+     Math.abs(q.x-p.x)<100&&Math.abs(q.y-p.y)<82))return;
+  return {axis:axis*.86,pass:true};
+ }
+ const order=occupyRangedPerch(p,post);need.alive++;
+ return order;
+}
+function releaseCastleReserves(needs){
+ for(const [id,entry] of watchRecruits){
+  const {p,post,archer}=entry;
+  if(!post.castlePerches)continue;
+  if(needs[p.team].nearest<810){entry.quietSince=null;continue;}
+  entry.quietSince??=battleTick;
+  if(battleTick-entry.quietSince<300)continue;
+  watchRecruits.delete(id);archer.dead=true;archer.shot=0;
+  const dir=p.team===0?1:-1;
+  p.x=post.x+dir*24;p.y=floorAt(p.x);p.grounded=true;p.face=dir;
+  p.vx=0;p.vy=0;p.input={};p.castlePerchRestUntil=battleTick+240;
+  if(p.unit==='crossbowman')p.crossbowReloadUntil=Math.max(p.crossbowReloadUntil||0,archer.nextShot||0);
+  players.set(p,p);
+ }
 }
 function releaseWatchRecruits(post,attackingTeam){
  for(const a of post.archers){
@@ -141,6 +199,7 @@ function resetWatchRecruits(){
  for(const {p} of watchRecruits.values()){minds.delete(p.id);fightAid.delete(p);}
  watchRecruits.clear();
  for(const t of outposts)t.archers.splice(0,t.archers.length,...originalWatchArchers.get(t));
+ for(const c of castles)for(const t of c.towers)t.archers.splice(0,t.archers.length,...t.castlePerches);
 }
 function nearestEnemyWatch(p,towers){
  const dir=p.team===0?1:-1;
@@ -157,7 +216,13 @@ for(let t=0;t<castles.length;t++){
  c.towers=[-134,134].map((dx,i)=>{
   const x=c.door+dx,perch=i?209:225;
   const renderHeight=perch+93,renderWidth=Math.round((perch+57)*.57);
-  return {x,team:t,perch,renderHeight,renderWidth,archers:garrison(x,t,'castle-'+t+'-'+i,Math.round(renderHeight*.465),i*16,36)};
+  const id='castle-'+t+'-'+i, gallery=Math.round(renderHeight*.465);
+  const archers=garrison(x,t,id,gallery,i*16,36);
+  archers.push({x,team:t,id:id+'-center',perch:gallery+3,offset:17+i*16});
+  // Keep reset templates off the wire; the live slots are the existing archers array.
+  const tower={x,team:t,perch,renderHeight,renderWidth,archers};
+  Object.defineProperty(tower,'castlePerches',{value:archers.slice()});
+  return tower;
  });
 }
 function watchHit(tower,damage,attackingTeam){
@@ -1469,6 +1534,8 @@ function tickBots(){
   return;
  }
  const field=[contenders.filter(p=>p.team===0&&!p.dead),contenders.filter(p=>p.team===1&&!p.dead)];
+ const castleNeeds=commanders.size===2&&victory===null?[0,1].map(t=>castleRangedNeed(t,field[t],field[1-t])):[];
+ if(castleNeeds.length&&watchRecruits.size)releaseCastleReserves(castleNeeds);
  const hostileShots=[arrows.filter(a=>a.team===1),arrows.filter(a=>a.team===0)];
  const solo=contenders.filter(p=>p.team===undefined),soloShots=arrows.filter(a=>a.team===undefined);
  if(commanders.size===2&&battleTick>=nextSquadTick){
@@ -1483,7 +1550,7 @@ function tickBots(){
    p.input=reaction||decide(p,solo,soloShots,mind,dt,floorAt,W);
   }
   else p.input=p.unit==='dragon'||p.unit==='giant'||p.unit==='wizard'||p.grabbedBy||p.hurled||p.wizardCaught?{}:
-   watchArcherOrder(p,field[1-p.team])??armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
+   castleArcherOrder(p,field[1-p.team],castleNeeds[p.team])??watchArcherOrder(p,field[1-p.team])??armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
  }
 }
 resetGiantProps();
