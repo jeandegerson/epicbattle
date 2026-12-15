@@ -1,0 +1,56 @@
+diff --git a/pages-battle-worker.js b/pages-battle-worker.js
+index 10ab607..f9986dc 100644
+--- a/pages-battle-worker.js
++++ b/pages-battle-worker.js
+@@ -509,7 +509,7 @@ self.onmessage=({data:m})=>{
+  if(m.type==='close'){p?.close();return}
+  if(m.type==='input'&&typeof m.data==='string'&&m.data.length<=2048)p?.events.get('message')?.(m.data);
+ };
+-const {counterRecruit,commandPlan}=(()=>{const module={exports:{}};
++const {cavalryScreenRecruit,counterRecruit,commandPlan}=(()=>{const module={exports:{}};
+ 'use strict';
+ 
+ // Army-level decisions for the computer commander only. No economy, damage,
+@@ -522,6 +522,23 @@ const weight=p=>Math.min(1.2,Math.max(.24,p.hp/(p.unit==='giant'?320:p.unit==='d
+ const total=units=>units.reduce((v,p)=>v+weight(p),0);
+ const aim=(plan,p,order)=>plan.orders.set(p.id,{...plan.orders.get(p.id),...order});
+ 
++// Prepare one flank screen against a visible, committed horse before the
++// nearby bow count can hide it. An unmounted soldier is not a charge.
++function cavalryScreenRecruit(own,enemies,home,gold,costs){
++ const dir=home.door<2400?1:-1,depth=p=>dir*(p.x-home.door);
++ const line=own.filter(p=>ready(p)&&foot(p)&&!p.mounted);
++ const front=line.reduce((x,p)=>Math.max(x,depth(p)),0);
++ const riders=enemies.filter(p=>ready(p)&&p.mounted&&
++  (depth(p)<1050&&depth(p)>-320||
++   depth(p)<=Math.max(1500,front+1550)&&dir*(p.vx||0)<-75));
++ if(!riders.length)return undefined;
++ const lead=riders.reduce((a,p)=>Math.min(a,depth(p)),Infinity);
++ const spears=line.filter(p=>p.role==='spearman'&&p.hp>=28&&depth(p)<lead+100&&depth(p)>lead-1100);
++ if(spears.length>=Math.min(3,riders.length+1))return undefined;
++ if(gold>=costs.spearman)return 'spearman';
++ return null; // keep the small remainder for a spear, not another bow
++}
++
+ function counterRecruit(own,enemies,home,gold,costs){
+  const dir=home.door<2400?1:-1;
+  const live=own.filter(ready),foes=enemies.filter(ready);
+@@ -598,7 +615,7 @@ function commandPlan(plan,team,allies,enemies,castles,towers,tick,previous){
+  plan.command=command;
+  return plan;
+ }
+-module.exports={counterRecruit,commandPlan};
++module.exports={cavalryScreenRecruit,counterRecruit,commandPlan};
+ return module.exports;})();
+ const {clean:cleanDisplayName,rejected:blockedDisplayName}=require('./name-policy');
+ const {PROFILES,createMind,decide,incomingArrow,arrowGuardAim}=require('./bot-ai');
+@@ -658,7 +675,8 @@ const commanders=new Map();const cpuKey={};let victory=null;const castles=[{x:10
+ function conquestJoin(ws,p,m){const name=commanderName(m.name);if(!name||blockedDisplayName(name)){const error=name?'Choose a different commander name.':'Commander name required';ws.send(JSON.stringify({error}));ws.close(1008,error);return}if(commanders.size>=2||(m.mode==='conquest-cpu'&&commanders.size)){ws.send(JSON.stringify({error:'Conquest is full'}));ws.close();return}const team=commanders.size===0?0:1-[...commanders.values()][0].team;players.delete(ws);commanders.set(ws,{team,name,gold:240,order:'advance',next:0});if(m.mode==='conquest-cpu')commanders.set(cpuKey,{team:1,name:'Computer',gold:240,order:'advance',next:0,cpu:true,think:0});ws.send(JSON.stringify({conquest:true,team,cpu:commanders.has(cpuKey),recruits:{costs,cap:ARMY_CAP}}));}function recruit(c,role){if(victory!==null||commanders.size<2||!Object.hasOwn(costs,role)||c.gold<costs[role]||[...players.values()].filter(p=>p.team===c.team&&!p.dead).length>=ARMY_CAP)return;if((role==='dragon'||role==='giant'||role==='wizard')&&[...players.values()].some(p=>p.team===c.team&&p.unit===role&&!p.dead))return;c.gold-=costs[role];const banner=role==='knight'&&Math.random()<.10;const p={id:randomUUID(),name:banner?'Banner knight':role,role:banner?'standard':role==='cavalry'?'knight':role==='crossbowman'?'archer':role,unit:role,team:c.team,deployedAt:battleTick,bot:true,chosen:true,kills:0};spawn(p);if(role==='giant'){p.giantPhase='walk';p.giantAge=0}if(role==='dragon'){p.dragonMode='walk';p.dragonAge=0;p.dragonOpen=.23;}p.x=c.team===0?390:4410;p.y=floorAt(p.x);p.face=c.team===0?1:-1;if(role==='cavalry'){const horse={id:randomUUID(),team:c.team,x:p.x,y:p.y,vx:0,face:p.face,hp:160,rider:p.id};horses.push(horse);p.horse=horse;p.mounted=true}players.set(p,p);minds.set(p.id,createMind());}function cpuCommand(){const c=commanders.get(cpuKey);if(!c||victory!==null||battleTick<(c.think||0))return;const team=c.team;const own=[...players.values()].filter(p=>p.team===team&&!p.dead),enemy=[...players.values()].filter(p=>p.team===1-team&&!p.dead);c.think=battleTick+(own.length<3?15:28)+Math.floor(Math.random()*(own.length<3?9:29));c.enemyHistory??={};for(const role of Object.keys(costs))c.enemyHistory[role]=(c.enemyHistory[role]||0)*.85+enemy.filter(p=>p.unit===role).length*.15;
+ const heavy=enemy.filter(q=>q.mounted||q.unit==='giant'||q.role==='knight').length;
+ const crossbow=heavy>=3&&c.gold>=50&&!enemy.some(q=>q.mounted&&Math.abs(q.x-castles[team].door)<650)&&own.filter(q=>q.unit==='crossbowman').length<Math.ceil(heavy/3)&&own.some(q=>q.role==='knight'||q.role==='spearman');
+-const squad=squadPlans[team],role=crossbow?'crossbowman':counterRecruit(own,enemy,castles[team],c.gold,costs)??chooseRecruit(own,enemy,castles[team],c.gold,.63,battleTick,c.enemyHistory);
++const screen=cavalryScreenRecruit(own,enemy,castles[team],c.gold,costs);
++const squad=squadPlans[team],role=screen!==undefined?screen:crossbow?'crossbowman':counterRecruit(own,enemy,castles[team],c.gold,costs)??chooseRecruit(own,enemy,castles[team],c.gold,.63,battleTick,c.enemyHistory);
+ c.order=squad?.command?.mode==='hold'?'hold':squad?.stage||'press';if(role&&c.gold>=costs[role])recruit(c,role);
+ }function reward(team,amount){if(team===undefined)return;const c=[...commanders.values()].find(c=>c.team===team);if(c)c.gold+=amount}function gateLimit(p,x){if(p.team===undefined)return x;const c=castles[1-p.team];if(c.gate<=0)return x;return p.team===0?Math.min(x,c.door-18):Math.max(x,c.door+18)}
+ const OUTPOST_HP=560,OUTPOST_PRIZE=150;

@@ -1,0 +1,2470 @@
+{
+ "base": "8907eee5922ef80e932a9ef08259d673bb88f669",
+ "pairs": {
+  "before": [
+   {
+    "name": "bows",
+    "seed": 8701,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "bows",
+    "seed": 8701,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "bows",
+    "seed": 17402,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     0
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "bows",
+    "seed": 17402,
+    "side": 1,
+    "winner": "CPU",
+    "ticks": 2920,
+    "gate": [
+     360,
+     0
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "cavalry",
+    "seed": 8701,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 15,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "cavalry",
+    "seed": 8701,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 14,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "cavalry",
+    "seed": 17402,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 15,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "cavalry",
+    "seed": 17402,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 12,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "shieldLine",
+    "seed": 8701,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     60,
+     0
+    ]
+   },
+   {
+    "name": "shieldLine",
+    "seed": 8701,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     54,
+     0
+    ]
+   },
+   {
+    "name": "shieldLine",
+    "seed": 17402,
+    "side": 0,
+    "winner": "script",
+    "ticks": 3786,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     51,
+     0
+    ]
+   },
+   {
+    "name": "shieldLine",
+    "seed": 17402,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     57,
+     0
+    ]
+   },
+   {
+    "name": "mixed",
+    "seed": 8701,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 5,
+    "bolts": [
+     26,
+     0
+    ]
+   },
+   {
+    "name": "mixed",
+    "seed": 8701,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 6,
+    "bolts": [
+     20,
+     0
+    ]
+   },
+   {
+    "name": "mixed",
+    "seed": 17402,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 5,
+    "bolts": [
+     26,
+     0
+    ]
+   },
+   {
+    "name": "mixed",
+    "seed": 17402,
+    "side": 1,
+    "winner": "script",
+    "ticks": 2752,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 5,
+    "bolts": [
+     13,
+     0
+    ]
+   },
+   {
+    "name": "giant",
+    "seed": 8701,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "giant",
+    "seed": 8701,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "giant",
+    "seed": 17402,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "giant",
+    "seed": 17402,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "dragon",
+    "seed": 8701,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "dragon",
+    "seed": 8701,
+    "side": 1,
+    "winner": "CPU",
+    "ticks": 3013,
+    "gate": [
+     360,
+     0
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     1,
+     0
+    ]
+   },
+   {
+    "name": "dragon",
+    "seed": 17402,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     3,
+     0
+    ]
+   },
+   {
+    "name": "dragon",
+    "seed": 17402,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     10,
+     0
+    ]
+   },
+   {
+    "name": "wizard",
+    "seed": 8701,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     20,
+     0
+    ]
+   },
+   {
+    "name": "wizard",
+    "seed": 8701,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     20,
+     0
+    ]
+   },
+   {
+    "name": "wizard",
+    "seed": 17402,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     23,
+     0
+    ]
+   },
+   {
+    "name": "wizard",
+    "seed": 17402,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     28,
+     0
+    ]
+   },
+   {
+    "name": "pivot",
+    "seed": 8701,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 3,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot",
+    "seed": 8701,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 1,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot",
+    "seed": 17402,
+    "side": 0,
+    "winner": "script",
+    "ticks": 3660,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 2,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot",
+    "seed": 17402,
+    "side": 1,
+    "winner": "script",
+    "ticks": 3299,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 1,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70",
+    "seed": 8701,
+    "side": 0,
+    "winner": "script",
+    "ticks": 4987,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 1,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70",
+    "seed": 8701,
+    "side": 1,
+    "winner": "script",
+    "ticks": 3695,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 2,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70",
+    "seed": 17402,
+    "side": 0,
+    "winner": "script",
+    "ticks": 3981,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70",
+    "seed": 17402,
+    "side": 1,
+    "winner": "script",
+    "ticks": 3622,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "screenedCrossbows",
+    "seed": 8701,
+    "side": 0,
+    "winner": "script",
+    "ticks": 6843,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     4,
+     285
+    ]
+   },
+   {
+    "name": "screenedCrossbows",
+    "seed": 8701,
+    "side": 1,
+    "winner": "script",
+    "ticks": 7930,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     353
+    ]
+   },
+   {
+    "name": "screenedCrossbows",
+    "seed": 17402,
+    "side": 0,
+    "winner": "script",
+    "ticks": 7227,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     3,
+     310
+    ]
+   },
+   {
+    "name": "screenedCrossbows",
+    "seed": 17402,
+    "side": 1,
+    "winner": "CPU",
+    "ticks": 3038,
+    "gate": [
+     360,
+     0
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     3,
+     28
+    ]
+   },
+   {
+    "name": "pivot70-heldout",
+    "seed": 26103,
+    "side": 0,
+    "winner": "script",
+    "ticks": 5239,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 2,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70-heldout",
+    "seed": 26103,
+    "side": 1,
+    "winner": "script",
+    "ticks": 4612,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 2,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70-heldout",
+    "seed": 34804,
+    "side": 0,
+    "winner": "script",
+    "ticks": 4925,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 2,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70-heldout",
+    "seed": 34804,
+    "side": 1,
+    "winner": "script",
+    "ticks": 3818,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   }
+  ],
+  "wide": [
+   {
+    "name": "bows",
+    "seed": 8701,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "bows",
+    "seed": 8701,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "bows",
+    "seed": 17402,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     0
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "bows",
+    "seed": 17402,
+    "side": 1,
+    "winner": "CPU",
+    "ticks": 2920,
+    "gate": [
+     360,
+     0
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "cavalry",
+    "seed": 8701,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 15,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "cavalry",
+    "seed": 8701,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 14,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "cavalry",
+    "seed": 17402,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 15,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "cavalry",
+    "seed": 17402,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 15,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "shieldLine",
+    "seed": 8701,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     60,
+     0
+    ]
+   },
+   {
+    "name": "shieldLine",
+    "seed": 8701,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     54,
+     0
+    ]
+   },
+   {
+    "name": "shieldLine",
+    "seed": 17402,
+    "side": 0,
+    "winner": "script",
+    "ticks": 3786,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     51,
+     0
+    ]
+   },
+   {
+    "name": "shieldLine",
+    "seed": 17402,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     57,
+     0
+    ]
+   },
+   {
+    "name": "mixed",
+    "seed": 8701,
+    "side": 0,
+    "winner": "script",
+    "ticks": 3169,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 9,
+    "bolts": [
+     21,
+     0
+    ]
+   },
+   {
+    "name": "mixed",
+    "seed": 8701,
+    "side": 1,
+    "winner": "script",
+    "ticks": 2960,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 9,
+    "bolts": [
+     11,
+     0
+    ]
+   },
+   {
+    "name": "mixed",
+    "seed": 17402,
+    "side": 0,
+    "winner": "script",
+    "ticks": 2808,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 7,
+    "bolts": [
+     11,
+     0
+    ]
+   },
+   {
+    "name": "mixed",
+    "seed": 17402,
+    "side": 1,
+    "winner": "script",
+    "ticks": 3075,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 7,
+    "bolts": [
+     20,
+     0
+    ]
+   },
+   {
+    "name": "giant",
+    "seed": 8701,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "giant",
+    "seed": 8701,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "giant",
+    "seed": 17402,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "giant",
+    "seed": 17402,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "dragon",
+    "seed": 8701,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "dragon",
+    "seed": 8701,
+    "side": 1,
+    "winner": "CPU",
+    "ticks": 3013,
+    "gate": [
+     360,
+     0
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     1,
+     0
+    ]
+   },
+   {
+    "name": "dragon",
+    "seed": 17402,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     3,
+     0
+    ]
+   },
+   {
+    "name": "dragon",
+    "seed": 17402,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     10,
+     0
+    ]
+   },
+   {
+    "name": "wizard",
+    "seed": 8701,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     20,
+     0
+    ]
+   },
+   {
+    "name": "wizard",
+    "seed": 8701,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     20,
+     0
+    ]
+   },
+   {
+    "name": "wizard",
+    "seed": 17402,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     23,
+     0
+    ]
+   },
+   {
+    "name": "wizard",
+    "seed": 17402,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     28,
+     0
+    ]
+   },
+   {
+    "name": "pivot",
+    "seed": 8701,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 4,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot",
+    "seed": 8701,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 5,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot",
+    "seed": 17402,
+    "side": 0,
+    "winner": "script",
+    "ticks": 3725,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 5,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot",
+    "seed": 17402,
+    "side": 1,
+    "winner": "script",
+    "ticks": 3227,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 4,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70",
+    "seed": 8701,
+    "side": 0,
+    "winner": "script",
+    "ticks": 4937,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 5,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70",
+    "seed": 8701,
+    "side": 1,
+    "winner": "script",
+    "ticks": 3613,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 5,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70",
+    "seed": 17402,
+    "side": 0,
+    "winner": "script",
+    "ticks": 3981,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 1,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70",
+    "seed": 17402,
+    "side": 1,
+    "winner": "script",
+    "ticks": 3680,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 3,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "screenedCrossbows",
+    "seed": 8701,
+    "side": 0,
+    "winner": "script",
+    "ticks": 6843,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     4,
+     285
+    ]
+   },
+   {
+    "name": "screenedCrossbows",
+    "seed": 8701,
+    "side": 1,
+    "winner": "script",
+    "ticks": 7930,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     353
+    ]
+   },
+   {
+    "name": "screenedCrossbows",
+    "seed": 17402,
+    "side": 0,
+    "winner": "script",
+    "ticks": 7227,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     3,
+     310
+    ]
+   },
+   {
+    "name": "screenedCrossbows",
+    "seed": 17402,
+    "side": 1,
+    "winner": "CPU",
+    "ticks": 3038,
+    "gate": [
+     360,
+     0
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     3,
+     28
+    ]
+   },
+   {
+    "name": "pivot70-heldout",
+    "seed": 26103,
+    "side": 0,
+    "winner": "script",
+    "ticks": 5174,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 6,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70-heldout",
+    "seed": 26103,
+    "side": 1,
+    "winner": "script",
+    "ticks": 4577,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 6,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70-heldout",
+    "seed": 34804,
+    "side": 0,
+    "winner": "script",
+    "ticks": 4985,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 6,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70-heldout",
+    "seed": 34804,
+    "side": 1,
+    "winner": "script",
+    "ticks": 3817,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 2,
+    "bolts": [
+     0,
+     0
+    ]
+   }
+  ],
+  "narrow": [
+   {
+    "name": "mixed",
+    "seed": 8701,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 5,
+    "bolts": [
+     26,
+     0
+    ]
+   },
+   {
+    "name": "mixed",
+    "seed": 8701,
+    "side": 1,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 6,
+    "bolts": [
+     20,
+     0
+    ]
+   },
+   {
+    "name": "mixed",
+    "seed": 17402,
+    "side": 0,
+    "winner": "timeout",
+    "ticks": 3900,
+    "gate": [
+     360,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 5,
+    "bolts": [
+     26,
+     0
+    ]
+   },
+   {
+    "name": "mixed",
+    "seed": 17402,
+    "side": 1,
+    "winner": "script",
+    "ticks": 2752,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 5,
+    "bolts": [
+     13,
+     0
+    ]
+   },
+   {
+    "name": "pivot70",
+    "seed": 8701,
+    "side": 0,
+    "winner": "script",
+    "ticks": 4866,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 2,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70",
+    "seed": 8701,
+    "side": 1,
+    "winner": "script",
+    "ticks": 3613,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 5,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70",
+    "seed": 17402,
+    "side": 0,
+    "winner": "script",
+    "ticks": 3981,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 1,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pivot70",
+    "seed": 17402,
+    "side": 1,
+    "winner": "script",
+    "ticks": 3680,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 3,
+    "bolts": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "screenedCrossbows",
+    "seed": 8701,
+    "side": 0,
+    "winner": "script",
+    "ticks": 6843,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     4,
+     285
+    ]
+   },
+   {
+    "name": "screenedCrossbows",
+    "seed": 8701,
+    "side": 1,
+    "winner": "script",
+    "ticks": 7930,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     0,
+     353
+    ]
+   },
+   {
+    "name": "screenedCrossbows",
+    "seed": 17402,
+    "side": 0,
+    "winner": "script",
+    "ticks": 7227,
+    "gate": [
+     0,
+     360
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     3,
+     310
+    ]
+   },
+   {
+    "name": "screenedCrossbows",
+    "seed": 17402,
+    "side": 1,
+    "winner": "CPU",
+    "ticks": 3038,
+    "gate": [
+     360,
+     0
+    ],
+    "violations": 0,
+    "cpuSpear": 0,
+    "bolts": [
+     3,
+     28
+    ]
+   }
+  ]
+ },
+ "traceSeed": 8701,
+ "traceSide": 1,
+ "traces": {
+  "before": [
+   {
+    "tick": 2111,
+    "event": "recruit",
+    "team": 0,
+    "role": "axeman",
+    "gold": 126
+   },
+   {
+    "tick": 2111,
+    "event": "recruit",
+    "team": 1,
+    "role": "knight",
+    "gold": 1
+   },
+   {
+    "tick": 2121,
+    "event": "recruit",
+    "team": 0,
+    "role": "spearman",
+    "gold": 97
+   },
+   {
+    "tick": 2131,
+    "event": "recruit",
+    "team": 0,
+    "role": "cavalry",
+    "gold": 8
+   },
+   {
+    "tick": 2160,
+    "event": "scan",
+    "cpuGold": 5,
+    "order": "rally",
+    "alliedSpears": [],
+    "alliedCover": [
+     [
+      "knight",
+      2925
+     ],
+     [
+      "knight",
+      2889
+     ],
+     [
+      "knight",
+      2968
+     ],
+     [
+      "knight",
+      4147
+     ]
+    ],
+    "enemyHorses": [
+     629
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2250,
+    "event": "scan",
+    "cpuGold": 14,
+    "order": "press",
+    "alliedSpears": [],
+    "alliedCover": [
+     [
+      "knight",
+      3572
+     ]
+    ],
+    "enemyHorses": [
+     1294
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2340,
+    "event": "scan",
+    "cpuGold": 23,
+    "order": "press",
+    "alliedSpears": [],
+    "alliedCover": [
+     [
+      "knight",
+      2978
+     ]
+    ],
+    "enemyHorses": [
+     1910
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2415,
+    "event": "recruit",
+    "team": 1,
+    "role": "spearman",
+    "gold": 1
+   },
+   {
+    "tick": 2430,
+    "event": "scan",
+    "cpuGold": 3,
+    "order": "press",
+    "alliedSpears": [
+     4334
+    ],
+    "alliedCover": [
+     [
+      "knight",
+      2959
+     ]
+    ],
+    "enemyHorses": [
+     2630
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2511,
+    "event": "recruit",
+    "team": 0,
+    "role": "axeman",
+    "gold": 1
+   },
+   {
+    "tick": 2520,
+    "event": "scan",
+    "cpuGold": 12,
+    "order": "press",
+    "alliedSpears": [
+     3760
+    ],
+    "alliedCover": [],
+    "enemyHorses": [
+     3616
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2610,
+    "event": "scan",
+    "cpuGold": 21,
+    "order": "press",
+    "alliedSpears": [
+     3768
+    ],
+    "alliedCover": [],
+    "enemyHorses": [
+     3621
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2665,
+    "event": "recruit",
+    "team": 1,
+    "role": "archer",
+    "gold": 1
+   },
+   {
+    "tick": 2700,
+    "event": "scan",
+    "cpuGold": 5,
+    "order": "press",
+    "alliedSpears": [],
+    "alliedCover": [
+     [
+      "archer",
+      4261
+     ]
+    ],
+    "enemyHorses": [
+     3605
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2790,
+    "event": "scan",
+    "cpuGold": 14,
+    "order": "press",
+    "alliedSpears": [],
+    "alliedCover": [
+     [
+      "archer",
+      4038
+     ]
+    ],
+    "enemyHorses": [
+     3599
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2801,
+    "event": "recruit",
+    "team": 0,
+    "role": "spearman",
+    "gold": 0
+   },
+   {
+    "tick": 2880,
+    "event": "scan",
+    "cpuGold": 23,
+    "order": "press",
+    "alliedSpears": [],
+    "alliedCover": [
+     [
+      "archer",
+      4038
+     ]
+    ],
+    "enemyHorses": [
+     3597
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2954,
+    "event": "recruit",
+    "team": 1,
+    "role": "spearman",
+    "gold": 0
+   },
+   {
+    "tick": 2961,
+    "event": "recruit",
+    "team": 0,
+    "role": "cavalry",
+    "gold": 76
+   },
+   {
+    "tick": 2970,
+    "event": "scan",
+    "cpuGold": 2,
+    "order": "press",
+    "alliedSpears": [
+     4328
+    ],
+    "alliedCover": [
+     [
+      "archer",
+      4038
+     ]
+    ],
+    "enemyHorses": [
+     3661,
+     419
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2971,
+    "event": "recruit",
+    "team": 0,
+    "role": "axeman",
+    "gold": 32
+   },
+   {
+    "tick": 2981,
+    "event": "recruit",
+    "team": 0,
+    "role": "spearman",
+    "gold": 3
+   }
+  ],
+  "wide": [
+   {
+    "tick": 2111,
+    "event": "recruit",
+    "team": 0,
+    "role": "axeman",
+    "gold": 126
+   },
+   {
+    "tick": 2111,
+    "event": "recruit",
+    "team": 1,
+    "role": "knight",
+    "gold": 1
+   },
+   {
+    "tick": 2121,
+    "event": "recruit",
+    "team": 0,
+    "role": "spearman",
+    "gold": 97
+   },
+   {
+    "tick": 2131,
+    "event": "recruit",
+    "team": 0,
+    "role": "cavalry",
+    "gold": 8
+   },
+   {
+    "tick": 2160,
+    "event": "scan",
+    "cpuGold": 5,
+    "order": "rally",
+    "alliedSpears": [],
+    "alliedCover": [
+     [
+      "knight",
+      2925
+     ],
+     [
+      "knight",
+      2889
+     ],
+     [
+      "knight",
+      2968
+     ],
+     [
+      "knight",
+      4147
+     ]
+    ],
+    "enemyHorses": [
+     629
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2250,
+    "event": "scan",
+    "cpuGold": 14,
+    "order": "press",
+    "alliedSpears": [],
+    "alliedCover": [
+     [
+      "knight",
+      3572
+     ]
+    ],
+    "enemyHorses": [
+     1294
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2340,
+    "event": "scan",
+    "cpuGold": 23,
+    "order": "press",
+    "alliedSpears": [],
+    "alliedCover": [
+     [
+      "knight",
+      2978
+     ]
+    ],
+    "enemyHorses": [
+     1910
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2415,
+    "event": "recruit",
+    "team": 1,
+    "role": "spearman",
+    "gold": 1
+   },
+   {
+    "tick": 2430,
+    "event": "scan",
+    "cpuGold": 3,
+    "order": "press",
+    "alliedSpears": [
+     4334
+    ],
+    "alliedCover": [
+     [
+      "knight",
+      2959
+     ]
+    ],
+    "enemyHorses": [
+     2630
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2511,
+    "event": "recruit",
+    "team": 0,
+    "role": "axeman",
+    "gold": 1
+   },
+   {
+    "tick": 2520,
+    "event": "scan",
+    "cpuGold": 12,
+    "order": "press",
+    "alliedSpears": [
+     3760
+    ],
+    "alliedCover": [],
+    "enemyHorses": [
+     3616
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2610,
+    "event": "scan",
+    "cpuGold": 21,
+    "order": "press",
+    "alliedSpears": [
+     3768
+    ],
+    "alliedCover": [],
+    "enemyHorses": [
+     3621
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2700,
+    "event": "scan",
+    "cpuGold": 30,
+    "order": "press",
+    "alliedSpears": [],
+    "alliedCover": [],
+    "enemyHorses": [
+     3605
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2706,
+    "event": "recruit",
+    "team": 1,
+    "role": "spearman",
+    "gold": 0
+   },
+   {
+    "tick": 2790,
+    "event": "scan",
+    "cpuGold": 9,
+    "order": "press",
+    "alliedSpears": [
+     4262
+    ],
+    "alliedCover": [],
+    "enemyHorses": [
+     3589
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2801,
+    "event": "recruit",
+    "team": 0,
+    "role": "spearman",
+    "gold": 0
+   },
+   {
+    "tick": 2880,
+    "event": "scan",
+    "cpuGold": 18,
+    "order": "press",
+    "alliedSpears": [
+     4158
+    ],
+    "alliedCover": [],
+    "enemyHorses": [
+     3599
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2951,
+    "event": "recruit",
+    "team": 0,
+    "role": "cavalry",
+    "gold": 75
+   },
+   {
+    "tick": 2961,
+    "event": "recruit",
+    "team": 0,
+    "role": "axeman",
+    "gold": 31
+   },
+   {
+    "tick": 2970,
+    "event": "scan",
+    "cpuGold": 27,
+    "order": "press",
+    "alliedSpears": [
+     3915
+    ],
+    "alliedCover": [],
+    "enemyHorses": [
+     3780,
+     502
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2971,
+    "event": "recruit",
+    "team": 0,
+    "role": "spearman",
+    "gold": 2
+   }
+  ],
+  "narrow": [
+   {
+    "tick": 2111,
+    "event": "recruit",
+    "team": 0,
+    "role": "axeman",
+    "gold": 126
+   },
+   {
+    "tick": 2111,
+    "event": "recruit",
+    "team": 1,
+    "role": "knight",
+    "gold": 1
+   },
+   {
+    "tick": 2121,
+    "event": "recruit",
+    "team": 0,
+    "role": "spearman",
+    "gold": 97
+   },
+   {
+    "tick": 2131,
+    "event": "recruit",
+    "team": 0,
+    "role": "cavalry",
+    "gold": 8
+   },
+   {
+    "tick": 2160,
+    "event": "scan",
+    "cpuGold": 5,
+    "order": "rally",
+    "alliedSpears": [],
+    "alliedCover": [
+     [
+      "knight",
+      2925
+     ],
+     [
+      "knight",
+      2889
+     ],
+     [
+      "knight",
+      2968
+     ],
+     [
+      "knight",
+      4147
+     ]
+    ],
+    "enemyHorses": [
+     629
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2250,
+    "event": "scan",
+    "cpuGold": 14,
+    "order": "press",
+    "alliedSpears": [],
+    "alliedCover": [
+     [
+      "knight",
+      3572
+     ]
+    ],
+    "enemyHorses": [
+     1294
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2340,
+    "event": "scan",
+    "cpuGold": 23,
+    "order": "press",
+    "alliedSpears": [],
+    "alliedCover": [
+     [
+      "knight",
+      2978
+     ]
+    ],
+    "enemyHorses": [
+     1910
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2415,
+    "event": "recruit",
+    "team": 1,
+    "role": "spearman",
+    "gold": 1
+   },
+   {
+    "tick": 2430,
+    "event": "scan",
+    "cpuGold": 3,
+    "order": "press",
+    "alliedSpears": [
+     4334
+    ],
+    "alliedCover": [
+     [
+      "knight",
+      2959
+     ]
+    ],
+    "enemyHorses": [
+     2630
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2511,
+    "event": "recruit",
+    "team": 0,
+    "role": "axeman",
+    "gold": 1
+   },
+   {
+    "tick": 2520,
+    "event": "scan",
+    "cpuGold": 12,
+    "order": "press",
+    "alliedSpears": [
+     3760
+    ],
+    "alliedCover": [],
+    "enemyHorses": [
+     3616
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2610,
+    "event": "scan",
+    "cpuGold": 21,
+    "order": "press",
+    "alliedSpears": [
+     3768
+    ],
+    "alliedCover": [],
+    "enemyHorses": [
+     3621
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2700,
+    "event": "scan",
+    "cpuGold": 30,
+    "order": "press",
+    "alliedSpears": [],
+    "alliedCover": [],
+    "enemyHorses": [
+     3605
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2706,
+    "event": "recruit",
+    "team": 1,
+    "role": "spearman",
+    "gold": 0
+   },
+   {
+    "tick": 2790,
+    "event": "scan",
+    "cpuGold": 9,
+    "order": "press",
+    "alliedSpears": [
+     4262
+    ],
+    "alliedCover": [],
+    "enemyHorses": [
+     3589
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2801,
+    "event": "recruit",
+    "team": 0,
+    "role": "spearman",
+    "gold": 0
+   },
+   {
+    "tick": 2880,
+    "event": "scan",
+    "cpuGold": 18,
+    "order": "press",
+    "alliedSpears": [
+     4158
+    ],
+    "alliedCover": [],
+    "enemyHorses": [
+     3599
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2951,
+    "event": "recruit",
+    "team": 0,
+    "role": "cavalry",
+    "gold": 75
+   },
+   {
+    "tick": 2961,
+    "event": "recruit",
+    "team": 0,
+    "role": "axeman",
+    "gold": 31
+   },
+   {
+    "tick": 2970,
+    "event": "scan",
+    "cpuGold": 27,
+    "order": "press",
+    "alliedSpears": [
+     3915
+    ],
+    "alliedCover": [],
+    "enemyHorses": [
+     3780,
+     502
+    ],
+    "enemyBows": 10
+   },
+   {
+    "tick": 2971,
+    "event": "recruit",
+    "team": 0,
+    "role": "spearman",
+    "gold": 2
+   }
+  ]
+ }
+}

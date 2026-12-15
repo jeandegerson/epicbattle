@@ -57,3 +57,8 @@ test('current baseline covers crossbows and both full-length fixtures',()=>{
   assert.equal(r?.maxTicks,['pivot70','screenedCrossbows'].includes(name)?9300:3900);
  }
 });
+test('crossbows generate bolt counts rather than ordinary bow releases',()=>{
+ const r=scenario(source,'screenedCrossbows',8701,0,1500).result;
+ assert.ok(r.recruited[1].crossbowman>0&&r.bolts[1]>0);
+ assert.equal(r.shots[1],0);
+});

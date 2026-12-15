@@ -70,9 +70,9 @@ function scenario(source,name,seed,cpuSide,maxTicks=3900,{trace=false}={}){
    own[p.id]??=label(p);
    if(p.team===undefined||p.dead)continue;
    // Archer attack starts measure released arrows from fighters, not tower shots.
-   if(p.role==='archer'&&p.attack>0&&!(previousAttack.get(p.id)>0))shots[p.team]++;
+   if(p.role==='archer'&&p.unit!=='crossbowman'&&p.attack>0&&!(previousAttack.get(p.id)>0))shots[p.team]++;
    previousAttack.set(p.id,p.attack);
-   if(p.role==='crossbowman'){
+   if(p.unit==='crossbowman'){
     const reload=p.crossbowReloadUntil||0;
     if(reload>a.tick&&reload!==(previousReload.get(p.id)||0))bolts[p.team]++;
     previousReload.set(p.id,reload);
@@ -82,8 +82,10 @@ function scenario(source,name,seed,cpuSide,maxTicks=3900,{trace=false}={}){
   for(const p of active.flat())if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.hp))violations++;
   if(trace&&a.tick%30===0)timeline.push({tick:a.tick,event:'scan',cpuGold:Math.floor(cpu.gold),order:cpu.order,
    alliedSpears:active[cpuSide].filter(p=>p.unit==='spearman').map(p=>Math.round(p.x)),
+   alliedCover:active[cpuSide].filter(p=>['knight','axeman','archer','crossbowman'].includes(p.unit)&&!p.moraleRetreat&&!p.down)
+    .map(p=>[label(p),Math.round(p.x)]),
    enemyHorses:active[player].filter(p=>p.mounted).map(p=>Math.round(p.x)),
-   enemyBows:active[player].filter(p=>p.role==='archer'||p.role==='crossbowman').length});
+   enemyBows:active[player].filter(p=>p.role==='archer').length});
   if(a.tick%SAMPLE!==0)continue;
   peak=max(peak,active[0].length+active[1].length);
   for(const team of [0,1]){
@@ -105,7 +107,7 @@ function scenario(source,name,seed,cpuSide,maxTicks=3900,{trace=false}={}){
     if(still&&!working&&Math.abs(p.input?.axis||0)>.28&&p.stagger<.17)stats.blocked++;
     if(ready.some(q=>q!==p&&label(q)===r&&!!q.mounted===!!p.mounted&&Math.abs(q.x-p.x)<8&&Math.abs(q.y-p.y)<8))stats.overlap++;
     if(p.moraleRetreat)stats.retreat++;
-    const safeWindow=p.role==='archer'&&p.moraleRetreat&&foes.some(q=>{
+    const safeWindow=p.role==='archer'&&p.unit!=='crossbowman'&&p.moraleRetreat&&foes.some(q=>{
      const delta=q.x-p.x,d=Math.abs(delta);
      return d>=170&&d<=365&&(q.attack||q.charging)&&a.outposts.some(w=>w.team===team&&w.hp&&
       Math.abs(w.x-q.x)<100&&(w.x-p.x)*delta>0);
