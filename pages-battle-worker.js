@@ -768,7 +768,7 @@ function watchRangedNeed(post,enemies){
  const threatened=urgent||incoming>=2||(hitRecently&&nearest<=365);
  return {nearest,urgent,threatened};
 }
-function watchArcherOrder(p,allies,enemies,needs){
+function watchArcherOrder(p,allies,enemies,needs,preview=false){
  if(!needs||(p.unit!=='archer'&&p.unit!=='crossbowman')||p.dead||p.down||p.burn||p.grabbedBy||p.hurled||p.wizardCaught||
     p.moraleRetreat||p.attack||p.charging||!p.grounded||(p.watchPerchRestUntil||0)>battleTick)return;
  const dir=p.team===0?1:-1;
@@ -792,9 +792,10 @@ function watchArcherOrder(p,allies,enemies,needs){
   const axis=Math.sign(post.x-p.x);
   if(enemies.some(q=>!q.dead&&(q.x-p.x)*axis>=0&&(post.x-q.x)*axis>=0&&
     Math.abs(q.x-p.x)<123&&Math.abs(q.y-p.y)<82))return;
-  return {axis:axis*.86,pass:true};
+  const order={axis:axis*.86,pass:true};
+  return preview?{post,distance:nearest,urgent:needs.get(post).urgent,order}:order;
  }
- return occupyRangedPerch(p,post);
+ return preview?{post,distance:nearest,urgent:needs.get(post).urgent}:occupyRangedPerch(p,post);
 }
 function occupyRangedPerch(p,post){
  const open=post.archers.findIndex(a=>a.dead);
@@ -825,7 +826,7 @@ function castleRangedNeed(team,allies,enemies){
  const desired=!underPressure?0:emergency?6:attack&&support===0?0:4;
  return {castle,nearest,target,desired,alive};
 }
-function castleArcherOrder(p,enemies,need){
+function castleArcherOrder(p,enemies,need,preview=false){
  if(!need||need.alive>=need.desired||p.dead||p.down||p.burn||p.grabbedBy||p.hurled||p.wizardCaught||
     p.moraleRetreat||p.attack||p.charging||!p.grounded||(p.castlePerchRestUntil||0)>battleTick||
     (p.unit!=='archer'&&p.unit!=='crossbowman')||Math.abs(p.x-need.castle.door)>270)return;
@@ -841,8 +842,10 @@ function castleArcherOrder(p,enemies,need){
   const axis=Math.sign(post.x-p.x);
   if(enemies.some(q=>!q.dead&&(q.x-p.x)*axis>=0&&(post.x-q.x)*axis>=0&&
      Math.abs(q.x-p.x)<100&&Math.abs(q.y-p.y)<82))return;
-  return {axis:axis*.86,pass:true};
+  const order={axis:axis*.86,pass:true};
+  return preview?{post,distance,urgent:need.desired===6,need,order}:order;
  }
+ if(preview)return {post,distance,urgent:need.desired===6,need};
  const order=occupyRangedPerch(p,post);need.alive++;
  return order;
 }
@@ -1382,6 +1385,128 @@ function assessBattleIntent(p,allies,enemies,m,dir){
  m.intent={...options[0],until:battleTick+8, danger, support, scores:options.map(o=>({kind:o.kind,score:Math.round(o.score),target:o.target}))};
  return m.intent;
 }
+// Shared by field archers and crossbowmen on both teams. These are intent
+// choices, not overrides of weapon timing, projectile damage or objectives.
+function rangedSupportOrder(p,allies,enemies,shots,m,squad,castleNeed,watchNeeds){
+ if(!m||p.role!=='archer'||p.dead||p.down||p.wizardCaught||p.burn||p.moraleRetreat||
+    commanders.size!==2||victory!==null){if(m)m.rangedIntent=null;return;}
+ // Preserve the separately tuned anti-dragon bow routine in this pass.
+ if(p.unit!=='crossbowman'&&enemies.some(q=>q.unit==='dragon'&&!q.dead&&Math.abs(q.x-p.x)<550)){
+  m.rangedIntent=null;return;
+ }
+ const dir=p.team===0?1:-1,cross=p.unit==='crossbowman',range=cross?445:420;
+ const watch=typeof nextEnemyWatch==='function'?nextEnemyWatch(p.team):null;
+ const goal=castles[1-p.team],ready=q=>!q.dead&&!q.down&&!q.moraleRetreat&&
+  !q.wizardCaught&&!q.grabbedBy&&!q.hurled&&!q.burn&&Math.abs(q.y-p.y)<100;
+ const infantry=q=>q.role==='spearman'||q.role==='knight'&&!q.mounted||q.role==='axeman';
+ const local=enemies.filter(q=>!q.dead&&Math.abs(q.x-p.x)<=560&&
+  (!watch||!watchScreens(watch,q.x,dir)||Math.abs(q.x-p.x)<85));
+ let threat=null,dangerGap=Infinity;
+ for(const q of local){
+  if(Math.abs(q.y-p.y)>105)continue;
+  const dx=q.x-p.x,d=Math.abs(dx),closing=-(q.vx||0)*Math.sign(dx);
+  const projected=d-(q.mounted?Math.max(0,closing)*.42:Math.max(0,closing)*.18);
+  if(projected<dangerGap){threat=q;dangerGap=projected;}
+ }
+ const side=threat?(Math.sign(threat.x-p.x)||dir):dir;
+ const shields=allies.filter(q=>q!==p&&ready(q)&&infantry(q)&&Math.abs(q.x-p.x)<395);
+ const covered=!!threat&&shields.some(q=>side*(q.x-p.x)>20&&side*(threat.x-q.x)>12);
+ const shelter=shields.reduce((a,q)=>!a||Math.abs(q.x-p.x-dir*105)<Math.abs(a.x-p.x-dir*105)?q:a,null);
+ const endangered=!!threat&&(dangerGap<63||!covered&&dangerGap<(threat.mounted?173:threat.role==='archer'?82:127));
+ const prior=m.rangedIntent;
+ const candidates=[{kind:'advance',score:30,reason:'No better local action; follow the army objective'}];
+ const add=(kind,score,reason,more={})=>candidates.push({kind,score,reason,...more});
+ if(threat&&endangered)add('evade',105,'Immediate threat without a safe firing position',{side});
+ if(!endangered&&(shots.length||m.missileReaction)){
+  const reaction=reactToMissile(p,shots,m,threat);
+  if(reaction)add('missile',101,'An incoming projectile cannot be ignored',{reaction});
+ }
+
+ if(!endangered&&!p.attack&&(!p.charging||prior?.kind==='fire')&&p.st>=16&&
+    (!cross||!(p.crossbowReloadUntil>battleTick))){
+  const score=q=>{
+   const d=Math.abs(q.x-p.x);
+   if(q.inv||d<Math.max(55,covered?68:cross?145:115)||d>range||
+      Math.abs(q.y-p.y)>(q.unit==='dragon'?315:165))return -Infinity;
+   if(goal.gate>0&&(p.x-goal.door)*(q.x-goal.door)<0)return -Infinity;
+   const ahead=Math.sign(q.x-p.x);
+   if(p.charging&&p.face!==ahead)return -Infinity;
+   const certain=q.attack>0||q.charging;
+   return 68-d*.033+(q.mounted?12:0)+(q.unit==='giant'||q.unit==='dragon'?10:0)+
+     (certain?5:0)+(covered?12:0)+(prior?.target===q.id?10:0);
+  };
+  let best=null,bestScore=-Infinity;
+  for(const q of local){const v=score(q);if(v>bestScore){best=q;bestScore=v;}}
+  if(best){
+   const angle=rangedShotAngle(p,best,cross);
+   if(angle!==null)add('fire',bestScore,'Clear shot from the current firing position',{target:best.id,angle,side:Math.sign(best.x-p.x)});
+  }
+ }
+ if(!p.attack&&!p.charging&&shelter&&squad?.stage!=='occupy'){
+  const target=shelter.x-dir*(cross?112:108),diff=dir*(target-p.x);
+  if(local.length&&(diff<-32||diff>142)){
+   add('screen',diff<0?covered?55:83:48,diff<0?'Fall into cover behind the screen':'Close the gap to the screen',{x:target});
+  }else if(!local.length&&diff<-48&&dir*(shelter.vx||0)>10){
+   add('screen',52,'Match the advancing screen rather than overtake it',{x:target});
+  }
+ }
+ if(!p.charging&&!p.attack){
+  const castle=castleArcherOrder(p,enemies,castleNeed,true);
+  const watchDuty=endangered?null:watchArcherOrder(p,allies,enemies,watchNeeds,true);
+  for(const proposal of [castle,watchDuty])if(proposal){
+   // An adjacent stair is cover, not a long retreat route. Never send
+   // an exposed fighter across an enemy to reach it.
+   const adjacentCover=proposal===castle&&proposal.urgent&&proposal.distance<=72&&threat&&
+    Math.abs(threat.x-p.x)>38&&Math.abs(proposal.post.x-threat.x)>=32;
+   if(endangered&&!adjacentCover)continue;
+   const score=adjacentCover&&endangered?116:
+    (proposal.urgent?82:54)-Math.min(24,proposal.distance*.065)-(covered?10:0);
+   add('perch',score,proposal.urgent?'Reinforce a tower in immediate danger':'Reinforce a watch with credible approaching pressure',{tower:proposal.post.x,proposal});
+  }
+ }
+ let winner=candidates[0],best=-Infinity;
+ for(const c of candidates){
+  const same=prior?.kind===c.kind&&prior?.target===c.target&&prior?.tower===c.tower;
+  const score=c.score+(same&&battleTick<prior.until?7:0);
+  if(score>best){winner=c;best=score;}
+ }
+ const same=prior?.kind===winner.kind&&prior?.target===winner.target&&prior?.tower===winner.tower;
+ m.rangedIntent={kind:winner.kind,target:winner.target,tower:winner.tower,
+  reason:winner.reason,until:same?prior.until:battleTick+9};
+ if(winner.kind!=='fire'&&prior?.kind==='fire'&&p.charging){p.charging=false;p.charge=0;}
+ if(winner.kind==='missile')return winner.reaction;
+ if(winner.kind==='evade')return {axis:-winner.side*.8,lookDir:winner.side,aimY:-.55,pass:true};
+ if(winner.kind==='screen')return {axis:archerMarchAxis(p,m,winner.x,.65),lookDir:side,pass:true};
+ if(winner.kind==='fire'){
+  if(!p.charging&&p.face!==winner.side)return {axis:0,lookDir:winner.side};
+  return {axis:0,lookDir:winner.side,aimX:Math.cos(winner.angle),aimY:Math.sin(winner.angle),
+   hit:!p.charging||p.charge<(cross?.45:.7)};
+ }
+ if(winner.kind==='perch'){
+  const {proposal:q}=winner;
+  if(q.order)return q.order;
+  const order=occupyRangedPerch(p,q.post);
+  if(q.need)q.need.alive++;
+  return order;
+ }
+}
+function rangedShotAngle(p,q,cross){
+ const dx=q.x-p.x,side=Math.sign(dx),v=cross?1050:1030;
+ if(!side)return null;
+ let t=Math.abs(dx)/v,angle=0;
+ for(let i=0;i<3;i++){
+  const x=dx+(q.vx||0)*t,y=q.y-p.y+(q.vy||0)*t+190*t*t;
+  if(x*side<36)return null;
+  angle=Math.atan2(y,Math.abs(x));
+  t=Math.max(.035,(Math.abs(x)-23)/(Math.max(.35,Math.cos(angle))*v));
+ }
+ for(const ratio of [.25,.5,.75]){
+  const d=ratio*t,x=p.x+side*Math.cos(angle)*(24+v*d);
+  if(p.y+45+Math.sin(angle)*v*d-190*d*d<floorAt(x)+8)return null;
+ }
+ return angle;
+}
+
 function armyDecision(p,allies,enemies,shots,m,squad){
  if(p.dead||!m||commanders.size<2||victory!==null)return {};
  if((p.role==='axeman'||p.role==='spearman')&&tryAxeParry(p,shots,enemies))return {};
@@ -2479,7 +2604,7 @@ function tickBots(){
    p.input=reaction||decide(p,solo,soloShots,mind,dt,floorAt,W);
   }
   else p.input=p.unit==='dragon'||p.unit==='giant'||p.unit==='wizard'||p.grabbedBy||p.hurled||p.wizardCaught?{}:
-   castleArcherOrder(p,field[1-p.team],castleNeeds[p.team])??watchArcherOrder(p,field[p.team],field[1-p.team],watchNeeds)??armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
+   rangedSupportOrder(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team],castleNeeds[p.team],watchNeeds)??armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
  }
 }
 resetGiantProps();
