@@ -17,3 +17,20 @@ In the river red-side replay, both builds braced their first rank for the first 
 Experiment: a second spear rank reads an incoming rider reaching the front rank's local warning range. A soldier may drop an early wind-up but does not erase an active strike; stamina and bracing damage are unchanged. Six targeted tests cover warning, disengaging horse, stamina/grounding, and attack commitment on both sides. Full suite 281 passed with the same seven outstanding live assertions.
 
 Four free-running cavalry cases at 180 seconds: live had one CPU win, three unfinished; the previous ranged pilot had one CPU win, one unfinished and two CPU losses; adding the rear-rank cue yielded one CPU win, two unfinished and one loss. River red improved from a loss at 119s to unfinished, but its own gate was breached at 131s; river blue lost at 96s. Isolated rear-rank cue, earlier linked-front cue, and priority targeting of the incoming horse also failed to clear both river sides. Do not publish any of these variants yet. Test a temporary handoff to the grounded rear rank when the front is knocked out of position; let hurt spears rally behind their line rather than pursue. Preserve single-unit combat, costs, damage and fair mirrored rules.
+
+## Rear-rank handoff follow-up
+
+Implemented on this experiment branch only. One fit, grounded reserve takes the gap after a nearby spear is knocked down. It braces in place if the rider is already close, and can finish a brief commitment without switching every tick. It does not spend automatic stamina, change damage, interrupt a committed attack, or force an exhausted reserve into the gap. No tower, economy, renderer, or Arena changes.
+
+The real Worker tick and both mirrored role fixtures passed (42 focused tests, 290 full-suite passes and the same 7 existing failures). With purchases fixed in the red river reproduction, sampled handoffs include a covering step at tick 555 and a brace at tick 558. At 21 s the handoff kept three spearmen alive versus two for the preceding candidate; by 36 s it had none, versus one for the preceding candidate and two on live. This is a short-lived relief, not a stable formation.
+
+Free-running release check (three-minute horizon):
+
+| Map fixtures, both seats | Live: wins/losses/unfinished | Handoff: wins/losses/unfinished |
+| --- | --- | --- |
+| River + woodland (2 seeds) | 1 / 0 / 3 | 2 / 2 / 0 |
+| Grassland + uplands (2 held-out seeds) | 1 / 2 / 1 | 0 / 3 / 1 |
+
+The two river games are still losses on the combined candidate. Bracing without stepping did not fix them. Adding the handoff by itself to the live Worker removed one river loss but created another; we are not using the isolated experiment as an automatic release shortcut.
+
+Next: test a shared regroup order for the spears and their ranged cover after a hard impact, with enough space for the wounded rank to fall behind. Reuse this fixed-recruit replay; measure surviving spears and continued coverage at 21, 30, and 36 s, then rerun all four cavalry maps and the bow-stall gate. Keep live v0.3.74 in place until a stronger result.
