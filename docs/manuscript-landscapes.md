@@ -1,0 +1,65 @@
+# Manuscript landscapes: development checkpoint
+
+Development branch: `dev/manuscript-landscapes`. Production/rollback verified
+2026-12-15: GitHub Pages v0.3.61 at
+`5485066272dc818a9af2731880ebdd3787aab8bb`; public index, loader and
+Worker matched the branch. No production changes in this checkpoint.
+AI changes stay on `ai-development`; this pass changes no AI rules,
+terrain heights, combat constants or garrison placements.
+
+## First scene: the orchard, not yet a release
+
+- Two transparent cuts occupy the cultivated scene's existing growing
+  grounds: ordered groups of four, three and two on each side, with
+  open siege shelves and varying location, scale and foliage. Each
+  type has one small WebP; both load only when needed. The canvas
+  uses its existing stamp/background cache. No new per-frame filters.
+- The authoritative Worker supplies tree position, height and art variant.
+  Fixed spacing fits an entire group into its interval instead of moving
+  separate trees onto the same coordinate. Host and guest see the same
+  rooted, carried, airborne and fallen trees. The foreground no longer
+  invents a second set of trees from the seed; distant decorative trees
+  are disabled for Conquest. Arena remains unchanged.
+- Fig: Vienna, ÖNB Cod. Ser. n. 2644, f. 4v, late 14th century; original
+  scan from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tacuinum_vienna_sn2644_f004v_fichus.jpg)
+  with dating verified against the [manuscript catalogue](https://manuscripta.at/?ID=36297).
+- Pomegranate: Biblioteca Casanatense MS 4182, late 14th century;
+  [public-domain plate](https://commons.wikimedia.org/wiki/File:1-albero,_Taccuino_Sanitatis,_Casanatense_4182..jpg)
+  and [catalogue](https://animalsplants.unimi.it/data/1382-theatrum-sanitatis-rome-biblioteca-casanatense-ms-4182).
+  Both assets use source pixels only, with masking and intraplate leaf collage.
+  Rebuild with `python scripts/extract-orchard.py /path/to/source-scans` (Pillow
+  and NumPy; filename conventions inside the script).
+- Rejected: an East Wind hillside cut brought back the isolated wedge
+  effect. No new stones or that hillside were integrated. For the orchard
+  midground, evaluate a low painted field terrace and turn elements into a
+  continuous register before trying mountains. Bodley 264 IIIF manifest is
+  accessible; use only the fourteenth-century part, not fifteenth-century
+  additions. Dates/rights must be resolved at folio level before using any
+  new plate.
+
+## Checks
+
+- Seeds: 104 deterministic layouts checked for repeatability, playable
+  slopes, mirrored terrain, tower clearance, two castles, four watchtowers
+  and non-coincident tree roots.
+- Two Worker seats tested across an initial match and a reset. Crown
+  variant and facing agree from rooted art to landed object; no stale cut
+  roots after reset. The existing giant throw/reuse and ordered-siege
+  tests were exercised. Worker seat parity is not a public Supabase test.
+- Browser smoke: desktop Chromium and the iPhone 13 viewport profile in
+  Chromium, CPU Conquest with troops recruited. Device heat, actual
+  iOS/WebKit and Android hardware and real networking remain unverified.
+- The full baseline had 215 pass / 10 fail. The development suite has
+  219 pass / 9 fail: three new tests and a repaired outdoor test
+  fixture that had no landscape state. The nine remaining failures
+  reproduce on production. No new regression was detected by this suite.
+
+## Release gates still open
+
+Finish the orchard composition (the current midground is sparse). Build
+and compare the six distinct landscape families with several seeds and
+multiple camera positions. Capture terrain, castles and action under
+a representative combat load, and check two browser clients via the relay.
+Measure mobile rendering and network frame size against the current live
+revision. After the core is convincing, add seasons, weather, day parts,
+building variants, animation and ambient sound with the same source standard.

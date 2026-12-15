@@ -1,0 +1,107 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { runInNewContext } = require('node:vm');
+const worker = readFileSync(join(__dirname, '../pages-battle-worker.js'), 'utf8');
+const html = readFileSync(join(__dirname, '../index.html'), 'utf8');
+const plain = value => JSON.parse(JSON.stringify(value));
+
+function host() {
+ let tick, seed = 0, id = 0;
+ const frames = [];
+ const math = Object.create(Math);
+ math.random = () => seed / 2**32;
+ const self = { setInterval: f => { tick = f; }, postMessage: m => frames.push(m) };
+ const engine = runInNewContext(worker + `\n({
+   resetConquest,floorAt,giantProps,wireGiantProps,
+   setSeed: () => ({seed:terrainSeed,family:landscapeFamily,terrain,roots:landscapeTrees,castles,outposts})
+ })`,{ self, Math: math, crypto: { randomUUID: () => String(++id) } });
+ return { engine,
+  reset(s) { seed=s; engine.resetConquest(); return plain(engine.setSeed()); },
+  connect(s) {
+   for(const seat of ['local','guest']){
+    self.onmessage({ data:{type:'open',seat} });
+    self.onmessage({ data:{type:'input',seat,data: JSON.stringify({mode:'conquest',name:'Player '+seat})} });
+   }
+   this.reset(s);
+  },
+  packet() {
+   frames.length=0; tick();
+   return Object.fromEntries(frames.filter(m=>m.type==='frame').flatMap(m=>{
+    const decoded=JSON.parse(m.data);
+    return decoded.war ? [[m.seat, decoded]] : [];
+   }));
+  }
+ };
+}
+
+test('seeded Conquest preserves symmetric terrain, four watchtower shelves and two castles',()=>{
+ const {reset} = host();
+ const families = new Set();
+ for (let i=0; i<104; ++i){
+  const seed=Math.imul(i, 2654435761)>>>0;
+  const w=reset(seed);
+  families.add(w.family);
+  assert.deepEqual(reset(seed),w);
+  assert.equal(w.castles.length,2);
+  assert.equal(w.outposts.length,4);
+  for(let k=0;k<w.terrain.length-1;k++){
+   const [x,y]=w.terrain[k],[nx,ny]=w.terrain[k+1];
+   assert.deepEqual(w.terrain.at(-1-k),[4800-x,y]);
+   assert.ok(nx>x && Math.abs(ny-y)/(nx-x) <= .325);
+  }
+  assert.equal(new Set(w.roots.map(r=>r[0])).size,w.roots.length);
+  for(const [x] of w.roots){
+   assert.ok(w.outposts.every(t=>Math.abs(x-t.x)>=80));
+  }
+ }
+ assert.equal(families.size,5);
+});
+
+test('both seats receive identical roots and giant prop data through a rematch',()=>{
+ const h=host();
+ let orchardSeed;
+ for(let i=1;i<=100;i++){
+  const s=Math.imul(i,2654435761)>>>0;
+  if(h.reset(s).family==='orchard'){orchardSeed=s;break;}
+ }
+ assert.notEqual(orchardSeed,undefined);
+ h.connect(orchardSeed);
+ const {local,guest}=h.packet();
+ for(const key of ['terrainSeed','terrain','landscapeTrees','landscapeFamily']){
+  assert.deepEqual(local.war[key],guest.war[key]);
+ }
+ const rooted=h.engine.giantProps.filter(p=>p.kind==='tree');
+ assert.deepEqual(plain(rooted.map(p=>[p.root,p.h,p.oak])),local.war.landscapeTrees);
+ assert.deepEqual(new Set(local.war.landscapeTrees.map(r=>r[2])),new Set([2,3]));
+ for(const p of rooted) assert.equal(p.y,h.engine.floorAt(p.x));
+ const a=rooted[0];
+ Object.assign(a,{x:a.x+120,state:'fallen',land:1});
+ const fallen=h.packet();
+ assert.deepEqual(fallen.local.giantProps,fallen.guest.giantProps);
+ assert.deepEqual(fallen.local.giantProps.cut,[a.root]);
+ const t=fallen.local.giantProps.draw.find(row=>row[0]===a.id);
+ assert.equal(t[2],a.x);
+ assert.equal(t[5],a.oak);
+ h.reset(orchardSeed+178233);
+ const rematch=h.packet();
+ assert.notEqual(rematch.local.war.terrainSeed,local.war.terrainSeed);
+ assert.deepEqual(rematch.local.war.landscapeTrees,rematch.guest.war.landscapeTrees);
+ assert.equal(rematch.local.giantProps.cut.length,0);
+});
+
+test('rendering uses the authoritative atlas variant and matches a thrown tree',()=>{
+ const render=html.slice(html.indexOf('let landscapeSeed='),html.indexOf('const terrainSections'));
+ const view=runInNewContext(render+'\n({applyConquestLandscape, view:()=>({roots:folioTrees,terrain,artRevision})})',{
+  terrain:[],folioTrees:[],artRevision:0
+ });
+ const w={terrainSeed:33,terrain:[[0,58],[4800,58]],landscapeFamily:'orchard',landscapeTrees:[[800,91,3],[4000,91,3],[902,92,2]]};
+ view.applyConquestLandscape(w);
+ const initial=plain(view.view());
+ assert.deepEqual(initial.roots.map(({kind,flip})=>[kind,flip]),[['fig',false],['fig',true],['pomegranate',false]]);
+ view.applyConquestLandscape(w);
+ assert.deepEqual(plain(view.view()),initial);
+ assert.match(html,/folioStamp\(treeArt\[oak\]\|\|'tree',0,h\*\.53,h,id%2===0\)/);
+});

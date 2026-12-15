@@ -621,8 +621,23 @@ function randomizeConquestTerrain(){
  const left=[[0,58],[465,58]];const rear=65+Math.round(rand()*65),front=85+Math.round(rand()*90),center=45+Math.round(rand()*100);
  const anchors=[[700,58+Math.round(rand()*95)],[950,45+Math.round(rand()*80)],[1085,rear],[1225,rear],[1450,45+Math.round(rand()*110)],[1640,front],[1780,front],[1920,front],[2140,45+Math.round(rand()*105)],[2400,center]];
  for(const [x,y] of anchors){const [px,py]=left[left.length-1];left.push([x,Math.round(Math.max(py-(x-px)*.32,Math.min(py+(x-px)*.32,y)))]);}
- landscapeTrees=[];state=terrainSeed;landscapeFamily=['woodland','rocky uplands','open grassland','orchard','rolling valley'][Math.floor(rand()*5)];rand();rand();rand();
- for(const [lo,hi] of [[510,1000],[1300,1640],[2050,2350]]){const count=landscapeFamily==='woodland'?5:landscapeFamily==='orchard'?4:landscapeFamily==='open grassland'?1:2;const center=lo+(hi-lo)*(.35+rand()*.3);for(let i=0;i<count;i++){const x=Math.round(Math.max(lo,Math.min(hi,center+(i-(count-1)/2)*78)));const h=landscapeFamily==='orchard'?90:75+Math.round(rand()*45),oak=rand()<.5?1:0;landscapeTrees.push([x,h,oak],[W-x,h,oak]);}}
+ // The simulation owns foreground roots and the sprite variant carried by each prop.
+ // Fit a clump as a unit instead of clamping individual roots onto the same x.
+ const styles=['woodland','rocky uplands','open grassland','orchard','rolling valley'];
+ landscapeFamily=styles[Math.floor(rand()*styles.length)];
+ landscapeTrees=[];
+ for(const [zone,[lo,hi]] of [[510,1000],[1300,1640],[2050,2350]].entries()){
+  const orchard=landscapeFamily==='orchard';
+  const count=orchard?[4,3,2][zone]:landscapeFamily==='woodland'?5:landscapeFamily==='open grassland'?1:2;
+  const gap=orchard?98:Math.min(78,Math.floor((hi-lo-36)/Math.max(1,count-1)));
+  const available=hi-lo-(count-1)*gap;
+  const start=lo+Math.round(available*(.18+rand()*.64));
+  for(let i=0;i<count;i++){
+   const x=start+i*gap,h=orchard?84+Math.round(rand()*12)+(zone===0?6:0):75+Math.round(rand()*45);
+   const variant=orchard?2+(zone+i)%2:rand()<.5?1:0;
+   landscapeTrees.push([x,h,variant],[W-x,h,variant]);
+  }
+ }
  terrain.splice(0,terrain.length,...left,...left.slice(0,-1).reverse().map(([x,y])=>[W-x,y]));rebuildFloorIndex();
 }
 function floorAt(x){

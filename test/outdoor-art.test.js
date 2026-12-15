@@ -29,7 +29,7 @@ test('the outdoor renderer handles camera jumps, long sessions and phone aspect 
     assert.ok(args[6]>0&&args[7]>0);
     draws++;
    }},{get:(o,k)=>o[k]??(()=>{})});
- const env={g,folioStamp:()=>true,Image:class {naturalWidth=1024},document:{createElement:()=>({getContext:()=>g})},performance:{now:()=>0},folioHash:n=>(Math.sin(n)*.5+.5)};
+ const env={g,landscapeStyle:null,folioStamp:()=>true,Image:class {naturalWidth=1024},document:{createElement:()=>({getContext:()=>g})},performance:{now:()=>0},folioHash:n=>(Math.sin(n)*.5+.5)};
  const render=vm.runInNewContext(code+'\npaintedOutdoors',env);
  for(const [w,h] of [[672,1400],[1500,690],[1900,1300]]){
   for(const shift of [0,672,2400,4800])for(const time of [0,500000,6500000]){
