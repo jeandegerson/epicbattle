@@ -204,3 +204,41 @@ landscape families remain release gates.
   further rural monuments can be added when a distinct verified source
   can be cleanly cut. Production remains the rollback reference, not
   this prototype.
+
+## Invite and rendering validation
+
+- Used the ordinary browser invite UI in two independent contexts
+  (iPhone 13 and Pixel 7 profiles in headless Chromium). A disposable private
+  room went through the configured Supabase Broadcast service; the host and
+  guest reached opposite seats, agreed on seed, family, terrain, roots and
+  siege objects, and both saw a recruited knight and archer from opposite
+  armies. Received both complete updates and delta updates. The secure
+  test bridge used the environment's network proxy and system trust store
+  because headless Chromium's direct socket did not establish through
+  that proxy. This is not a relay substitute: both sockets subscribed to
+  the real service. The isolated local Broadcast fixture also passed
+  separately. No public queue, service settings or production files changed.
+- `bench/landscape-invite.cjs` is the repeatable UI check. Serve a checkout
+  with a local static file server and point the script to its URL. Optional
+  tooling: Playwright Core and a Chromium binary. `TEST_RELAY=local` uses
+  only an in-process Broadcast fixture. `TEST_RELAY=bridge` uses the real
+  project through the configured HTTPS proxy (requires ws and
+  https-proxy-agent, and a system-trusting Node runtime); it doesn't log
+  the invite or the game's client key.
+- Initial software-rendered browser measurements indicated extra panning
+  cost in grassland and village relative to production. This was a
+  workload screen, not an iOS/Android device benchmark. The next patch
+  precomposes the meadow's two texture registers once and skips legacy
+  paint loops that emitted no artwork in seeded Conquest. It does not
+  lower the resolution settings. The focused test verifies one ground
+  pass per draw and exactly two prepared textures.
+- In a second comparison on identical seeds against the unoptimized six-family
+  branch, meadow panning no longer showed the same slowdown in the test
+  browser at the same backing size. The village was still slow in that
+  browser despite fewer no-op draws. Diverse workloads and renderer
+  timings varied substantially, so no device-FPS or heat claim follows.
+  `bench/landscape-render.cjs` measures stationary and panning samples
+  against a second static checkout and records both backing size and
+  adaptive scale. Before production: profile village panning further,
+  validate on actual mobile hardware, and finish the per-family visual
+  polish. Keep the last verified live commit as the rollback.

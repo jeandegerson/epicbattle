@@ -215,3 +215,21 @@ test('small village cottages are lazy, discrete background cuts and culled offsc
  assert.equal(observable.size,4);
  assert.equal(images,1);
 });
+
+test('meadow precomposes each pigment register once rather than blending the screen every frame',()=>{
+ const code=html.slice(html.indexOf('let meadowGroundPattern,'),html.indexOf('function folioPanelPath('));
+ const counts={tile:0,pattern:0,paint:0,draw:0};
+ const ctx={canvas:null,globalAlpha:1,fillRect(){},drawImage(){counts.draw++;}};
+ const g={save(){},restore(){},translate(){},fillRect(){counts.paint++;},createPattern(){counts.pattern++;return {tag:counts.pattern};}};
+ const meadow={naturalWidth:600,naturalHeight:288};
+ const render=vm.runInNewContext(code+'\n({preparedMeadowPattern,folioGroundFill})',{
+   g,landscapeSprite:()=>meadow,folioArt:{sward:{naturalWidth:1272,naturalHeight:740}},
+   landscapeStyle:{family:'open grassland'},folioSward(){throw Error('unexpected ground fallback');},
+   document:{createElement(){counts.tile++;return {getContext:()=>ctx};}}
+ });
+ for(let i=0;i<40;i++){
+  assert.ok(render.preparedMeadowPattern(false));
+  render.folioGroundFill(750,1350,800,i*7);
+ }
+ assert.deepEqual(counts,{tile:2,pattern:2,paint:40,draw:8});
+});

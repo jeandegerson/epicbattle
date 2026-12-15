@@ -1318,21 +1318,35 @@ function folioPattern(kind){
   const pattern=g.createPattern(tile,'repeat');
   folioPatterns.set(kind,pattern||wash);return pattern||wash;
 }
-let meadowPattern;
-function openMeadowPigment(){
- const tex=landscapeSprite('meadow-pigment');
- if(!meadowPattern&&tex.naturalWidth)meadowPattern=g.createPattern(tex,'repeat');
- return meadowPattern;
+let meadowGroundPattern,meadowHorizonPattern;
+function preparedMeadowPattern(groundLayer){
+ const pigment=landscapeSprite('meadow-pigment'),sward=folioArt.sward;
+ if(!pigment.naturalWidth||groundLayer&&!sward.naturalWidth)return null;
+ const saved=groundLayer?meadowGroundPattern:meadowHorizonPattern;
+ if(saved)return saved;
+ // Bake the two original layers once, not as a full-frame blend on every
+ // camera movement. Fit an integral number of texture repeats to the ground.
+ const tile=document.createElement('canvas');
+ tile.width=groundLayer?sward.naturalWidth:pigment.naturalWidth;
+ tile.height=groundLayer?sward.naturalHeight:pigment.naturalHeight;
+ const q=tile.getContext('2d');
+ if(groundLayer){
+  q.drawImage(sward,0,0);q.globalAlpha=.34;
+  const cols=2,rows=3,w=tile.width/cols,h=tile.height/rows;
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++)q.drawImage(pigment,x*w,y*h,w,h);
+ }else{
+  q.fillStyle='#9da176';q.fillRect(0,0,tile.width,tile.height);q.globalAlpha=.20;
+  q.drawImage(pigment,0,0);
+ }
+ const pattern=g.createPattern(tile,'repeat');
+ if(groundLayer)meadowGroundPattern=pattern;else meadowHorizonPattern=pattern;
+ return pattern;
 }
 function folioGroundFill(w,h,ground,camera){
   // Shift the pigment with the roots, not with the viewport or camera zoom.
-  g.save();g.translate(-camera,ground);g.fillStyle=folioSward();
-  g.fillRect(camera-10,-h-25,w+20,h*2+50);
-  if(landscapeStyle?.family==='open grassland'){
-   const pigment=openMeadowPigment();
-   if(pigment){g.globalAlpha=.34;g.fillStyle=pigment;g.fillRect(camera-10,-h-25,w+20,h*2+50);}
-  }
-  g.restore();
+  const pattern=landscapeStyle?.family==='open grassland'?preparedMeadowPattern(true):null;
+  g.save();g.translate(-camera,ground);g.fillStyle=pattern||folioSward();
+  g.fillRect(camera-10,-h-25,w+20,h*2+50);g.restore();
 }
 function folioPanelPath(l,t,r,b){
   const k=Math.min(42,(b-t)*.2,(r-l)*.17);
@@ -1656,20 +1670,16 @@ function paintedOutdoors(left,top,right,base,ground,camera,now){
  // painted land fills extend the pieces down behind the playable surface.
 const openMeadow=landscapeStyle?.family==='open grassland';
  earth(farShift,14,openMeadow?7:22,423,'#b6b799','#879385');
- for(let i=Math.floor((left+farShift)/690)-2;i<Math.ceil((right+farShift)/690)+1;i++){
+ if(!landscapeStyle)for(let i=Math.floor((left+farShift)/690)-2;i<Math.ceil((right+farShift)/690)+1;i++){
     const z=folioHash(i+951+(landscapeStyle?.offset||0)),x=i*690-farShift-106+(z-.5)*137,y=horizon-107+z*46;
     const span=646+z*196;
     if(x+span<left||x>right)continue;
     g.save();g.globalAlpha=.46+z*.20;
-    if(!landscapeStyle)landscapeCut('ridge',x,y,span,154-z*31,z>.5);g.restore();
+    landscapeCut('ridge',x,y,span,154-z*31,z>.5);g.restore();
  }
- earth(nearShift,32,openMeadow?8:21,384,'#9da176','#798060');
- if(openMeadow){
-  const pigment=openMeadowPigment();
-  if(pigment){g.save();earth(nearShift,32,8,384,null,null);g.clip();
-   g.translate(-nearShift,horizon);g.globalAlpha=.20;g.fillStyle=pigment;
-   g.fillRect(left+nearShift,0,width,height);g.restore();}
- }
+ const meadowNear=openMeadow?preparedMeadowPattern(false):null;
+ if(meadowNear?.setTransform)meadowNear.setTransform(new DOMMatrix([1,0,0,1,-nearShift % 600,horizon % 288]));
+ earth(nearShift,32,openMeadow?8:21,384,meadowNear||'#9da176','#798060');
  if(landscapeStyle?.family==='rocky uplands')manuscriptUplands(left,right,horizon,camera,landscapeStyle.offset);
  if(landscapeStyle?.family==='village countryside')manuscriptVillages(left,right,horizon,camera,landscapeStyle.offset);
  if(landscapeStyle?.family==='river valley')riverValley(left,right,horizon,camera,landscapeStyle.offset);
@@ -1679,13 +1689,13 @@ const openMeadow=landscapeStyle?.family==='open grassland';
   orchardFields(left,right,horizon,camera,landscapeStyle.offset);
   g.restore();
  }
- for(let i=Math.floor((left+nearShift)/615)-2;i<Math.ceil((right+nearShift)/615)+1;i++){
+ if(!landscapeStyle)for(let i=Math.floor((left+nearShift)/615)-2;i<Math.ceil((right+nearShift)/615)+1;i++){
     const z=folioHash(i+1455+(landscapeStyle?.offset||0)),x=i*615-nearShift+z*93;
     const y=horizon+4+z*28;
     if(x+270<left||x>right)continue;
     g.save();g.globalAlpha=.74+z*.12;
-    if(!landscapeStyle)landscapeCut(z>.45?'bank':'slope',x+15,y,195+z*61,91+z*24,z>.65);
-    if(!landscapeStyle&&z>.3)folioStamp(z>.72?'tree':'oak',x+104,y+44+z*13,62+z*31,z<.5);
+    landscapeCut(z>.45?'bank':'slope',x+15,y,195+z*61,91+z*24,z>.65);
+    if(z>.3)folioStamp(z>.72?'tree':'oak',x+104,y+44+z*13,62+z*31,z<.5);
     g.restore();
  }
 
@@ -1713,13 +1723,13 @@ function folioField(w,h,ground,camera,now=performance.now(),base=h-30){
   groundPath();g.save();g.clip();
   folioGroundFill(w,h,ground,camera);
   if(landscapeStyle?.family!=='open grassland')paintTerrainSections(camera,w,h);
-  for(let j=Math.floor(camera/87)-1;j<(camera+w)/87+1;j++){
+  if(!landscapeStyle)for(let j=Math.floor(camera/87)-1;j<(camera+w)/87+1;j++){
     const z=folioHash(j+35),wx=j*87+z*62,x=wx-camera,y=ground-floorAt(wx);
     const [tufts]=terrainDetail(wx);
     for(let k=0;k<tufts;k++){
       const q=folioHash(j*19+k+81),xx=x+q*58,yy=y+30+k*27+q*17;
       if(yy>base+15)break;
-      if(!landscapeStyle)folioTuft(xx,yy,.62+q*.65,q);
+      folioTuft(xx,yy,.62+q*.65,q);
     }
   }
   for(let j=1;j<terrain.length;j++){
