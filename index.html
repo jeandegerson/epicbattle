@@ -1053,10 +1053,10 @@ function applyConquestLandscape(w){
  if(!Array.isArray(w.terrain)||w.terrainSeed===landscapeSeed)return;
  landscapeSeed=w.terrainSeed;terrain.splice(0,terrain.length,...w.terrain);
  let state=w.terrainSeed>>>0;const rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
- const families=['woodland','rocky uplands','open grassland','orchard','river valley'];
+ const families=['woodland','rocky uplands','open grassland','orchard','river valley','village countryside'];
  const hostFamily=w.landscapeFamily==='rolling valley'?'river valley':w.landscapeFamily;
  const family=hostFamily||families[Math.floor(rand()*families.length)];
- landscapeStyle={family,light:family==='orchard'||family==='river valley'||family==='rocky uplands'?0:Math.floor(rand()*4),offset:Math.floor(rand()*10000)};
+ landscapeStyle={family,light:family==='orchard'||family==='river valley'||family==='rocky uplands'||family==='village countryside'?0:Math.floor(rand()*4),offset:Math.floor(rand()*10000)};
  folioTrees=conquestTrees(Array.isArray(w.landscapeTrees)?w.landscapeTrees:legacyConquestTrees);
  artRevision++;
 }
@@ -1570,6 +1570,47 @@ function meadowPlants(left,right,ground,camera,offset){
   }
  }
 }
+// Settlements are visual landmarks, never towers or hit targets. Low
+// thatch and tiled roofs are gathered into uneven little lanes with
+// long open intervals at the two castle approaches.
+const villageAtlasCuts=[[2,2,215,192],[220,2,273,157],[2,200,226,178],[231,204,268,49]];
+const hamletPlans=[
+ [425,[[0,29,48,0],[55,18,55,1],[131,32,42,0],[182,21,46,2]]],
+ [1220,[[0,34,46,0],[53,22,63,2],[132,29,50,1]]],
+ [2090,[[0,18,53,1],[75,37,40,0],[136,24,64,2],[204,34,36,0]]]
+].map(([origin,plans])=>[origin,plans.sort((a,b)=>a[1]-b[1])]);
+let villageAtlas;
+function manuscriptVillages(left,right,horizon,camera,offset){
+ if(!villageAtlas){
+  villageAtlas=new Image();
+  villageAtlas.onload=()=>artRevision++;
+  villageAtlas.src='./art/landscapes/village-atlas.webp';
+ }
+ if(!villageAtlas.naturalWidth)return;
+ const shift=camera*.56,phase=offset%131-65;
+ for(const [i,[origin,plans]] of hamletPlans.entries()){
+  const start=origin-shift+phase;
+  if(start-25>right||start+305<left)continue;
+  const yardX=start-25,yardW=i===1?269:295;
+  if(yardX+yardW>left&&yardX<right){
+   g.save();g.globalAlpha=.73;
+   g.drawImage(villageAtlas,...villageAtlasCuts[3],yardX,horizon+53+(i%2)*8,yardW,53);
+   g.restore();
+  }
+  // Paint the row behind the road first; front houses partially cover it.
+  for(const [x,depth,height,id] of plans){
+   const tile=villageAtlasCuts[id],h=height+(offset+i*7)%7,w=h*tile[2]/tile[3];
+   const bx=start+x,foot=horizon+39+depth+(i%2)*8;
+   if(bx+w<left||bx>right)continue;
+   g.save();g.globalAlpha=depth>25?.96:.91;
+   if(id===0&&(offset+i)%2){
+    g.translate(bx+w,foot-h);g.scale(-1,1);
+    g.drawImage(villageAtlas,...tile,0,0,w,h);
+   }else g.drawImage(villageAtlas,...tile,bx,foot-h,w,h);
+   g.restore();
+  }
+ }
+}
 const folioSkyStart=performance.now();
 const cloudPlan=[
  {x:140,y:.18,w:390,h:65,speed:2.3,art:'cloud'},
@@ -1630,6 +1671,7 @@ const openMeadow=landscapeStyle?.family==='open grassland';
    g.fillRect(left+nearShift,0,width,height);g.restore();}
  }
  if(landscapeStyle?.family==='rocky uplands')manuscriptUplands(left,right,horizon,camera,landscapeStyle.offset);
+ if(landscapeStyle?.family==='village countryside')manuscriptVillages(left,right,horizon,camera,landscapeStyle.offset);
  if(landscapeStyle?.family==='river valley')riverValley(left,right,horizon,camera,landscapeStyle.offset);
  if(landscapeStyle?.family==='orchard'){
   g.save();

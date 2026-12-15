@@ -620,7 +620,7 @@ function randomizeConquestTerrain(){
  let state=terrainSeed;const rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
  const left=[[0,58],[465,58]];const rear=65+Math.round(rand()*65),front=85+Math.round(rand()*90),center=45+Math.round(rand()*100);
  let anchors=[[700,58+Math.round(rand()*95)],[950,45+Math.round(rand()*80)],[1085,rear],[1225,rear],[1450,45+Math.round(rand()*110)],[1640,front],[1780,front],[1920,front],[2140,45+Math.round(rand()*105)],[2400,center]];
- const styles=['woodland','rocky uplands','open grassland','orchard','river valley'];
+ const styles=['woodland','rocky uplands','open grassland','orchard','river valley','village countryside'];
  landscapeFamily=styles[Math.floor(rand()*styles.length)];
  // In the uplands the two tower shelves are linked by a broad ascent;
  // the two armies meet in a saddle, not at another scattered hillock.
@@ -635,6 +635,13 @@ function randomizeConquestTerrain(){
   const low=69+Math.round((rear-65)*.18),high=76+Math.round((front-85)*.17);
   const crown=71+Math.round((center-45)*.22);
   anchors=[[720,61],[910,67],[1085,low],[1225,low],[1500,low+7],[1780,high],[1920,high],[2170,crown-3],[2400,crown]];
+ }else if(landscapeFamily==='village countryside'){
+  // A rolling parish road, low between the tower embankments. The
+  // buildings themselves are behind this lane and do not block movement.
+  const bank=82+Math.round((rear-65)*.23),crest=104+Math.round((front-85)*.20);
+  const meadow=69+Math.round((center-45)*.24);
+  anchors=[[705,65],[947,75],[1085,bank],[1225,bank],[1440,meadow],[1650,crest-9],
+   [1780,crest],[1920,crest],[2160,crest-13],[2400,meadow+4]];
  }
  for(const [x,y] of anchors){const [px,py]=left[left.length-1];left.push([x,Math.round(Math.max(py-(x-px)*.32,Math.min(py+(x-px)*.32,y)))]);}
  // The simulation owns foreground roots and the sprite variant carried by each prop.

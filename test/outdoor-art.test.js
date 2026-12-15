@@ -182,3 +182,36 @@ test('meadow leaf motifs stay small, deterministic and world-anchored',()=>{
   const first=draws;draws=[];render(25,725,465,camera,offset);assert.deepEqual(draws,first);
  }
 });
+
+test('small village cottages are lazy, discrete background cuts and culled offscreen',()=>{
+ const sheet=fs.readFileSync(path.resolve(__dirname,'../art/landscapes/village-atlas.webp'));
+ const width=sheet.readUIntLE(24,3)+1,height=sheet.readUIntLE(27,3)+1;
+ assert.ok(sheet[20]&0x10);
+ assert.ok(sheet.length<70*1024);
+ let images=0,draws=[],xpos=0,flipped=false,stack=[];
+ const g={
+  save(){stack.push([xpos,flipped]);},restore(){[xpos,flipped]=stack.pop();},
+  translate(x){xpos=x;},scale(x){flipped=x<0;},
+  drawImage(_img,sx,sy,sw,sh,x,y,w,h){
+   assert.ok([sx,sy,sw,sh,x,y,w,h].every(Number.isFinite));
+   assert.ok(sx>=0&&sy>=0&&sx+sw<=width&&sy+sh<=height);
+   draws.push([sx,sy,flipped?xpos-w:x,y,w,h]);
+  }
+ };
+ const src=html.slice(html.indexOf('const villageAtlasCuts='),html.indexOf('const folioSkyStart='));
+ const render=vm.runInNewContext(src+'\nmanuscriptVillages',{g,Image:class {naturalWidth=width;constructor(){images++}},artRevision:0});
+ assert.equal(images,0);
+ let total=0,observable=new Set();
+ for(const offset of [167,4444,9012])for(const camera of [0,640,1300,2350,3500,4800]){
+  draws=[];render(25,725,455,camera,offset);
+  assert.ok(draws.length<=8);
+  assert.ok(draws.every(d=>d[2]+d[4]>=25&&d[2]<=725&&d[5]<=70));
+  for(const d of draws)observable.add(d[0]+':'+d[1]);
+  total+=draws.length;
+  assert.equal(stack.length,0);
+  const same=draws;draws=[];render(25,725,455,camera,offset);assert.deepEqual(draws,same);
+ }
+ assert.ok(total>=32);
+ assert.equal(observable.size,4);
+ assert.equal(images,1);
+});

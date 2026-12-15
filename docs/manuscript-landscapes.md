@@ -179,3 +179,28 @@ landscape families remain release gates.
   is a usable figure-free vernacular building. Separate dwelling shapes
   should be gathered from comparably dated scans; do not use siege
   towers as houses or count backdrop structures as attack objectives.
+
+## Inhabited countryside prototype and six-family milestone
+
+- The sixth profile has a low, rolling road and separated little hamlets.
+  The huts and houses are background landmarks in the painted middle
+  distance; no collision bodies, additional towers, or targets were
+  introduced. The match host continues to supply identical family,
+  terrain and root placement to both seats. Added the new family to the
+  seeded distribution, so some seeds from the five-family draft now
+  map to different families.
+- One lazy atlas contains the original Fishing hut and yard, plus two
+  domestic collages from the Cheese and Bread plates, all Casanatense
+  MS 4182 (late 14th century). Removed figures and animals by assembling
+  existing roofs, plaster and door/window cuts, not generated drawing.
+  No crenellations borrowed from a castle. To reproduce, run
+  `python scripts/extract-village.py /path/to/scans` against the
+  credited fish.jpg, cheese.jpg and bread.jpg.
+- All six families are now playable in the development build: orchard,
+  river valley, uplands, woodland, open grassland and village. Check
+  against production remains before publication: full play of invite
+  Conquest through the relay, real mobile performance where access
+  permits, and a final per-family visual polish pass. A church and
+  further rural monuments can be added when a distinct verified source
+  can be cleanly cut. Production remains the rollback reference, not
+  this prototype.

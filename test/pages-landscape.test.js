@@ -57,7 +57,7 @@ test('seeded Conquest preserves symmetric terrain, four watchtower shelves and t
    assert.ok(w.outposts.every(t=>Math.abs(x-t.x)>=80));
   }
  }
- assert.equal(families.size,5);
+ assert.equal(families.size,6);
 });
 
 test('both seats receive identical roots and giant prop data through a rematch',()=>{
@@ -190,4 +190,26 @@ test('meadow is a low open slope with sparse shared trees and unchanged siege fo
  assert.equal(local.war.landscapeFamily,'open grassland');
  assert.deepEqual(local.war.terrain,guest.war.terrain);
  assert.deepEqual(local.war.landscapeTrees,guest.war.landscapeTrees);
+});
+
+test('village sends a distinct rolling road without introducing extra siege objects',()=>{
+ const h=host();let examples=0,seed;
+ for(let i=1;i<100;i++){
+  const n=Math.imul(i,2654435761)>>>0,w=h.reset(n);
+  if(w.family!=='village countryside')continue;
+  examples++;seed??=n;
+  const floor=h.engine.floorAt;
+  assert.ok(floor(1850)>floor(1155));
+  assert.ok(floor(1850)>floor(2400));
+  assert.equal(w.castles.length,2);
+  assert.equal(w.outposts.length,4);
+  assert.ok(w.terrain.slice(1).every(([x,y],j)=>Math.abs(y-w.terrain[j][1])/(x-w.terrain[j][0])<.21));
+ }
+ assert.ok(examples>=12);
+ h.connect(seed);
+ const {local,guest}=h.packet();
+ assert.equal(local.war.landscapeFamily,'village countryside');
+ assert.deepEqual(local.war.terrain,guest.war.terrain);
+ assert.deepEqual(local.war.landscapeTrees,guest.war.landscapeTrees);
+ assert.deepEqual(local.war.outposts,guest.war.outposts);
 });
