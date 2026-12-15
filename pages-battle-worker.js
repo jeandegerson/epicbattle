@@ -2756,10 +2756,18 @@ function planRearReserve(team,allies,enemies,old,tick){
  }
  return best??null;
 }
-function rearReserveInput(p,order,shots,m){
+function rearReserveInput(p,order,shots,m,enemies=[]){
  if(p!==order?.guard||!m||battleTick>order.until||!rearGuardFit(p))return;
  const {foe,bow}=order,dx=foe.x-p.x,d=Math.sign(dx);
  if(foe.dead||foe.down||bow.dead||bow.down||Math.abs(foe.x-bow.x)>132)return;
+ // Do not wait for the next squad update to recognize a retreat.
+ // End only the special escort order; the ordinary line AI handles return.
+ const bowSide=Math.sign(bow.x-foe.x);
+ if(Math.abs(bow.x-foe.x)>64&&!foe.attack&&!foe.charging&&(foe.vx||0)*bowSide< -95&&
+    !enemies.some(e=>e!==foe&&!e.dead&&!e.down&&Math.abs(e.x-bow.x)<110&&Math.abs(e.y-bow.y)<65)){
+  if(m.target===foe.id){m.target=null;m.seen=null;m.nextLook=0;m.nextPick=0;}
+  return;
+ }
  if(!d||Math.abs(dx)<15||Math.abs(dx)>245)return;
  const reaction=(shots.length||m.missileReaction)&&reactToMissile(p,shots,m,foe);
  if(reaction)return reaction;
@@ -2810,7 +2818,7 @@ function tickBots(){
    p.input=reaction||decide(p,solo,soloShots,mind,dt,floorAt,W);
   }
   else p.input=p.unit==='dragon'||p.unit==='giant'||p.unit==='wizard'||p.grabbedBy||p.hurled||p.wizardCaught?{}:
-   preparedSpearInput(p,field[1-p.team],preparedSpearPlans[p.team],minds.get(p.id))??rearReserveInput(p,rearReserves[p.team],hostileShots[p.team],minds.get(p.id))??castleArcherOrder(p,field[1-p.team],castleNeeds[p.team])??watchArcherOrder(p,field[p.team],field[1-p.team],watchNeeds)??armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
+   preparedSpearInput(p,field[1-p.team],preparedSpearPlans[p.team],minds.get(p.id))??rearReserveInput(p,rearReserves[p.team],hostileShots[p.team],minds.get(p.id),field[1-p.team])??castleArcherOrder(p,field[1-p.team],castleNeeds[p.team])??watchArcherOrder(p,field[p.team],field[1-p.team],watchNeeds)??armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
  }
 }
 resetGiantProps();
