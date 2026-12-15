@@ -5,7 +5,7 @@ const block=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 function fixture(){
  const calls={terrain:0,scene:0,blit:0,created:0};
  const tile={setTransform(){},clearRect(){}},screen={drawImage(){calls.blit++},getTransform(){return {a:1.16}}};
- const ctx=vm.createContext({zoomInMotion:false,artRevision:0,conquest:true,c:{width:780,height:1688},g:screen,
+ const ctx=vm.createContext({zoomInMotion:false,mobileRender:false,artRevision:0,conquest:true,c:{width:780,height:1688},g:screen,
    document:{createElement(){calls.created++;return {getContext:()=>tile}}},
    paintGroundScenery(){calls.terrain++},folioField(){calls.scene++}});
  vm.runInContext(block('const restingScene=','function folioPennon('),ctx);
@@ -58,4 +58,21 @@ test('Conquest reserves the full measured HUD and keeps even the lowest nearby t
  }
  assert.match(html,/observe\(warPanel\)/);
  assert.match(html,/folioPanelPath\(25,83,w-25,base\);g.clip\(\)/);
+});
+test('mobile pans reuse a single full-density foreground raster and invalidate after art changes',()=>{
+ const calls={paint:0,blit:0,created:0,scales:[]};
+ const tile={setTransform(a){calls.scales.push(a)},clearRect(){}};
+ const screen={drawImage(_canvas,x,y,w,h,dx,dy,dw,dh){
+  assert(x>=0&&y>=0&&x+w<=_canvas.width&&y+h<=_canvas.height);
+  assert.equal(dw*1.16,w);assert.ok(Math.abs(dh*1.16-h)<1e-8);calls.blit++;
+ }};
+ const ctx=vm.createContext({artRevision:0,g:screen,document:{createElement(){calls.created++;return {getContext:()=>tile}}},paintBattlefieldGround(){calls.paint++}});
+ const paint=vm.runInContext(block('const movingGround=','function folioField(')+'\ndrawMovingGround',ctx);
+ for(let i=0;i<60;i++)assert.equal(paint(672,1200,793+Math.sin(i)*5,1500+i*7,1040,1.16),true);
+ assert.equal(calls.created,1);assert.equal(calls.blit,60);assert.ok(calls.paint<=4);
+ assert(calls.scales.includes(1.16));
+ const before=calls.paint;ctx.artRevision++;
+ assert.equal(paint(672,1200,793,1900,1040,1.16),true);
+ assert.equal(calls.paint,before+1);
+ assert.equal(paint(6720,12000,793,1900,10400,1.16),false);
 });
