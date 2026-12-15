@@ -43,7 +43,7 @@ function frontlineInfantry(p){
 function maxFighterHealth(p){
  return baseFighterHealth(p)+(frontlineInfantry(p)?INFANTRY_HP_BONUS:0);
 }
-const horses=Array.from({length:0},(_,i)=>{const x=900+i*2600;return {id:'horse-'+i,x,y:floorAt(x),vx:0,face:1,hp:100,rider:null}});function hurtHorse(h,damage,dir){if(!h.hp)return;h.hp=Math.max(0,h.hp-damage);h.hit=.25;if(!h.hp){h.dead=12;const rider=[...players.values()].find(p=>p.id===h.rider);h.fallV=rider?.vx??h.vx;h.fallVy=rider?.vy||0;h.fallDir=dir;h.vx=0;if(rider){rider.mounted=false;rider.horse=null;rider.vy=155+Math.abs(h.fallV)*.12;rider.knock=h.fallV*.65+dir*90;rider.impact=.45;rider.impactDir=dir;rider.impactBounce=1}h.rider=null}}function spawn(p){fightAid.delete(p);if(p.horse)p.horse.rider=null;Object.assign(p,{lastCombatTick:battleTick,honorKills:0,honorAssists:0,honor:undefined,criticalSeq:undefined,shieldHealth:undefined,shieldBroken:undefined,bodyArrows:undefined,shieldArrows:undefined,axeParryUntil:0,axeParryReady:0,axeParryUsed:false,axeDeflectSeq:undefined,bodyPassUntil:0,bodyPassX:undefined,bodyMove:0,crowdTicks:0,archerTurnDir:0,archerTurnSince:0,archerTurnAt:-60,burn:0,x:100+Math.random()*(W-200),y:0,vy:0,vx:0,knock:0,impact:0,stagger:0,staggerDir:0,down:0,downDir:0,crouch:false,impactDir:0,impactGuard:false,jumpHeld:false,land:0,grounded:true,phase:0,hp:maxFighterHealth(p),st:100,face:1,shieldAngle:0,guardHeld:false,guardFace:1,retreatAim:false,guardExhausted:false,attack:0,attackTotal:0,windup:0,swing:0,power:0,charge:0,charging:false,struck:false,block:false,dead:0,inv:1.5,input:{}});p.y=floorAt(p.x);p.mounted=false;p.mountHeld=false;p.horse=null}
+const horses=Array.from({length:0},(_,i)=>{const x=900+i*2600;return {id:'horse-'+i,x,y:floorAt(x),vx:0,face:1,hp:100,rider:null}});function hurtHorse(h,damage,dir){if(!h.hp||!(damage>0))return;h.hp=Math.max(0,h.hp-varyDamage(damage));h.hit=.25;if(!h.hp){h.dead=12;const rider=[...players.values()].find(p=>p.id===h.rider);h.fallV=rider?.vx??h.vx;h.fallVy=rider?.vy||0;h.fallDir=dir;h.vx=0;if(rider){rider.mounted=false;rider.horse=null;rider.vy=155+Math.abs(h.fallV)*.12;rider.knock=h.fallV*.65+dir*90;rider.impact=.45;rider.impactDir=dir;rider.impactBounce=1}h.rider=null}}function spawn(p){fightAid.delete(p);if(p.horse)p.horse.rider=null;Object.assign(p,{lastCombatTick:battleTick,honorKills:0,honorAssists:0,honor:undefined,criticalSeq:undefined,shieldHealth:undefined,shieldBroken:undefined,bodyArrows:undefined,shieldArrows:undefined,axeParryUntil:0,axeParryReady:0,axeParryUsed:false,axeDeflectSeq:undefined,bodyPassUntil:0,bodyPassX:undefined,bodyMove:0,crowdTicks:0,archerTurnDir:0,archerTurnSince:0,archerTurnAt:-60,burn:0,x:100+Math.random()*(W-200),y:0,vy:0,vx:0,knock:0,impact:0,stagger:0,staggerDir:0,down:0,downDir:0,crouch:false,impactDir:0,impactGuard:false,jumpHeld:false,land:0,grounded:true,phase:0,hp:maxFighterHealth(p),st:100,face:1,shieldAngle:0,guardHeld:false,guardFace:1,retreatAim:false,guardExhausted:false,attack:0,attackTotal:0,windup:0,swing:0,power:0,charge:0,charging:false,struck:false,block:false,dead:0,inv:1.5,input:{}});p.y=floorAt(p.x);p.mounted=false;p.mountHeld=false;p.horse=null}
 wss.on('connection',ws=>{if(players.size>=34)return ws.close(1013,'Arena full');const p={id:randomUUID(),name:'Knight',role:'knight',chosen:false,kills:0};spawn(p);players.set(ws,p);ws.send(JSON.stringify({you:p.id}));ws.on('message',raw=>{try{const m=JSON.parse(raw);if(!m||typeof m!=='object')return;if(commanders.has(ws)){const c=commanders.get(ws);if(m.recruit)recruit(c,m.recruit);if(m.restart&&victory!==null)resetConquest();return}if((m.mode==='conquest'||m.mode==='conquest-cpu')&&!p.chosen){conquestJoin(ws,p,m);return}if(typeof m.name==='string'&&!p.chosen){p.role=['archer','spearman'].includes(m.role)?m.role:'knight';const displayName=cleanDisplayName(m.name);if(blockedDisplayName(displayName)){ws.send(JSON.stringify({error:'Choose a different fighter name.'}));ws.close(1008,'Choose a different fighter name.');return}p.name=displayName||(p.role==='archer'?'Archer':p.role==='spearman'?'Spearman':'Knight');p.chosen=true;spawn(p);const other=[...players.values()].find(q=>q!==p&&q.chosen&&!q.dead&&q.team===p.team);if(other){p.x=Math.max(100,Math.min(W-100,other.x+(other.x<W/2?180:-180)));p.y=floorAt(p.x);p.face=p.x<other.x?1:-1}}if(m.addAI===true&&p.chosen){if(Date.now()-(p.lastAI||0)>700){p.lastAI=Date.now();addBot(p)}return}if(Number.isSafeInteger(m.seq)&&m.seq>(p.pendingInputSeq||0))p.pendingInputSeq=m.seq;p.input={aimX:Number.isFinite(m.aimX)?Math.max(0,Math.min(1,m.aimX)):undefined,aimY:typeof m.aimY==='number'&&Number.isFinite(m.aimY)?Math.max(-1,Math.min(1,m.aimY)):0,axis:typeof m.axis==='number'&&Number.isFinite(m.axis)?Math.max(-1,Math.min(1,m.axis)):Number(m.right===true)-Number(m.left===true),left:m.left===true,right:m.right===true,jump:m.jump===true,hit:m.hit===true,block:m.block===true,mount:m.mount===true,crouch:m.crouch===true,pass:m.pass===true};p.last=Date.now()}catch{}});ws.on('close',()=>{players.delete(ws);if(commanders.delete(ws)){commanders.delete(cpuKey);resetConquest()}});ws.on('error',()=>{players.delete(ws);if(commanders.delete(ws)){commanders.delete(cpuKey);resetConquest()}})});
 // Keep the same 30 Hz simulation and compatible JSON names, but send
 // presentation state only. Server bookkeeping and double precision stay here.
@@ -162,7 +162,7 @@ for(let t=0;t<castles.length;t++){
 }
 function watchHit(tower,damage,attackingTeam){
  if(!tower||!tower.hp||attackingTeam===tower.team||damage<=0)return false;
- tower.hp=Math.max(0,tower.hp-damage);tower.damaged=battleTick;
+ tower.hp=Math.max(0,tower.hp-varyDamage(damage));tower.damaged=battleTick;
  if(!tower.hp){
   tower.fell=battleTick;
   releaseWatchRecruits(tower,attackingTeam);
@@ -270,7 +270,7 @@ function resolveGateStrikes(castle,enemy,defenders,dir){
   if(!reach||dist<0||dist>reach||Math.abs(p.y-floorAt(castle.door))>57)continue;
   if(elapsed+1e-8<p.windup||elapsed>p.windup+(p.swing||dt)+dt)continue;
   if(gateScreened(p,castle,defenders,dir))continue;
-  castle.gate=Math.max(0,castle.gate-(p.role==='axeman'?[15,24,38]:[7,12,20])[p.power||0]);p.gateHit=true;
+  hurtGate(castle,(p.role==='axeman'?[15,24,38]:[7,12,20])[p.power||0]);p.gateHit=true;
  }
 }
 // Passing affects only the body solver. Weapon/arrow tests, floor, and gate
@@ -404,10 +404,11 @@ function runawayHorseOrder(p,m,nearest){
 }
 function woundLooseHorse(h,damage,x,y,dir){
  if(!isRunaway(h))return;
- const lost=Math.min(h.hp,damage);
- if(lost<=0)return;
+ const before=h.hp;
  hurtHorse(h,damage,dir);
- wounds.push({id:++woundId,team:h.team,tick:battleTick,x,y,dir,lost,chip:false});
+ const lost=before-h.hp;
+ if(lost<=0)return;
+ wounds.push({id:++woundId,team:h.team,tick:battleTick,x,y,dir,lost:Math.round(lost*100)/100,chip:false});
  if(wounds.length>48)wounds.shift();
 }
 function meleeLooseHorses(p,contacts){
@@ -888,7 +889,7 @@ function dragonTick(p){
    p.dragonNextPulse=battleTick+3;
    const gateX=(c.door-p.x)*aim;
    if(!p.dragonGateHit&&c.gate>0&&gateX>64&&gateX<239&&height<114){
-    c.gate=Math.max(0,c.gate-34);p.dragonGateHit=true;
+    hurtGate(c,34);p.dragonGateHit=true;
    }
    if(markedTower?.hp&&!p.dragonWatchHit&&height<120&&(markedTower.x-p.x)*aim>60&&(markedTower.x-p.x)*aim<244){
     p.dragonWatchHit=true;watchHit(markedTower,31,p.team);
@@ -1117,7 +1118,7 @@ function stompGiant(p){
  }
  const keep=castles[1-p.team];
  if(keep.gate>0&&Math.abs(cx-keep.door)<108&&p.face===Math.sign(keep.door-p.x)){
-  keep.gate=Math.max(0,keep.gate-29);
+  hurtGate(keep,29);
  }
  for(const watch of outposts)if(watch.team!==p.team&&watch.hp&&Math.abs(cx-watch.x)<102)watchHit(watch,34,p.team);
 }
@@ -1500,7 +1501,7 @@ function criticalRoll(){
  criticalState=seed>>>0;
  return criticalState/4294967296;
 }
-// A separate seeded stream keeps normal damage independent of crits and AI.
+// Match-authoritative damage variation, independent of criticals and AI.
 let variationState=0;
 function damageVariationRoll(){
  let seed=variationState||((Date.now()^0xb5297a4d)>>>0)||1;
@@ -1508,18 +1509,24 @@ function damageVariationRoll(){
  variationState=seed>>>0;
  return variationState/4294967296;
 }
+// Scale the final damage once, after armor, criticals or chip are known.
+ // Keep fractional HP internally so even a 1-point impact can vary.
+function varyDamage(amount){
+ return amount>0?amount*((900+Math.floor(damageVariationRoll()*201))/1000):0;
+}
+function hurtGate(castle,damage){
+ if(castle.gate>0&&damage>0)castle.gate=Math.max(0,castle.gate-varyDamage(damage));
+}
 function weaponDamage(base,rank,clean,fieldBoltPower=0){
  if(!clean)return {damage:base,critical:false};
  const nominal=honoredDamage(base,rank);
  if(criticalRoll()<.06){
-  // A field bolt at full power can crit for 42 + 26 = 68. The
+  // A field bolt at full power has a nominal crit of 42 + 26 = 68. The
   // extra punch falls with the existing damage reduction on tough targets.
   const bonus=fieldBoltPower>0?Math.round(26*fieldBoltPower):Math.min(18,Math.ceil(base*.40));
   return {damage:nominal+bonus,critical:true};
  }
- const spread=Math.floor(nominal/10);
- const offset=spread?Math.floor(damageVariationRoll()*(2*spread+1))-spread:0;
- return {damage:nominal+offset,critical:false};
+ return {damage:nominal,critical:false};
 }
 function fighterById(id){
  const post=watchRecruits.get(id)?.p||garrisonById.get(id);
@@ -1583,12 +1590,13 @@ let battleTick=0,woundId=0;
 // Record health loss in world coordinates, once, at the authoritative hit.
 // Keep a short bounded tail so one delayed snapshot cannot eat a hit effect.
 function applyDamage(player,damage,x,y,direction,chip=false,critical=false,attacker){
- const lost=Math.min(player.hp,Math.max(0,damage));
+ if(!(player.hp>0&&damage>0))return;
+ const lost=Math.min(player.hp,varyDamage(damage));
  if(!lost)return;
  player.hp-=lost;player.lastCombatTick=battleTick;
  if(attacker)attacker.lastCombatTick=battleTick;
  if(!chip&&attacker)recordFightAid(player,attacker,lost);
- wounds.push({id:++woundId,team:player.team,tick:battleTick,x,y,dir:direction||1,lost,chip,...(critical?{critical:true}:{})});
+ wounds.push({id:++woundId,team:player.team,tick:battleTick,x,y,dir:direction||1,lost:Math.round(lost*100)/100,chip,...(critical?{critical:true}:{})});
  if(wounds.length>48)wounds.shift();
 }
 function recoverFighters(bodies){
@@ -1858,7 +1866,7 @@ function updateArcherFacing(p,input,axis,backstep,bowHeld){
 function axeBatterShield(attacker,defender,guard){
  if(!guard||attacker.role!=='axeman'||defender.role!=='knight'||defender.shieldBroken)return 0;
  const tier=attacker.power||0;
- defender.shieldHealth=Math.max(0,(defender.shieldHealth??100)-[8,24,44][tier]);
+ defender.shieldHealth=Math.max(0,(defender.shieldHealth??100)-varyDamage([8,24,44][tier]));
  if(defender.shieldHealth===0){
   defender.shieldBroken=true;defender.shieldArrows=undefined;
   defender.block=false;defender.guardHeld=false;defender.guardExhausted=true;

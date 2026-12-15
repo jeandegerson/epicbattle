@@ -7,7 +7,8 @@ function game(){
  const M=Object.create(Math);
  M.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  const ctx=vm.createContext({self:{setInterval:f=>step=f,postMessage(){}},crypto:{randomUUID:()=>String(++id)},Math:M,Date:{now:()=>tick*1000/30}});
- vm.runInContext(source+'\nglobalThis.engine={players,commanders,castles,outposts,recruit,cpuKey,marchLimit,nextEnemyWatch,watchHit,resolveGateStrikes,resolveArrowImpact,conquestTick,resetConquest,floorAt,won:()=>victory};',ctx);
+ // Use the nominal midpoint for the exact-damage assertions in this fixture.
+ vm.runInContext(source+'\ndamageVariationRoll=()=>.5;globalThis.engine={players,commanders,castles,outposts,recruit,cpuKey,marchLimit,nextEnemyWatch,watchHit,resolveGateStrikes,resolveArrowImpact,conquestTick,resetConquest,floorAt,won:()=>victory};',ctx);
  const a=ctx.engine,teams=[{team:0,gold:3000},{team:1,gold:3000}];
  for(const c of teams)a.commanders.set({},c);
  return {...a,teams,step(){tick++;step()},add(team,role,x){a.recruit(teams[team],role);const q=[...a.players.values()].at(-1);q.x=x;q.y=a.floorAt(x);q.inv=0;return q}};

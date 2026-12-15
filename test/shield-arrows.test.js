@@ -17,7 +17,8 @@ function game(){
    if(mod==='node:crypto')return {randomUUID:()=>String(++id)};
    return require(mod.startsWith('./')?path.join(root,mod):mod);
   }});
- vm.runInContext(source+'\n globalThis.api={players,commanders,castles,outposts,arrows,wounds,minds,horses,spawn,floorAt,armyDecision,resolveArrowImpact,tryAxeParry,axeBatterShield,wirePlayer,reactToMissile};',ctx);
+ // Use the nominal midpoint for the exact-damage assertions in this fixture.
+ vm.runInContext(source+'\ndamageVariationRoll=()=>.5; globalThis.api={players,commanders,castles,outposts,arrows,wounds,minds,horses,spawn,floorAt,armyDecision,resolveArrowImpact,tryAxeParry,axeBatterShield,wirePlayer,reactToMissile};',ctx);
  const api=ctx.api;
  api.outposts.forEach(t=>t.hp=0);
  for(const c of api.castles)c.towers=[];

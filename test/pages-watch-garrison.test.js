@@ -11,7 +11,8 @@ function game(seed=71){
   if(x.type==='frame'){const frame=JSON.parse(x.data);if(frame.war)frames.set(x.seat,frame);}
  }};
  const ctx=vm.createContext({self,crypto:{randomUUID:()=>String(++id)},Math:math,Date:{now:()=>tick*1000/30}});
- vm.runInContext(source+'\nglobalThis.engine={players,outposts,castles,recruit,commanders,watchRecruits,armySize,watchHit,hitGarrison,nextEnemyWatch,floorAt,resetConquest};',ctx);
+ // Use the nominal midpoint for the exact-damage assertions in this fixture.
+ vm.runInContext(source+'\ndamageVariationRoll=()=>.5;globalThis.engine={players,outposts,castles,recruit,commanders,watchRecruits,armySize,watchHit,hitGarrison,nextEnemyWatch,floorAt,resetConquest};',ctx);
  const a=ctx.engine;
  const message=(seat,type,body)=>self.onmessage({data:{seat,type,data:JSON.stringify(body)}});
  for(const [i,seat] of ['local','guest'].entries()){
