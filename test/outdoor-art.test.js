@@ -109,3 +109,30 @@ test('river uses only visible atlas cuts, a single stable mill and a lazily load
  assert.ok(curves>0);
  assert.equal(images,1);
 });
+
+test('the upland atlas is lazy and mountain groups stay bounded while panning',()=>{
+ const sheet=fs.readFileSync(path.resolve(__dirname,'../art/landscapes/upland-atlas.webp'));
+ const width=sheet.readUIntLE(24,3)+1,height=sheet.readUIntLE(27,3)+1;
+ assert.ok(sheet.length<52*1024);
+ let images=0,draws=[],offset=0,flipped=false,stack=[];
+ const g={
+  save(){stack.push([offset,flipped]);},restore(){[offset,flipped]=stack.pop();},
+  translate(x){offset=x;},scale(x){flipped=x<0;},
+  drawImage(_img,a,b,c,d,x,y,w,h){
+   assert.ok([a,b,c,d,x,y,w,h].every(Number.isFinite));
+   assert.ok(a>=0&&b>=0&&a+c<=width&&b+d<=height&&w>0&&h>0);
+   draws.push([a,b,c,d,flipped?offset-w:x,y,w,h]);
+  }
+ };
+ const src=html.slice(html.indexOf('const uplandAtlasCuts='),html.indexOf('const folioSkyStart='));
+ const render=vm.runInNewContext(src+'\nmanuscriptUplands',{g,Image:class {naturalWidth=width;constructor(){images++}},artRevision:0});
+ assert.equal(images,0);
+ for(const seed of [0,4285,8867])for(const camera of [0,320,1250,2400,3550,4700]){
+  draws=[];render(25,725,460,camera,seed);
+  assert.ok(draws.length>=2&&draws.length<=9);
+  assert.ok(draws.every(d=>d[4]<=725&&d[4]+d[6]>=25));
+  assert.equal(stack.length,0);
+  const first=draws;draws=[];render(25,725,460,camera,seed);assert.deepEqual(draws,first);
+ }
+ assert.equal(images,1);
+});

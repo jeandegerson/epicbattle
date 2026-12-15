@@ -123,3 +123,23 @@ test('the river valley family is sent to both seats and keeps siege geometry',()
  assert.equal(local.war.castles.length,2);
  assert.equal(local.war.outposts.length,4);
 });
+
+test('uplands provide a mirrored pass with climbable approaches and level tower shelves',()=>{
+ const h=host();
+ let examples=0;
+ for(let i=1;i<100;i++){
+  const s=Math.imul(i,2654435761)>>>0,w=h.reset(s);
+  if(w.family!=='rocky uplands')continue;
+  examples++;
+  const floor=h.engine.floorAt;
+  assert.equal(floor(0),58);assert.equal(floor(4800),58);
+  assert.ok(floor(1850)>=158&&floor(1850)<=177);
+  assert.ok(floor(1155)>=119&&floor(1155)<=138);
+  assert.ok(floor(2400)+40<floor(1850));
+  for(const {x} of w.outposts){
+   assert.ok(Math.abs(floor(x-60)-floor(x+60))<2);
+  }
+  assert.ok(w.terrain.every(([x,y],j)=>!j||Math.abs(y-w.terrain[j-1][1])/(x-w.terrain[j-1][0])<.24));
+ }
+ assert.ok(examples>=12);
+});

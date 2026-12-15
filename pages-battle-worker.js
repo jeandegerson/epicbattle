@@ -619,12 +619,20 @@ function randomizeConquestTerrain(){
  terrainSeed=(Math.random()*4294967296)>>>0;
  let state=terrainSeed;const rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
  const left=[[0,58],[465,58]];const rear=65+Math.round(rand()*65),front=85+Math.round(rand()*90),center=45+Math.round(rand()*100);
- const anchors=[[700,58+Math.round(rand()*95)],[950,45+Math.round(rand()*80)],[1085,rear],[1225,rear],[1450,45+Math.round(rand()*110)],[1640,front],[1780,front],[1920,front],[2140,45+Math.round(rand()*105)],[2400,center]];
+ let anchors=[[700,58+Math.round(rand()*95)],[950,45+Math.round(rand()*80)],[1085,rear],[1225,rear],[1450,45+Math.round(rand()*110)],[1640,front],[1780,front],[1920,front],[2140,45+Math.round(rand()*105)],[2400,center]];
+ const styles=['woodland','rocky uplands','open grassland','orchard','river valley'];
+ landscapeFamily=styles[Math.floor(rand()*styles.length)];
+ // In the uplands the two tower shelves are linked by a broad ascent;
+ // the two armies meet in a saddle, not at another scattered hillock.
+ // Derive the silhouette from values already drawn; do not change other seeds.
+ if(landscapeFamily==='rocky uplands'){
+  const lower=119+Math.round((rear-65)*.29),upper=158+Math.round((front-85)*.21);
+  const saddle=88+Math.round((center-45)*.24);
+  anchors=[[680,72],[873,100],[1085,lower],[1225,lower],[1480,lower+14],[1670,upper-5],[1780,upper],[1920,upper],[2100,upper-33],[2280,saddle+13],[2400,saddle]];
+ }
  for(const [x,y] of anchors){const [px,py]=left[left.length-1];left.push([x,Math.round(Math.max(py-(x-px)*.32,Math.min(py+(x-px)*.32,y)))]);}
  // The simulation owns foreground roots and the sprite variant carried by each prop.
  // Fit a clump as a unit instead of clamping individual roots onto the same x.
- const styles=['woodland','rocky uplands','open grassland','orchard','river valley'];
- landscapeFamily=styles[Math.floor(rand()*styles.length)];
  landscapeTrees=[];
  for(const [zone,[lo,hi]] of [[510,1000],[1300,1640],[2050,2350]].entries()){
   const orchard=landscapeFamily==='orchard';

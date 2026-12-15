@@ -109,3 +109,28 @@ landscape families remain release gates.
   transitions and make the slope palettes and scale distinctive across all
   families. No bridge mechanics, wheel animation or water audio in this
   pass. Public production was not changed.
+
+## Rocky uplands prototype
+
+- Uplands now generate a distinct mirrored battle profile: approach rises
+  in broad stages to level watchtower shelves, then falls into an open
+  saddle. Both seats get that same profile from their match host. Other
+  families keep their original height draws. No unit stats, movement
+  parameters, watchtower coordinates or siege rules change. Verified
+  climbable gradients and level shelves across the upland seed sample.
+- A single ~49 KiB lazy WebP packs a primary ridge, a lower double shoulder
+  and two footslope cuts. Every image comes from the existing public-domain
+  Casanatense MS 4182 facsimiles of the hunting scene and East Wind, dated
+  late fourteenth century. Removed figures and dark marks using matching
+  pieces of the original hillside; near slopes are masks of figure-free
+  source areas. No loose boulders or architectural fragments. Two
+  parallax registers keep the peaks distinct from the playable heights.
+- Rebuild with `python scripts/extract-upland-atlas.py /path/to/scans`
+  (the sources are named hunt.jpg and wind.jpg). The candidate Bodleian
+  Holkham 48 digitization was not used: its library reproduction is
+  released under CC BY-NC, whereas the Casanatense plates are public domain.
+- Compared four seeded camera positions at desktop and two phone viewport
+  profiles. Reworked an early monotonous ridge into alternating broad
+  peaks and a lower double shoulder. Browser profiles are emulated;
+  hardware smoothness, actual relay play, and the remaining landscape
+  families are still release gates.
