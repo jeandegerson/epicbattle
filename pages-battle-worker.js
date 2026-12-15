@@ -1382,6 +1382,37 @@ function assessBattleIntent(p,allies,enemies,m,dir){
  m.intent={...options[0],until:battleTick+8, danger, support, scores:options.map(o=>({kind:o.kind,score:Math.round(o.score),target:o.target}))};
  return m.intent;
 }
+// A banner following a quiet breach should rally inside the courtyard,
+// even if the surviving escort consists entirely of ranged soldiers.
+function courtyardEntry(p,allies,enemies,castle,watch,dir){
+ const depth=dir*(p.x-castle.door);
+ if(p.role!=='standard'||watch||castle.gate>0||depth < -250||depth>360||p.dead||p.down||p.burn||
+   p.wizardCaught||p.hurled||p.grabbedBy||p.moraleRetreat||p.stagger>.12||
+   p.attack||p.charging)return;
+ const range=155;
+ const threat=enemies.some(q=>{
+  const d=dir*(q.x-castle.door);
+  if(q.dead||Math.abs(q.y-p.y)>100&&q.unit!=='dragon')return false;
+  if(q.unit==='dragon')return Math.abs(q.x-p.x)<550;
+  const distance=Math.abs(q.x-p.x);
+  return distance<range||d>-55&&d<310&&distance<range+65||
+   q.mounted&&distance<285&&(p.x-q.x)*q.vx>0;
+ });
+ if(threat)return;
+ // Bounded stations rather than extending the file past the courtyard.
+ // Bows cover the entrance while melee units make room deeper inside.
+ const ready=allies.filter(q=>q.role!=='archer')
+  .filter(q=>!q.dead&&q.unit!=='dragon'&&q.unit!=='giant'&&q.unit!=='wizard'&&
+   dir*(q.x-castle.door)>=-275&&dir*(q.x-castle.door)<=365);
+ const slot=ready.filter(q=>String(q.id)<String(p.id)).length;
+ const target=159+(slot%5)*25;
+ const dx=castle.door+dir*target-p.x,v=p.vx||0;
+ const error=dx-v*Math.abs(v)/(p.mounted?960:2400);
+ const axis=Math.abs(dx)<13||Math.abs(error)<10||error*dx<=0?0:
+  Math.sign(error)*Math.min(p.mounted?.43:.66,Math.max(.16,Math.abs(error)/105));
+ return {axis,pass:true,lookDir:dir,aimY:axis*dir<0?-.55:0,
+  jump:!!axis&&p.grounded&&floorAt(p.x+Math.sign(axis)*24)>p.y+20};
+}
 function armyDecision(p,allies,enemies,shots,m,squad){
  if(p.dead||!m||commanders.size<2||victory!==null)return {};
  if((p.role==='axeman'||p.role==='spearman')&&tryAxeParry(p,shots,enemies))return {};
@@ -1390,6 +1421,13 @@ function armyDecision(p,allies,enemies,shots,m,squad){
  if(watch)enemies=enemies.filter(q=>!watchScreens(watch,q.x,dir)||Math.abs(q.x-p.x)<85);
  const order=squad?.orders.get(p.id);
  const nearest=enemies.reduce((best,q)=>q.unit==='dragon'&&q.y-p.y>80&&!archer?best:!best||Math.abs(q.x-p.x)<Math.abs(best.x-p.x)?q:best,null),gap=nearest?Math.abs(nearest.x-p.x):Infinity;
+ const occupation=courtyardEntry(p,allies,enemies,castle,watch,dir);
+ if(occupation){
+  const reaction=(shots.length||m.missileReaction)&&reactToMissile(p,shots,m,nearest);
+  if(reaction)return reaction;
+  m.rideMode=null;m.gateQueueSince=null;m.occupationTick=battleTick;
+  return occupation;
+ }
  if(p.unit==='crossbowman'&&(preparedSpearPlans[p.team]?.slots||m.preparedVolleyTarget)){
   const reaction=(shots.length||m.missileReaction)&&reactToMissile(p,shots,m,nearest);
   if(reaction)return reaction;
