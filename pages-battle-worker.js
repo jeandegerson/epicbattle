@@ -1558,7 +1558,12 @@ function armyDecision(p,allies,enemies,shots,m,squad){
   if(target){
    m.crossbowTarget=target.id;
    const d=Math.sign(target.x-p.x)||dir;
-   if(p.face!==d&&!p.charging)return {axis:d*.35,lookDir:d};
+   if(p.face!==d){
+    // A drawn bolt is locked to the old facing. If that target disappears,
+    // abandon the draw instead of launching into the now-empty direction.
+    if(p.charging){p.charging=false;p.charge=0;}
+    return {axis:d*.35,lookDir:d};
+   }
    const t=Math.abs(target.x-p.x)/1050;
    const angle=Math.atan2(target.y-p.y+ (target.vy||0)*t+190*t*t,Math.max(15,Math.abs(target.x-p.x+(target.vx||0)*t)));
    return {axis:d*Math.cos(angle),aimX:Math.cos(angle),aimY:Math.sin(angle),hit:!p.charging||p.charge<.45};
