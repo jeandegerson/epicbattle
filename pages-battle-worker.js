@@ -1233,7 +1233,7 @@ function conquestTick(){
   }else castle.capture=0;
  }
 }
-function resetConquest(){spearReliefPlans.fill(null);resetWatchRecruits();conquestIncomeTicks=0;randomizeConquestTerrain();resetGiantProps();wizardSpells.length=0;squadPlans[0]=squadPlans[1]=null;nextSquadTick=0;for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined)horses.splice(j,1);for(const [k,p] of players)if(p.team!==undefined){players.delete(k);minds.delete(p.id)}for(let j=arrows.length-1;j>=0;j--)if(arrows[j].team!==undefined)arrows.splice(j,1);victory=null;for(const c of castles){c.gate=360;c.capture=0;c.occupants=0;for(const post of c.towers)for(const a of post.archers)clearTowerArcher(a)}for(const t of outposts){t.hp=OUTPOST_HP;t.damaged=0;t.fell=0;for(const a of t.archers)clearTowerArcher(a)}for(const c of commanders.values()){c.gold=240;c.order='advance';c.next=0;c.think=0;c.enemyHistory={}}}
+function resetConquest(){spearReliefPlans.fill(null);spearFallbackPlans.fill(null);resetWatchRecruits();conquestIncomeTicks=0;randomizeConquestTerrain();resetGiantProps();wizardSpells.length=0;squadPlans[0]=squadPlans[1]=null;nextSquadTick=0;for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined)horses.splice(j,1);for(const [k,p] of players)if(p.team!==undefined){players.delete(k);minds.delete(p.id)}for(let j=arrows.length-1;j>=0;j--)if(arrows[j].team!==undefined)arrows.splice(j,1);victory=null;for(const c of castles){c.gate=360;c.capture=0;c.occupants=0;for(const post of c.towers)for(const a of post.archers)clearTowerArcher(a)}for(const t of outposts){t.hp=OUTPOST_HP;t.damaged=0;t.fell=0;for(const a of t.archers)clearTowerArcher(a)}for(const c of commanders.values()){c.gold=240;c.order='advance';c.next=0;c.think=0;c.enemyHistory={}}}
 const minds=new Map();
 let nextBotRole=0,nextBotProfile=0,lastLobbySpawn=0;
 const roles=['knight','archer','spearman'];
@@ -2655,6 +2655,72 @@ function spearReliefInput(p,plan,m){
  const delta=plan.x-p.x;
  return {axis:Math.sign(delta)*.52,pass:true};
 }
+const spearFallbackPlans=[null,null];
+// A short, shared regroup after the local spear line takes a charge.
+// Keep the anchor fixed, avoid picking a new order every tick, and
+// return to the normal army objective once the immediate pressure ends.
+function planSpearFallback(team,allies,enemies,previous,tick=battleTick){
+ const dir=team===0?1:-1;
+ const ready=q=>q&&!q.dead&&!q.down&&q.grounded&&!q.burn&&!q.wizardCaught&&!q.grabbedBy&&!q.hurled;
+ const riders=enemies.filter(q=>!q.dead&&q.mounted&&!q.down);
+ if(previous){
+  if(tick<=previous.until&&riders.some(q=>dir*(q.x-previous.anchor)>-28&&
+    dir*(q.x-previous.anchor)<465&&Math.abs(q.y-floorAt(previous.anchor))<95)&&
+    allies.some(q=>q.id===previous.guard&&ready(q)))return previous;
+  if(tick<previous.next)return {until:-1,next:previous.next};
+ }
+ const shock=allies.filter(q=>q.role==='spearman'&&!q.dead&&tick-(q.lastCombatTick??-1000)<=18&&
+  (q.down>.14||!q.grounded&&(Math.abs(q.knock||0)>60||(q.vy||0)>25)));
+ for(const wounded of shock){
+  const foe=riders.find(q=>dir*(q.x-wounded.x)>16&&dir*(q.x-wounded.x)<265&&
+    Math.abs(q.y-wounded.y)<78&&(q.vx||0)*dir<65);
+  if(!foe)continue;
+  const local=allies.filter(q=>q!==wounded&&q.team===team&&!q.dead&&Math.abs(q.x-wounded.x)<315&&
+   Math.abs(q.y-floorAt(wounded.x))<95&&(q.role==='archer'||q.role==='spearman'));
+  const guards=local.filter(q=>q.role==='spearman'&&ready(q)&&!q.moraleRetreat&&q.st>18&&
+    q.hp>maxFighterHealth(q)*.39&&dir*(q.x-wounded.x)<30&&dir*(q.x-wounded.x)>-225);
+  const bow=local.find(q=>q.role==='archer'&&ready(q)&&dir*(q.x-wounded.x)<80);
+  if(!guards.length||!bow)continue;
+  const guard=guards.reduce((a,b)=>dir*(a.x-b.x)>0?a:b);
+  const anchor=Math.max(32,Math.min(W-32,dir*Math.min(dir*guard.x-37,dir*wounded.x-105)));
+  const ids=new Set([wounded.id,...local.map(q=>q.id)]);
+  const safeGuard=guard.id,goal=castles[1-team];
+  // Do not cut a successful courtyard occupation short.
+  if(goal.gate<=0&&dir*(anchor-goal.door)>35)continue;
+  return {dir,anchor,guard:safeGuard,ids,until:tick+52,next:tick+105,wounded:wounded.id};
+ }
+ return null;
+}
+function spearFallbackInput(p,allies,enemies,plan,m){
+ if(!plan?.ids?.has(p.id)||battleTick>plan.until||p.dead||!p.grounded||p.down||
+   p.grabbedBy||p.hurled||p.wizardCaught||p.burn||p.attack)return;
+ const {dir,anchor}=plan,guard=allies.find(q=>q.id===plan.guard&&!q.dead);
+ if(!guard)return;
+ const bow=p.role==='archer';
+ // Covering sentry faces out rather than running blindly through a charge.
+ if(!bow&&!p.charging&&p.hp>maxFighterHealth(p)*.35){
+  const brace=spearScreenBrace(p,allies,enemies);
+  if(brace){if(m)m.spearFallback={tick:battleTick,kind:'cover'};return brace;}
+ }
+ // An archer already behind the grounded sentry can finish its shot;
+ // re-use the existing bow aim, dodge and reload decision.
+ if(bow&&guard.grounded&&!guard.down&&dir*(guard.x-p.x)>64)return;
+ const target=anchor-dir*(bow?110:p.id===plan.guard?0:p.id===plan.wounded?72:31);
+ const error=(p.x-target)*dir;
+ if(error<=19){
+  if(!bow&&p.id===plan.guard&&p.st>16&&p.face===dir&&!p.charging){
+   if(m)m.spearFallback={tick:battleTick,kind:'anchor'};
+   return {axis:0,block:true,brace:true};
+  }
+  return;
+ }
+ if(p.charging){
+  if(bow&&p.charge>.5)return;
+  p.charging=false;p.charge=0;
+ }
+ if(m)m.spearFallback={tick:battleTick,kind:bow?'cover-retreat':'regroup'};
+ return {axis:-dir*(p.id===plan.guard?.62:.82),lookDir:dir,aimY:-.55,pass:true};
+}
 function tickBots(){
  if(!commanders.size&&![...players.values()].some(p=>p.chosen&&!p.bot)){for(const [key,p] of players)if(p.bot){players.delete(key);minds.delete(p.id)}return;}
  if(!minds.size)return;
@@ -2670,8 +2736,10 @@ function tickBots(){
  const castleNeeds=commanders.size===2&&victory===null?[0,1].map(t=>castleRangedNeed(t,field[t],field[1-t])):[];
  const watchNeeds=castleNeeds.length?new Map(outposts.filter(t=>t.hp).map(t=>[t,watchRangedNeed(t,field[1-t.team])])):null;
  if(watchNeeds&&watchRecruits.size)releaseQuietReserves(castleNeeds,watchNeeds);
- for(const team of [0,1])spearReliefPlans[team]=castleNeeds.length?
-  planSpearRelief(team,field[team],field[1-team],spearReliefPlans[team]):null;
+ for(const team of [0,1]){
+  spearFallbackPlans[team]=castleNeeds.length?planSpearFallback(team,field[team],field[1-team],spearFallbackPlans[team]):null;
+  // The handoff was a failed experiment; don't stack it with fallback.
+ }
  const hostileShots=[arrows.filter(a=>a.team===1),arrows.filter(a=>a.team===0)];
  const solo=contenders.filter(p=>p.team===undefined),soloShots=arrows.filter(a=>a.team===undefined);
  if(commanders.size===2&&battleTick>=nextSquadTick){
@@ -2689,7 +2757,7 @@ function tickBots(){
    p.input=reaction||decide(p,solo,soloShots,mind,dt,floorAt,W);
   }
   else p.input=p.unit==='dragon'||p.unit==='giant'||p.unit==='wizard'||p.grabbedBy||p.hurled||p.wizardCaught?{}:
-   spearReliefInput(p,spearReliefPlans[p.team],minds.get(p.id))??rangedSupportOrder(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team],castleNeeds[p.team],watchNeeds)??armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
+   spearFallbackInput(p,field[p.team],field[1-p.team],spearFallbackPlans[p.team],minds.get(p.id))??rangedSupportOrder(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team],castleNeeds[p.team],watchNeeds)??armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
  }
 }
 resetGiantProps();

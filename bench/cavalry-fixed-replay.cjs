@@ -58,7 +58,8 @@ function sim(file,start,team,seconds,schedule){
     horseHP:p.horse&&Math.round(p.horse.hp),stamina:Math.round(p.st||0),down:+(p.down||0).toFixed(2),grounded:!!p.grounded,
     y:Math.round(p.y),order:p.input?.brace?'brace':p.input?.hit?'attack':p.input?.axis?'move':'hold',
     attack:+(p.attack||0).toFixed(2),charging:!!p.charging,braced:!!p.braced,decision:a.minds.get(p.id)?.rangedIntent?.kind,
-    relief:a.minds.get(p.id)?.spearRelief?.tick===a.tick()?a.minds.get(p.id).spearRelief.kind:undefined});
+    relief:a.minds.get(p.id)?.spearRelief?.tick===a.tick()?a.minds.get(p.id).spearRelief.kind:undefined,
+    fallback:a.minds.get(p.id)?.spearFallback?.tick===a.tick()?a.minds.get(p.id).spearFallback.kind:undefined});
    frames.push({tick,shots:seenShots.size,ranks:ranks.map(pack),bows:bows.map(pack),
     riders:all.filter(p=>p.team!==team&&p.mounted).map(pack)});
   }

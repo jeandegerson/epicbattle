@@ -43,7 +43,7 @@ test('a commitment can finish after the downed unit leaves the roster, but expir
  assert.equal(planSpearRelief(0,[reserve],[horse],first,526).id,reserve.id);
  assert.equal(planSpearRelief(0,[reserve],[horse],first,532),null);
 });
-test('the authoritative engine applies handoff intent on an actual Conquest tick',()=>{
+test('the authoritative engine applies a group fallback on an actual Conquest tick',()=>{
  let tick,id=0;
  const self={setInterval:f=>tick=f,postMessage(){}};
  const a=vm.runInNewContext(source+'\n({commanders,recruit,players,floorAt,minds,prepare:()=>{battleTick=520;}})',{
@@ -53,11 +53,13 @@ test('the authoritative engine applies handoff intent on an actual Conquest tick
  a.commanders.set({},a0);a.commanders.set({},a1);
  function recruit(c,k,x){a.recruit(c,k);const p=[...a.players.values()].at(-1);p.x=x;p.y=a.floorAt(x);p.grounded=true;p.inv=0;return p;}
  const reserve=recruit(a0,'spearman',1200),front=recruit(a0,'spearman',1274);
+ const bow=recruit(a0,'archer',1155);
  const foe=recruit(a1,'cavalry',1500);
  front.down=.45;front.lastCombatTick=518;foe.vx=-220;
  a.prepare();tick();
- assert.equal(a.minds.get(reserve.id).spearRelief.kind,'cover-step');
- assert.ok(reserve.x>1200);
+ assert.equal(a.minds.get(reserve.id).spearFallback.kind,'regroup');
+ assert.equal(a.minds.get(bow.id).spearFallback.kind,'cover-retreat');
+ assert.ok(reserve.x<1200);assert.ok(bow.x<1155);
 });
 
 test('a valid handoff is not reassigned when a closer reserve arrives',()=>{
