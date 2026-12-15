@@ -273,3 +273,30 @@ landscape families remain release gates.
 - 24 focused tests passed; full suite 233 pass and the same 8 failures.
   No public deploy. Still verify real devices and finish landscape-by-
   landscape visual polish before promotion.
+
+## Riverbank and settlement edge polish
+
+- Smoothed the meander control points without changing camera or terrain
+  coordinates. Replaced the broad opaque riverbanks with narrow, muted
+  strips of original Luttrell earth, varying with the bends. A few small
+  groups of genuine Casanatense rushes break the near bank where there
+  is room. No tree or siege props were added. The updated river atlas
+  rebuild now accepts the Casanatense Fishing plate as its
+  second argument after the Luttrell folio.
+- Recut the village yard from quiet ground above the dark escarpment in
+  Fishing, preserving the source ochre and traces of grass. Its eased
+  outline sits under the buildings instead of reading as a pale slab.
+  Village stamps are still precomposed, and there is no extra yard draw
+  during panning. The river still uses one lazy atlas; the small bankside
+  accents are culled before drawing.
+- Inspected before/after images at matching river and village seeds and
+  camera positions, in mobile and desktop Chromium. No engine or
+  networking changes, and no production promotion during this pass.
+  Continue with the broader art comparison and real-device validation
+  before a release.
+- All 24 focused tests pass. The full-suite reruns had the eight known
+  failures plus an intermittently failing existing combat test, alternating
+  between the rear-facing knight and mounted contact cases; both also
+  failed intermittently over 24 stand-alone retries on the unmodified
+  parent. The production Worker and server simulation are byte-identical
+  to that parent.

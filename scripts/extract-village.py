@@ -60,15 +60,17 @@ upper=cut(bread,(21,18,600,177),[(23,20),(557,22),(598,93),(592,98),(590,176),(6
 shop.alpha_composite(resized(upper,(326,126)),(1,1))
 shop=resized(shop,(226,178))
 
-# An unoccupied earth shelf along the lower edge of Fishing: connect the
-# buildings to one painted yard rather than letting boxes float separately.
-yard=cut(fish,(98,601,574,672),[
- (98,653),(109,615),(133,607),(172,601),(211,603),(244,608),(268,611),
- (298,615),(334,619),(369,619),(421,617),(458,616),(494,612),
- (546,610),(574,619),(574,671),(98,671)])
+# Use the quiet soil above the cliff-like painted cuts. Feather the
+# edge irregularly as a courtyard merges with the same painted grass.
+yard=cut(fish,(128,607,571,651),[
+ (128,646),(143,625),(164,620),(191,615),(227,616),(258,619),
+ (283,617),(313,612),(337,613),(369,618),(396,622),(426,618),
+ (451,614),(484,619),(519,618),(542,616),(571,632),(571,650),(128,650)])
 w,h=yard.size
 y,x=np.ogrid[:h,:w]
-feather=np.clip(np.minimum(np.minimum(x/47,(w-1-x)/47),np.minimum((h-y)/25,y/15)),0,1)
+edge=np.clip(np.minimum(x/60,(w-1-x)/58),0,1)
+rise=6+3*np.sin(x/33)
+feather=np.clip(np.minimum((h-y)/(16+3*np.cos(x/25)),(y-rise)/14),0,1)*edge
 yard.putalpha(Image.fromarray((np.asarray(yard.getchannel('A'))*feather).astype('uint8')))
 yard=resized(yard,(268,49))
 atlas=Image.new('RGBA',(512,386))
