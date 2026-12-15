@@ -32,27 +32,28 @@ for(const team of [0,1]){
   assert.ok(fired,'the simulation released a real projectile');
   assert.ok(d*(p.x-screen.x)<-35,'ranged fighter remained behind its screen');
  });
- test('unsupported crossbow evades a mounted rush, then returns to a viable shot, team '+team,()=>{
+ test('unsupported crossbow evades a mounted rush, then returns to a viable shot behind cover, team '+team,()=>{
   const a=match(team),x=a.origin,d=a.d,p=a.add(team,'crossbowman',x),r=a.add(1-team,'cavalry',x+d*195);
   r.vx=-d*235;
   const escape=a.plan(p,[p],[r]);
   assert.equal(escape.intent.kind,'evade');assert.equal(Math.sign(escape.result.axis),-d);
   r.x=x+d*340;r.y=a.floorAt(r.x);r.vx=0;
-  assert.equal(a.plan(p,[p],[r]).intent.kind,'fire');
+  const cover=a.add(team,'spearman',x+d*90,true);
+  assert.equal(a.plan(p,[p,cover],[r]).intent.kind,'fire');
  });
 }
 test('a charge is cancelled if its target dies and no clear target replaces it',()=>{
- const a=match(0),p=a.add(0,'archer',a.origin),q=a.add(1,'knight',a.origin+265);
- assert.equal(a.plan(p,[p],[q]).intent.kind,'fire');
+ const a=match(0),p=a.add(0,'archer',a.origin),q=a.add(1,'knight',a.origin+265),cover=a.add(0,'spearman',a.origin+95,true);
+ assert.equal(a.plan(p,[p,cover],[q]).intent.kind,'fire');
  p.charging=true;p.charge=.35;q.dead=1;
  a.plan(p,[p],[q]);
  assert.equal(p.charging,false);assert.equal(p.charge,0);
 });
 test('a closed gate invalidates a tempting target on the other side',()=>{
  const a=match(0),goal=a.castles[1];for(const t of a.outposts)t.hp=0;
- const p=a.add(0,'crossbowman',goal.door-130),q=a.add(1,'knight',goal.door+135);
- assert.notEqual(a.plan(p,[p],[q]).intent.kind,'fire');
- goal.gate=0;assert.equal(a.plan(p,[p],[q]).intent.kind,'fire');
+ const p=a.add(0,'crossbowman',goal.door-130),q=a.add(1,'knight',goal.door+135),cover=a.add(0,'spearman',goal.door-65,true);
+ assert.notEqual(a.plan(p,[p,cover],[q]).intent.kind,'fire');
+ goal.gate=0;assert.equal(a.plan(p,[p,cover],[q]).intent.kind,'fire');
 });
 test('a safe covered shot beats watch duty, but a threatened vacant perch can win when there is no shot',()=>{
  const a=match(0),post=a.outposts.find(q=>q.x===1850);
@@ -65,4 +66,18 @@ test('a safe covered shot beats watch duty, but a threatened vacant perch can wi
  p.crossbowReloadUntil=100;
  assert.equal(a.plan(p,[p,front],[q],{watches}).intent.kind,'perch');
  assert.equal(a.watchRecruits.get(p.id)?.post,post);
+});
+
+for(const team of [0,1])test('advance closes a gap to the screen before stopping to shoot, team '+team,()=>{
+ const a=match(team),x=a.origin,d=a.d,p=a.add(team,'crossbowman',x),screen=a.add(team,'spearman',x+d*204);
+ const enemy=a.add(1-team,'knight',x+d*310,true);screen.vx=d*155;
+ const move=a.plan(p,[p,screen],[enemy]);
+ assert.equal(move.intent.kind,'screen');assert.ok(d*move.result.axis>0);assert.ok(!move.result.hit);
+ screen.vx=0;screen.x=x+d*103;screen.y=a.floorAt(screen.x);
+ const shot=a.plan(p,[p,screen],[enemy]);
+ assert.equal(shot.intent.kind,'fire');assert.equal(shot.result.axis,0);assert.ok(shot.result.hit);
+});
+test('an unsupported ranged group does not get a new order to stop and trade fire',()=>{
+ const a=match(0),p=a.add(0,'archer',a.origin),friend=a.add(0,'crossbowman',a.origin+91),foe=a.add(1,'archer',a.origin+360);
+ assert.equal(a.plan(p,[p,friend],[foe]).intent.kind,'advance');
 });

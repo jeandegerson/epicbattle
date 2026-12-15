@@ -38,7 +38,7 @@ function run(source,seed,side,scenario){
   standingWatches:a.outposts.filter(t=>t.hp>0).length,bolts,arrows,
   paidReserves:reserves.size,decisions};
 }
-for(const seed of (process.env.RANGED_SEEDS||"8701,17402").split(",").map(Number))for(const side of [0,1])for(const plan of Object.keys(plans)){
+for(const seed of (process.env.RANGED_SEEDS||"8701,17402").split(",").map(Number))for(const side of [0,1])for(const plan of (process.env.RANGED_SCENARIOS||Object.keys(plans).join(",")).split(",")){
  for(const [i,file] of process.argv.slice(2,4).entries()){
   console.log(JSON.stringify({variant:i?'candidate':'baseline',...run(fs.readFileSync(file,'utf8'),seed,side,plan)}));
  }

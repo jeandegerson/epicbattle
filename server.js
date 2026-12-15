@@ -664,14 +664,24 @@ function rangedSupportOrder(p,allies,enemies,shots,m,squad,castleNeed,watchNeeds
  }
  const side=threat?(Math.sign(threat.x-p.x)||dir):dir;
  const shields=allies.filter(q=>q!==p&&ready(q)&&infantry(q)&&Math.abs(q.x-p.x)<395);
- const covered=!!threat&&shields.some(q=>side*(q.x-p.x)>20&&side*(threat.x-q.x)>12);
+ const screenFor=target=>{
+  if(!target)return false;
+  const facing=Math.sign(target.x-p.x)||dir;
+  return shields.some(q=>facing*(q.x-p.x)>20&&facing*(target.x-q.x)>12);
+ };
+ const covered=screenFor(threat);
  const shelter=shields.reduce((a,q)=>!a||Math.abs(q.x-p.x-dir*105)<Math.abs(a.x-p.x-dir*105)?q:a,null);
  const endangered=!!threat&&(dangerGap<63||!covered&&dangerGap<(threat.mounted?173:threat.role==='archer'?82:127));
+ const fieldPair=shields.length>0||cross;
+ // Independent bow skirmishing keeps its existing behavior in this pass.
  const prior=m.rangedIntent;
+ const movingScreen=shields.filter(q=>dir*(q.x-p.x)>155&&dir*(q.x-p.x)<360&&dir*(q.vx||0)>45)
+   .reduce((best,q)=>!best||dir*(q.x-best.x)<0?q:best,null);
+ const mustFollow=!!movingScreen&&(squad?.stage==='press'||squad?.stage==='breach');
  const candidates=[{kind:'advance',score:30,reason:'No better local action; follow the army objective'}];
  const add=(kind,score,reason,more={})=>candidates.push({kind,score,reason,...more});
- if(threat&&endangered)add('evade',105,'Immediate threat without a safe firing position',{side});
- if(!endangered&&(shots.length||m.missileReaction)){
+ if(fieldPair&&threat&&endangered)add('evade',105,'Immediate threat without a safe firing position',{side});
+ if(fieldPair&&!endangered&&(shots.length||m.missileReaction)){
   const reaction=reactToMissile(p,shots,m,threat);
   if(reaction)add('missile',101,'An incoming projectile cannot be ignored',{reaction});
  }
@@ -684,7 +694,11 @@ function rangedSupportOrder(p,allies,enemies,shots,m,squad,castleNeed,watchNeeds
       Math.abs(q.y-p.y)>(q.unit==='dragon'?315:165))return -Infinity;
    if(goal.gate>0&&(p.x-goal.door)*(q.x-goal.door)<0)return -Infinity;
    const ahead=Math.sign(q.x-p.x);
-   if(p.charging&&p.face!==ahead)return -Infinity;
+   const committed=p.charging&&prior?.kind==='fire'&&prior.target===q.id;
+   // A field volley is a deliberate stop. Avoid inventing a stationary
+   // volley for an unscreened formation or for a fighter trailing a push.
+   if(!screenFor(q)&&!committed||mustFollow&&!committed||
+     p.charging&&p.face!==ahead)return -Infinity;
    const certain=q.attack>0||q.charging;
    return 68-d*.033+(q.mounted?12:0)+(q.unit==='giant'||q.unit==='dragon'?10:0)+
      (certain?5:0)+(covered?12:0)+(prior?.target===q.id?10:0);
@@ -696,7 +710,10 @@ function rangedSupportOrder(p,allies,enemies,shots,m,squad,castleNeed,watchNeeds
    if(angle!==null)add('fire',bestScore,'Clear shot from the current firing position',{target:best.id,angle,side:Math.sign(best.x-p.x)});
   }
  }
- if(!p.attack&&!p.charging&&shelter&&squad?.stage!=='occupy'){
+ if(!p.attack&&!p.charging&&mustFollow){
+  add('screen',89,'Close up with the advancing screen before stopping to shoot',
+    {x:movingScreen.x-dir*(cross?112:108)});
+ }else if(!p.attack&&!p.charging&&shelter&&squad?.stage!=='occupy'){
   const target=shelter.x-dir*(cross?112:108),diff=dir*(target-p.x);
   if(local.length&&(diff<-32||diff>142)){
    add('screen',diff<0?covered?55:83:48,diff<0?'Fall into cover behind the screen':'Close the gap to the screen',{x:target});
