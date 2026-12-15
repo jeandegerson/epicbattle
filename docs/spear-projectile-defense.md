@@ -1,0 +1,13 @@
+# Chance-based spear deflections
+
+A solid knight's shield intercepts an oncoming arrow when it physically meets the raised shield. A spearman's timed weapon motion can still deflect it, but catching an arrow in that small window is no longer a guarantee. A deflection is judged once for an intercepted projectile and fighter, so an arrow crossing the contact region over multiple simulation frames cannot get repeated chances. Only when a projectile meets the timed parry is there a roll: 55% for an ordinary arrow and 25% for a bolt. Failed deflections use the ordinary projectile-hit rules. The rule is shared on both teams and does not affect axemen, Knight shields, crouching, cavalry bracing, damage, prices or health.
+
+Live v0.3.80 testing found that a prepared spear completely cancelled 128 of 144 spaced arrows and 128 of 144 spaced bolts in the controlled study. The shielded knight stopped all 144 of each, but bolts still inflicted reduced damage on a shield; the spear had been taking no damage. A remove-parry prototype fixed the isolated comparison but turned four of eight cavalry replays from CPU wins into losses. That prototype and glancing-damage substitutes are not the requested solution.
+
+Reproduce the projectile study with `node bench/missile-defense.cjs BASE WORKER`. Fixed opening compositions: `node bench/mixed-line-defense.cjs BASE WORKER`. Long scenarios: `RANGED_SEEDS=26103,17402,43505,34804 RANGED_SCENARIOS=cavalry node bench/courtyard-matches.cjs BASE WORKER 300`.
+
+Release checks: of 144 spaced frontal arrows, shields caught 144 and spearmen deflected 68. Of 144 spaced bolts, shields intercepted 144 with normal chip damage and spearmen deflected 25. In full Conquest A/Bs, all eight cavalry and six archer-only outcomes matched. Ten of twelve mixed, pivot and escorted battles matched; an uplands mixed timeout became a CPU win, and an escorted spear/crossbow army turned one CPU win into a scripted win. In short equal-budget encounters, pure cavalry caused no additional losses against the mixed knight/spear line, though one previously won bout was still ongoing at the cutoff. The cavalry-plus-archer encounters kept all outcomes; pure bows gained one net win against that particular mixed line. These samples do not establish general balance; keeping shields in front is still a follow-up for army positioning.
+
+Test suite: 308 passed with the same seven pre-existing failures; phone emulation recruited a knight, spear, archer and crossbowman via the normal CPU Conquest menu. No physical-device or two-phone multiplayer claim.
+
+Rollback checkpoint: v0.3.80 (52f32f1fa05e077fb6cc8aced0151d4d4a898304).

@@ -2921,6 +2921,17 @@ function arrowShieldEntry(q,x,y,dx,dy){
  if(u< -7)return Infinity;
  return segmentBoxEntry(u,v,dx*nx+dy*ny,-dx*ny+dy*nx,-9,9,-32,32);
 }
+// Roll once for this defender/projectile pair. Holding a spear in the
+// arrow's path is a chance to deflect, not the certainty of a solid shield.
+function spearDeflectionSucceeds(defender,arrow){
+ let h=2166136261;
+ const key=String(defender.id)+'|'+String(arrow.id);
+ for(let i=0;i<key.length;i++)h=Math.imul(h^key.charCodeAt(i),16777619);
+ h=Math.imul(h^(h>>>16),0x7feb352d);
+ h=Math.imul(h^(h>>>15),0x846ca68b);
+ const roll=((h^(h>>>16))>>>0)/4294967296;
+ return roll<(arrow.bolt?.25:.55);
+}
 function resolveArrowImpact(a,ox,oy){
  const dx=a.x-ox,dy=a.y-oy,dir=Math.sign(dx)||1,length2=dx*dx+dy*dy;
  const minX=Math.min(ox,a.x),maxX=Math.max(ox,a.x);
@@ -2944,7 +2955,9 @@ function resolveArrowImpact(a,ox,oy){
   const giant=q.unit==='giant',half=giant?34:13;
   const body=segmentBoxEntry(ox,oy,dx,dy,q.x-(q.down>.35?Math.max(half,29):half),q.x+(q.down>.35?Math.max(half,29):half),base+5,base+(giant?175:q.down>.35?25:q.crouch?52:76));
   const shield=arrowShieldEntry(q,ox,oy,dx,dy);
-  const axe=arrowAxeEntry(q,ox,oy,dx,dy),t=Math.min(body,shield,axe);
+  let axe=arrowAxeEntry(q,ox,oy,dx,dy);
+  if(axe<Infinity&&q.role==='spearman'&&!spearDeflectionSucceeds(q,a))axe=Infinity;
+  const t=Math.min(body,shield,axe);
   if(t<best){best=t;target=q;kind=axe<=Math.min(shield,body)?'axe':shield<=body?'shield':'body'}
  }
  // Closed gates intercept arrows before targets behind the timber.
