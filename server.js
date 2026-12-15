@@ -542,7 +542,7 @@ function conquestTick(){
   }else castle.capture=0;
  }
 }
-function resetConquest(){resetWatchRecruits();resetGiantProps();wizardSpells.length=0;squadPlans[0]=squadPlans[1]=null;nextSquadTick=0;for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined)horses.splice(j,1);for(const [k,p] of players)if(p.team!==undefined){players.delete(k);minds.delete(p.id)}for(let j=arrows.length-1;j>=0;j--)if(arrows[j].team!==undefined)arrows.splice(j,1);victory=null;for(const c of castles){c.gate=360;c.capture=0;c.occupants=0;for(const post of c.towers)for(const a of post.archers)clearTowerArcher(a)}for(const t of outposts){t.hp=OUTPOST_HP;t.damaged=0;t.fell=0;for(const a of t.archers)clearTowerArcher(a)}for(const c of commanders.values()){c.gold=240;c.order='advance';c.next=0;c.think=0}}
+function resetConquest(){spearReliefPlans.fill(null);resetWatchRecruits();resetGiantProps();wizardSpells.length=0;squadPlans[0]=squadPlans[1]=null;nextSquadTick=0;for(let j=horses.length-1;j>=0;j--)if(horses[j].team!==undefined)horses.splice(j,1);for(const [k,p] of players)if(p.team!==undefined){players.delete(k);minds.delete(p.id)}for(let j=arrows.length-1;j>=0;j--)if(arrows[j].team!==undefined)arrows.splice(j,1);victory=null;for(const c of castles){c.gate=360;c.capture=0;c.occupants=0;for(const post of c.towers)for(const a of post.archers)clearTowerArcher(a)}for(const t of outposts){t.hp=OUTPOST_HP;t.damaged=0;t.fell=0;for(const a of t.archers)clearTowerArcher(a)}for(const c of commanders.values()){c.gold=240;c.order='advance';c.next=0;c.think=0}}
 const minds=new Map();
 let nextBotRole=0,nextBotProfile=0,lastLobbySpawn=0;
 const roles=['knight','archer','spearman'];
@@ -1707,6 +1707,57 @@ function wireWizardSpells(){
  return wizardSpells.map(s=>({id:s.id,kind:s.kind,x:Math.round(s.x),y:Math.round(s.y),age:(battleTick-s.start)/30}));
 }
 
+const spearReliefPlans=[null,null];
+function canRelieveSpear(p){
+ return p&&p.role==='spearman'&&!p.dead&&p.grounded&&!p.down&&!p.burn&&!p.wizardCaught&&
+   !p.grabbedBy&&!p.hurled&&!p.moraleRetreat&&!p.attack&&!p.charging&&p.st>16&&
+   p.hp>maxFighterHealth(p)*.32&&Math.abs(p.knock||0)<52&&(p.stagger||0)<.13;
+}
+// One nearby reserve covers a newly opened gap. Never order the entire
+// rank forward, or step out of cover once the charge is already close.
+function planSpearRelief(team,allies,enemies,previous,tick=battleTick){
+ const dir=team===0?1:-1;
+ const riders=enemies.filter(q=>q.mounted&&!q.dead&&!q.down);
+ if(!riders.length)return null;
+ const down=allies.filter(q=>q.role==='spearman'&&!q.dead&&q.lastCombatTick>=(tick-23)&&
+   (q.down>.10||!q.grounded&&(Math.abs(q.knock||0)>52||(q.vy||0)>25)));
+ const guards=allies.filter(canRelieveSpear);
+ let best=null;
+ const offer=(p,rider,front,level,end)=>{
+  const gap=(rider.x-p.x)*dir,approach=-(rider.vx||0)*dir;
+  if(gap<=33||gap>335||Math.abs(p.y-rider.y)>61||Math.abs(p.y-level)>44||
+    (approach< -75&&gap>175))return;
+  const progress=(front-p.x)*dir;
+  if(progress<=7||progress>145)return;
+  // A standing spear already filling this gap is not a vacancy.
+  if(guards.some(q=>q!==p&&(q.x-p.x)*dir>14&&(rider.x-q.x)*dir>30&&
+     Math.abs(q.y-p.y)<46&&Math.abs(q.x-front)<75))return;
+  const mustBrace=gap<=210||approach>115&&gap-approach*.28<=220;
+  const x=p.x+dir*Math.min(42,progress-6,Math.max(0,gap-191));
+  if(!mustBrace&&Math.abs(x-p.x)<10)return;
+  const score=gap+progress*.24-(previous?.id===p.id?23:0);
+  if(!best||score<best.score)best={id:p.id,rider:rider.id,front,level,until:end,x,brace:mustBrace,dir,score};
+ };
+ // A very short commitment survives the casualty disappearing from the
+ // roster, but is invalidated immediately by a new frontline or threat.
+ if(previous&&tick<=previous.until){
+  const p=guards.find(q=>q.id===previous.id),rider=riders.find(q=>q.id===previous.rider);
+  if(p&&rider)offer(p,rider,previous.front,previous.level,previous.until);
+  if(best)return best; // Keep the selected reserve while it still can cover.
+ }
+ for(const q of down)for(const rider of riders)if((rider.x-q.x)*dir>22&&Math.abs(rider.x-q.x)<268){
+  for(const p of guards)offer(p,rider,q.x,floorAt(q.x),tick+11);
+ }
+ return best;
+}
+function spearReliefInput(p,plan,m){
+ if(!plan||plan.id!==p.id||!canRelieveSpear(p))return;
+ if(m)m.spearRelief={tick:battleTick,kind:plan.brace?'cover-brace':'cover-step',rider:plan.rider};
+ if(p.face!==plan.dir)return {axis:plan.dir*.32};
+ if(plan.brace)return {axis:0,block:true,brace:true};
+ const delta=plan.x-p.x;
+ return {axis:Math.sign(delta)*.52,pass:true};
+}
 function tickBots(){
  if(!commanders.size&&![...players.values()].some(p=>p.chosen&&!p.bot)){for(const [key,p] of players)if(p.bot){players.delete(key);minds.delete(p.id)}return;}
  if(!minds.size)return;
@@ -1721,6 +1772,8 @@ function tickBots(){
  const castleNeeds=commanders.size===2&&victory===null?[0,1].map(t=>castleRangedNeed(t,field[t],field[1-t])):[];
  const watchNeeds=castleNeeds.length?new Map(outposts.filter(t=>t.hp).map(t=>[t,watchRangedNeed(t,field[1-t.team])])):null;
  if(watchNeeds&&watchRecruits.size)releaseQuietReserves(castleNeeds,watchNeeds);
+ for(const team of [0,1])spearReliefPlans[team]=castleNeeds.length?
+  planSpearRelief(team,field[team],field[1-team],spearReliefPlans[team]):null;
  const hostileShots=[arrows.filter(a=>a.team===1),arrows.filter(a=>a.team===0)];
  const solo=contenders.filter(p=>p.team===undefined),soloShots=arrows.filter(a=>a.team===undefined);
  if(commanders.size===2&&battleTick>=nextSquadTick){
@@ -1735,7 +1788,7 @@ function tickBots(){
    p.input=reaction||decide(p,solo,soloShots,mind,dt,floorAt,W);
   }
   else p.input=p.unit==='dragon'||p.unit==='giant'||p.unit==='wizard'||p.grabbedBy||p.hurled||p.wizardCaught?{}:
-   rangedSupportOrder(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team],castleNeeds[p.team],watchNeeds)??armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
+   spearReliefInput(p,spearReliefPlans[p.team],minds.get(p.id))??rangedSupportOrder(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team],castleNeeds[p.team],watchNeeds)??armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
  }
 }
 resetGiantProps();

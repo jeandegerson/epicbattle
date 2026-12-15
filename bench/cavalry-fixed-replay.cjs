@@ -50,14 +50,15 @@ function sim(file,start,team,seconds,schedule){
   }
   step();
   for(const x of a.arrows)if(x.team===team&&!/^(watch|castle)-/.test(x.owner))seenShots.add(x.id);
-  if(tick%90===0||process.env.SPEAR_DETAIL==='1'&&tick>=510&&tick<=600&&tick%3===0){
+  if(tick%90===0||process.env.SPEAR_DETAIL==='1'&&tick>=510&&tick<=660&&tick%3===0){
    const all=[...a.players.values()].filter(p=>!p.dead),d=team===0?1:-1;
    const ranks=all.filter(p=>p.team===team&&p.role==='spearman');
    const bows=all.filter(p=>p.team===team&&p.role==='archer');
    const pack=p=>({id:p.id,x:Math.round(p.x),hp:Math.round(p.hp),v:Math.round((p.vx||0)*d),face:p.face*d,
     horseHP:p.horse&&Math.round(p.horse.hp),stamina:Math.round(p.st||0),down:+(p.down||0).toFixed(2),grounded:!!p.grounded,
     y:Math.round(p.y),order:p.input?.brace?'brace':p.input?.hit?'attack':p.input?.axis?'move':'hold',
-    attack:+(p.attack||0).toFixed(2),charging:!!p.charging,braced:!!p.braced,decision:a.minds.get(p.id)?.rangedIntent?.kind});
+    attack:+(p.attack||0).toFixed(2),charging:!!p.charging,braced:!!p.braced,decision:a.minds.get(p.id)?.rangedIntent?.kind,
+    relief:a.minds.get(p.id)?.spearRelief?.tick===a.tick()?a.minds.get(p.id).spearRelief.kind:undefined});
    frames.push({tick,shots:seenShots.size,ranks:ranks.map(pack),bows:bows.map(pack),
     riders:all.filter(p=>p.team!==team&&p.mounted).map(pack)});
   }
