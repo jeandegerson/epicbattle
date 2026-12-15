@@ -97,22 +97,48 @@ function armySize(team){
  for(const {p} of watchRecruits.values())if(p.team===team)n++;
  return n;
 }
-function watchArcherOrder(p,enemies){
- if(commanders.size!==2||victory!==null||(p.unit!=='archer'&&p.unit!=='crossbowman')||p.dead||p.down||p.burn||p.grabbedBy||p.hurled||p.wizardCaught||
-    p.moraleRetreat||p.attack||p.charging||!p.grounded)return;
+// An empty perch is not a task. Judge pressure at each watch independently;
+ // a fight at the forward watch should not pull recruits into the rear watch.
+function watchRangedNeed(post,enemies){
+ let nearest=Infinity,incoming=0,close=0;
+ for(const q of enemies){
+  if(q.dead||q.unit==='horse')continue;
+  const dx=q.x-post.x,d=Math.abs(dx);
+  if(d>480)continue;
+  nearest=Math.min(nearest,d);
+  if(d<205)close++;
+  if(d<365&&(q.vx||0)*Math.sign(dx)<-24)incoming++;
+ }
+ const hitRecently=battleTick-(post.damaged??-9999)<75;
+ const urgent=nearest<=168||(hitRecently&&nearest<=255)||close>=2;
+ const threatened=urgent||incoming>=2||(hitRecently&&nearest<=365);
+ return {nearest,urgent,threatened};
+}
+function watchArcherOrder(p,allies,enemies,needs){
+ if(!needs||(p.unit!=='archer'&&p.unit!=='crossbowman')||p.dead||p.down||p.burn||p.grabbedBy||p.hurled||p.wizardCaught||
+    p.moraleRetreat||p.attack||p.charging||!p.grounded||(p.watchPerchRestUntil||0)>battleTick)return;
  const dir=p.team===0?1:-1;
  let post=null,nearest=Infinity;
  for(const t of outposts){
-  const dx=t.x-p.x,d=Math.abs(dx);
-  if(t.team!==p.team||!t.hp||dir*dx< -44||d>825||d>=nearest||
-     t.archers.filter(a=>!a.dead).length>=WATCH_ARCHER_CAP)continue;
+  const dx=t.x-p.x,d=Math.abs(dx),need=needs.get(t);
+  if(t.team!==p.team||!t.hp||!need?.threatened||dir*dx< -32||d>300||d>=nearest)continue;
+  const guards=t.archers.filter(a=>!a.dead).length;
+  if(guards>=WATCH_ARCHER_CAP)continue;
+  // Keep the only nearby ranged fighter with an advancing screen unless
+  // the watch itself is in immediate danger and has lost a defender.
+  const ahead=q=>q!==p&&!q.dead&&!q.down&&!q.moraleRetreat&&dir*(q.x-p.x)>12&&dir*(q.x-p.x)<450;
+  const escort=allies.some(q=>ahead(q)&&q.role!=='archer'&&q.unit!=='wizard'&&q.unit!=='dragon'&&
+    (dir*(q.vx||0)>14||dir*(q.x-t.x)>28));
+  const cover=allies.some(q=>ahead(q)&&(q.unit==='archer'||q.unit==='crossbowman'));
+  if(escort&&!cover&&(!need.urgent||guards>=2))continue;
   post=t;nearest=d;
  }
  if(!post)return;
  if(nearest>17){
-  // Don't run past an immediate threat to get to an open perch.
-  if(enemies.some(q=>Math.abs(q.x-p.x)<123&&Math.abs(q.y-p.y)<82))return;
-  return {axis:Math.sign(post.x-p.x)*.86,pass:true};
+  const axis=Math.sign(post.x-p.x);
+  if(enemies.some(q=>!q.dead&&(q.x-p.x)*axis>=0&&(post.x-q.x)*axis>=0&&
+    Math.abs(q.x-p.x)<123&&Math.abs(q.y-p.y)<82))return;
+  return {axis:axis*.86,pass:true};
  }
  return occupyRangedPerch(p,post);
 }
@@ -166,17 +192,18 @@ function castleArcherOrder(p,enemies,need){
  const order=occupyRangedPerch(p,post);need.alive++;
  return order;
 }
-function releaseCastleReserves(needs){
+function releaseQuietReserves(castleNeeds,watchNeeds){
  for(const [id,entry] of watchRecruits){
   const {p,post,archer}=entry;
-  if(!post.castlePerches)continue;
-  if(needs[p.team].nearest<810){entry.quietSince=null;continue;}
+  const castle=!!post.castlePerches;
+  const nearby=castle?castleNeeds[p.team].nearest<810:(watchNeeds.get(post)?.nearest??Infinity)<480;
+  if(nearby){entry.quietSince=null;continue;}
   entry.quietSince??=battleTick;
   if(battleTick-entry.quietSince<300)continue;
   watchRecruits.delete(id);archer.dead=true;archer.shot=0;
   const dir=p.team===0?1:-1;
   p.x=post.x+dir*24;p.y=floorAt(p.x);p.grounded=true;p.face=dir;
-  p.vx=0;p.vy=0;p.input={};p.castlePerchRestUntil=battleTick+240;
+  p.vx=0;p.vy=0;p.input={};p[castle?'castlePerchRestUntil':'watchPerchRestUntil']=battleTick+240;
   if(p.unit==='crossbowman')p.crossbowReloadUntil=Math.max(p.crossbowReloadUntil||0,archer.nextShot||0);
   players.set(p,p);
  }
@@ -1535,7 +1562,8 @@ function tickBots(){
  }
  const field=[contenders.filter(p=>p.team===0&&!p.dead),contenders.filter(p=>p.team===1&&!p.dead)];
  const castleNeeds=commanders.size===2&&victory===null?[0,1].map(t=>castleRangedNeed(t,field[t],field[1-t])):[];
- if(castleNeeds.length&&watchRecruits.size)releaseCastleReserves(castleNeeds);
+ const watchNeeds=castleNeeds.length?new Map(outposts.filter(t=>t.hp).map(t=>[t,watchRangedNeed(t,field[1-t.team])])):null;
+ if(watchNeeds&&watchRecruits.size)releaseQuietReserves(castleNeeds,watchNeeds);
  const hostileShots=[arrows.filter(a=>a.team===1),arrows.filter(a=>a.team===0)];
  const solo=contenders.filter(p=>p.team===undefined),soloShots=arrows.filter(a=>a.team===undefined);
  if(commanders.size===2&&battleTick>=nextSquadTick){
@@ -1550,7 +1578,7 @@ function tickBots(){
    p.input=reaction||decide(p,solo,soloShots,mind,dt,floorAt,W);
   }
   else p.input=p.unit==='dragon'||p.unit==='giant'||p.unit==='wizard'||p.grabbedBy||p.hurled||p.wizardCaught?{}:
-   castleArcherOrder(p,field[1-p.team],castleNeeds[p.team])??watchArcherOrder(p,field[1-p.team])??armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
+   castleArcherOrder(p,field[1-p.team],castleNeeds[p.team])??watchArcherOrder(p,field[p.team],field[1-p.team],watchNeeds)??armyDecision(p,field[p.team],field[1-p.team],hostileShots[p.team],minds.get(p.id),squadPlans[p.team]);
  }
 }
 resetGiantProps();

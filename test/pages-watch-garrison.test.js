@@ -12,7 +12,7 @@ function game(seed=71){
  }};
  const ctx=vm.createContext({self,crypto:{randomUUID:()=>String(++id)},Math:math,Date:{now:()=>tick*1000/30}});
  // Use the nominal midpoint for the exact-damage assertions in this fixture.
- vm.runInContext(source+'\ndamageVariationRoll=()=>.5;globalThis.engine={players,outposts,castles,recruit,commanders,watchRecruits,armySize,watchHit,hitGarrison,nextEnemyWatch,floorAt,resetConquest,castleRangedNeed};',ctx);
+ vm.runInContext(source+'\ndamageVariationRoll=()=>.5;globalThis.engine={players,outposts,castles,recruit,commanders,watchRecruits,armySize,watchHit,hitGarrison,nextEnemyWatch,floorAt,resetConquest,castleRangedNeed,watchRangedNeed,watchArcherOrder};',ctx);
  const a=ctx.engine;
  const message=(seat,type,body)=>self.onmessage({data:{seat,type,data:JSON.stringify(body)}});
  for(const [i,seat] of ['local','guest'].entries()){
@@ -27,32 +27,54 @@ function game(seed=71){
 function watch(a,team){
  return [...a.outposts].filter(t=>t.team===team).sort((x,y)=>(x.x-y.x)*(team===0?1:-1));
 }
-for(const team of [0,1])test('recruited field archers fill open watches in order and keep army slots, team '+team,()=>{
- const a=game(54000+team);
- const archers=Array.from({length:4},()=>a.deploy(team,'archer'));
- const [near,far]=watch(a,team);
- for(let i=0;i<1000&&a.watchRecruits.size<2;i++)a.tick();
- assert.equal(a.watchRecruits.size,2);
- assert.equal(a.armySize(team),4);
- assert.equal(near.archers.filter(q=>!q.dead).length,3);
- assert.equal(far.archers.filter(q=>!q.dead).length,3);
- assert.notEqual(near.archers[2].id,far.archers[2].id);
- assert.ok(archers.some(p=>p.id===near.archers[2].id));
- assert.ok([...a.players.values()].some(p=>p.unit==='archer'));
- assert.ok(a.castles.every(c=>c.towers.every(t=>t.archers.length===3)));
+function threaten(a,tower,dist=145){
+ const q=a.deploy(1-tower.team,'knight'),dir=tower.team===0?1:-1;
+ q.bot=false;q.last=1e8;q.inv=500;q.x=tower.x+dir*dist;q.y=a.floorAt(q.x);
+ return q;
+}
+for(const team of [0,1])test('opening crossbow follows the attack past two safe watches, team '+team,()=>{
+ const a=game(54000+team),dir=team===0?1:-1,[near,far]=watch(a,team);
+ const troop=['knight','spearman','axeman','crossbowman'].map(role=>a.deploy(team,role));
+ const bow=troop[3];
+ for(let i=0;i<650&&dir*(bow.x-far.x)<40;i++)a.tick();
+ assert.ok(dir*(bow.x-far.x)>=40,'the crossbow actually passed both empty perches');
+ assert.equal(a.watchRecruits.size,0);assert.equal(a.armySize(team),4);
+ assert.equal(near.archers.length,2);assert.equal(far.archers.length,2);
+});
+for(const team of [0,1])test('an attack at the front watch does not recruit into the safe rear watch, team '+team,()=>{
+ const a=game(365+team),[rear,front]=watch(a,team),p=a.deploy(team,'crossbowman'),q=a.deploy(team,'archer');
+ threaten(a,front);
+ p.x=rear.x;p.y=a.floorAt(p.x);p.grounded=true;
+ q.x=front.x;q.y=a.floorAt(q.x);q.grounded=true;
+ a.tick();
+ assert.ok(a.players.has(p));assert.ok(!a.watchRecruits.has(p.id));
+ assert.equal(a.watchRecruits.get(q.id)?.post,front);assert.equal(a.armySize(team),2);
  const h=a.frames.get('local'),g=a.frames.get('guest');
  assert.deepEqual(h.war.outposts,g.war.outposts);
- assert.equal(team===0?h.war.count:g.war.count,4);
- assert.ok(h.war.outposts.some(t=>t.archers.some(x=>x.id===near.archers[2].id&&x.recruited)));
- assert.ok(!h.players.some(p=>p.id===near.archers[2].id),'no duplicate standing on the ground');
- const threat=a.deploy(1-team,'knight');threat.bot=false;threat.last=1e8;
- threat.x=far.x+(team===0?1:-1)*280;threat.y=a.floorAt(threat.x);threat.inv=0;
- let fired=false;
- for(let j=0;j<150&&!fired;j++){a.tick();fired=a.frames.get('local').arrows.some(x=>x.owner===far.archers[2].id);}
- assert.ok(fired,'the recruit actually fires from the watch');
+ assert.ok(!h.players.some(x=>x.id===q.id),'the tower archer does not duplicate on the ground');
+});
+test('a crossbow stays with its advancing escort even near a threatened watch whose original guards are intact',()=>{
+ const a=game(),[,t]=watch(a,0),p=a.deploy(0,'crossbowman'),knight=a.deploy(0,'knight'),foe=threaten(a,t);
+ p.x=t.x;p.y=a.floorAt(p.x);p.grounded=true;
+ knight.x=t.x+60;knight.vx=140;
+ const need=new Map([[t,a.watchRangedNeed(t,[foe])]]);
+ assert.equal(a.watchArcherOrder(p,[p,knight],[foe],need),undefined);
+ t.archers[0].dead=true;
+ assert.ok(a.watchArcherOrder(p,[p,knight],[foe],need),'an immediate attack and a lost defender justify reinforcing');
+});
+test('a paid watch reinforcement rejoins the field after ten quiet seconds',()=>{
+ const a=game(),[,t]=watch(a,0),p=a.deploy(0,'archer'),foe=threaten(a,t);
+ p.x=t.x;p.y=a.floorAt(p.x);p.grounded=true;a.tick();
+ assert.ok(a.watchRecruits.has(p.id));
+ a.players.delete(foe);a.tick(299);
+ assert.ok(a.watchRecruits.has(p.id));
+ a.tick(3);assert.ok(a.players.has(p));
+ assert.ok(!a.watchRecruits.has(p.id));assert.equal(a.armySize(0),1);
+ assert.equal(t.archers.filter(q=>!q.dead).length,2);
 });
 test('a fallen recruit frees a perch and resetting restores the original garrison',()=>{
  const a=game(),tower=watch(a,0)[0];
+ threaten(a,tower);
  const originals=Array.from(tower.archers,x=>x.id);
  const p=a.deploy(0,'archer');p.x=tower.x;p.y=a.floorAt(p.x);a.tick();
  assert.equal(a.armySize(0),1);
@@ -66,7 +88,7 @@ test('a fallen recruit frees a perch and resetting restores the original garriso
  assert.equal(a.armySize(0),0);
 });
 test('collapse unseats a surviving archer, accounts for injuries and never duplicates the unit',()=>{
- const a=game(),enemy=1,tower=a.nextEnemyWatch(enemy);
+ const a=game(),enemy=1,tower=a.nextEnemyWatch(enemy);threaten(a,tower);
  const p=a.deploy(0,'archer');p.x=tower.x;p.y=a.floorAt(p.x);a.tick();
  assert.equal(a.watchRecruits.size,1);
  const hp=p.hp;
@@ -78,6 +100,7 @@ test('collapse unseats a surviving archer, accounts for injuries and never dupli
 });
 test('a crossbowman fills the lower gallery, launches bolts and takes exactly one army slot',()=>{
  const a=game(),tower=watch(a,0)[0];
+ threaten(a,tower);
  const crossbow=a.deploy(0,'crossbowman');crossbow.x=tower.x;crossbow.y=a.floorAt(crossbow.x);a.tick();
  const seated=tower.archers.find(x=>x.id===crossbow.id);
  assert.equal(seated.unit,'crossbowman');assert.equal(tower.archers.length,3);
@@ -163,4 +186,13 @@ test('a fresh field archer walks from the spawn to the stairs during a siege',()
  for(let i=0;i<120&&!a.watchRecruits.has(p.id);i++)a.tick();
  assert.ok(a.watchRecruits.has(p.id));
  assert.ok(p.x>spawn+50);
+});
+
+test('one retreating enemy at range is not a reinforcement signal for an undamaged watch',()=>{
+ const a=game(),t=watch(a,0)[1];
+ const enemy={x:t.x+285,vx:155};
+ assert.equal(a.watchRangedNeed(t,[enemy]).threatened,false);
+ assert.equal(a.watchRangedNeed(t,[{...enemy,vx:-155},{x:t.x+323,vx:-70}]).threatened,true);
+ t.damaged=0;
+ assert.equal(a.watchRangedNeed(t,[enemy]).threatened,true);
 });
