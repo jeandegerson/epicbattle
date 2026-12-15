@@ -1632,8 +1632,15 @@ function armyDecision(p,allies,enemies,shots,m,squad){
    return {axis:0,gateStrike:true,hit:!p.charging||p.charge<.64};
   }
   if(p.attack||p.charging)return {axis:0,hit:false};
-  const inQueue=allies.some(q=>q!==p&&q.unit!=='dragon'&&
-   (q.x-p.x)*dir>5&&(q.x-p.x)*dir<41&&Math.abs(q.y-p.y)<52);
+  // A fallen ally does not block the clear approach. In a contested
+  // doorway keep the original pacing while the front deals with defenders.
+  const inQueue=allies.some(q=>{
+   const ahead=(q.x-p.x)*dir;
+   if(q===p||q.unit==='dragon'||q.dead||ahead<=5||ahead>=41||Math.abs(q.y-p.y)>=52)return false;
+   if(!(q.down>.35)&&!q.grabbedBy&&!q.hurled&&!q.wizardCaught)return true;
+   return enemies.some(e=>!e.dead&&!(e.down>.35)&&Math.abs(e.y-p.y)<80&&
+    (e.x-castle.door)*dir<=0&&Math.abs(e.x-p.x)<250);
+  });
   if(inQueue){
    m.gateQueueSince??=battleTick;
    if(battleTick-m.gateQueueSince<18)return {axis:0};
