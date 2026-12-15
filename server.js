@@ -678,6 +678,60 @@ function courtyardEntry(p,allies,enemies,castle,watch,dir){
  return {axis,pass:true,lookDir:dir,aimY:axis*dir<0?-.55:0,
   jump:!!axis&&p.grounded&&floorAt(p.x+Math.sign(axis)*24)>p.y+20};
 }
+// A knight may lift an existing shield for a spear just behind it.
+ // Do not move the rank or add a projectile hitbox: verify that the
+ // ordinary raised shield can actually meet the incoming trajectory.
+function coverSpearFromArrow(p,allies,enemies,shots,m){
+ if(p.unit!=='knight'||p.mounted||p.dead||p.inv||!p.grounded||p.shieldBroken||
+  p.st<27||p.burn||p.down||p.stagger>.12||p.attack||p.charging||p.moraleRetreat||
+  Math.abs(p.vx||0)>95)return;
+ const face=p.face;
+ if(enemies.some(e=>!e.dead&&Math.abs(e.y-p.y)<85&&
+  (Math.abs(e.x-p.x)<127||e.mounted&&Math.abs(e.x-p.x)<380&&
+   (e.vx||0)*Math.sign(p.x-e.x)>100))){
+  m.spearShieldCover=null;return;
+ }
+ const last=m.spearShieldCover;
+ if(last&&last.face===face&&last.until>=battleTick&&shots.some(a=>a.id===last.id)){
+  return {axis:0,block:true,aimX:last.aimX,aimY:last.aimY};
+ }
+ m.spearShieldCover=null;
+ const spears=allies.filter(q=>q.role==='spearman'&&!q.dead&&!q.down&&!q.mounted&&q.grounded&&
+  !q.wizardCaught&&!q.hurled&&!q.moraleRetreat&&Math.abs(q.y-p.y)<68&&
+  (p.x-q.x)*face>42&&(p.x-q.x)*face<145);
+ if(!spears.length)return;
+ let best;
+ for(const a of shots){
+  if((a.vx||0)*face>=-230)continue;
+  const t=(p.x-a.x)/a.vx;
+  if(t<.065||t>.23||a.life<t||best&&t>=best.t)continue;
+  const at=time=>a.y+a.vy*time-190*time*time;
+  const knightY=at(t)-p.y;
+  // Keep the normal self-defense input when this is already a body shot.
+  if(knightY>=9&&knightY<=75)continue;
+  if(!spears.some(q=>{
+   const impact=(q.x-a.x)/(a.vx-(q.vx||0));
+   if(impact<=t||impact>Math.min(a.life,.42))return false;
+   const y=at(impact)-q.y;
+   return y>15&&y<(q.crouch?50:72);
+  }))continue;
+  const atShield=at(Math.max(0,t-27/Math.abs(a.vx)));
+  const aimY=Math.max(-.72,Math.min(.72,arrowGuardAim(p,atShield).aimY));
+  const aimX=Math.sqrt(1-aimY*aimY);
+  const raised={...p,block:true,crouch:false,shieldAngle:Math.atan2(aimY,face*aimX)};
+  let reachable=false;
+  for(let i=0;i<6;i++){
+   const from=Math.max(0,t-.10)+i*.018,to=from+.018;
+   if(arrowShieldEntry(raised,a.x+a.vx*from,at(from),a.vx*(to-from),at(to)-at(from))<Infinity){
+    reachable=true;break;
+   }
+  }
+  if(reachable)best={id:a.id,t,face,aimX,aimY,until:battleTick+Math.ceil(t/dt)+1};
+ }
+ if(!best)return;
+ m.spearShieldCover=best;
+ return {axis:0,block:true,aimX:best.aimX,aimY:best.aimY};
+}
 function armyDecision(p,allies,enemies,shots,m,squad){
  if(p.dead||!m||commanders.size<2||victory!==null)return {};
  if(p.role==='axeman'&&tryAxeParry(p,shots))return {};
@@ -748,6 +802,10 @@ function armyDecision(p,allies,enemies,shots,m,squad){
   if(archer)return {...march(target,.57),pass:true};
   if(Math.abs(delta)<16&&Math.abs(velocity)<25)return {axis:0,pass:true};
   return {axis:Math.abs(error)<10?0:Math.sign(error)*Math.min(p.mounted?.42:.58,Math.max(.12,Math.abs(error)/105)),pass:true};
+ }
+ if(p.unit==='knight'&&shots.length){
+  const cover=coverSpearFromArrow(p,allies,enemies,shots,m);
+  if(cover)return cover;
  }
  if(order?.recall&&!p.attack&&!p.charging&&gap>145&&Math.abs(order.position-p.x)>26)return march(order.position,p.mounted?1:.86);
  if(siege&&castle.gate>0&&!archer&&depth<0){
