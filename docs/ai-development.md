@@ -55,3 +55,31 @@ Tested two recruitment-only responses to an approaching horse: a general spear p
 In seed 8701 on side 1 the first spear arrived at the same time in all variants: the AI had already spent most of its gold by the time the new horse was moving into range. The experiments bought the second spear at 90.2 s instead of 98.5 s, but the first still met the horse without nearby healthy covering units while the opposing bows stayed active. The next experiment should coordinate a spear with existing troops and garrison cover rather than buy more unsupported recruits. No changes to economy, strength, visuals, or production.
 
 The bench now counts crossbow bolts separately (both bow classes share the same AI role) and records positions of available covering troops in trace mode. The previous pinned outcome records remain historical; regenerate candidate diagnostics before comparing arrow/bolt counts. The nine pre-existing test failures reproduced on unmodified v0.3.57.
+
+## 2026-12-16: refresh the baseline and check a home-spear override
+
+Rebased the **measurement**, not the old development Worker, onto the
+actual production rules. The production Worker from v0.3.103 is unchanged
+in v0.3.104 (a texture-only release) and matched the served JavaScript.
+The new reproducible results are in `bench/baselines/utility-v0.3.103.jsonl`.
+
+- 40 deterministic games, both mirrored sides and all ten unit types:
+  **1 CPU win, 12 scripted wins, 27 timeouts**; zero cap, economy or
+  non-finite-state violations. Pure cavalry no longer took a win in this
+  matrix (one CPU win, three timeouts), but both mixed-army pivots and the
+  screened crossbows defeated the CPU in all four of their respective games.
+- Experiment: when a mounted enemy is moving toward a castle within 1,050
+  world units and the CPU has no healthy spear close to home, buy a spear
+  before a crossbow or the ordinary selection, if it is affordable.
+  Replayed all 40 games; deterministic diagnostics, deployments and
+  outcomes were identical to the baseline. The override adds nothing at
+  this trigger and was not activated in production. The Worker-only
+  experiment is in `bench/experiments/home-spear-v0.3.103.patch`.
+- All seven AI benchmark tests passed. A better next target is to create
+  support from troops already alive when the opponent switches composition,
+  and to inspect the screened crossbow approach separately rather than
+  adding another purchase priority.
+
+To reproduce, run the matrix commands above with the production Worker
+from `0516aba4c400ade5a04dada549c85f3b32d197ea`, then with the experiment
+applied to that Worker. Compare the results against the new baseline file.
