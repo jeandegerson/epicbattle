@@ -209,3 +209,28 @@ for(const type of ['archer','crossbowman'])test('full castle and watchtower leav
   a.players.delete(q);p.charging=false;p.attack=0;p.charge=0;
  }
 });
+
+test('both clients get the same entrant and departure clocks without changing garrison or army size',()=>{
+ const a=game(),[,t]=watch(a,0),p=a.deploy(0,'crossbowman'),foe=threaten(a,t);
+ p.x=t.x-7;p.y=a.floorAt(p.x);p.grounded=true;t.archers[0].dead=true;
+ a.tick(3);
+ const marks=()=>['local','guest'].map(seat=>{
+  const f=a.frames.get(seat);
+  return {at:f.war.tick,inside:f.war.outposts.find(o=>o.id===t.id).archers.find(x=>x.id===p.id),field:f.players.find(x=>x.id===p.id)};
+ });
+ const entering=marks();
+ assert.deepEqual(entering[0].inside.entry,entering[1].inside.entry);
+ assert.ok(entering[0].inside.entry[0]<=entering[0].at);
+ assert.ok(Math.abs(entering[0].inside.entry[1]-t.x)<=17);
+ assert.ok(!entering[0].field&&!entering[1].field);
+ assert.equal(a.armySize(0),1);
+ a.players.delete(foe);
+ a.tick(306);
+ const exiting=marks();
+ assert.deepEqual(exiting[0].field.towerExit,exiting[1].field.towerExit);
+ assert.equal(exiting[0].field.towerExit[1],t.x);
+ assert.equal(exiting[0].inside.dead,true);
+ assert.equal(a.armySize(0),1);assert.equal(t.archers.length,2);
+ a.tick(34);
+ assert.equal(marks()[0].field.towerExit,undefined);
+});

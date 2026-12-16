@@ -727,6 +727,7 @@ function wirePlayer(p){
   result.axeParryHeight=Math.round(p.axeParryHeight);
  }
  if(p.axeDeflectSeq)result.axeDeflectSeq=p.axeDeflectSeq;
+ if(p.towerExit&&battleTick-p.towerExit[0]<26)result.towerExit=p.towerExit;
  // The presentation rig inherits the actual impact, without writing
  // its local limb positions back into the battle or flooding normal frames.
  if((p.dead||p.down>.04)&&!p.mounted&&p.unit!=='giant'&&p.unit!=='dragon'&&p.unit!=='wizard')
@@ -817,7 +818,7 @@ function occupyRangedPerch(p,post){
  const open=post.archers.findIndex(a=>a.dead);
  if(open<0||open>=TOWER_RANGED_SLOTS)return;
  const pos=post.archers[open];
- const a={id:p.id,team:p.team,x:pos.x,perch:pos.perch,offset:46,recruited:true,unit:p.unit,
+ const a={id:p.id,team:p.team,x:pos.x,perch:pos.perch,offset:46,recruited:true,unit:p.unit,entry:[battleTick,Math.round(p.x*10)/10,p.face],
   face:p.team===0?1:-1,hp:p.hp,honor:p.honor,nextShot:Math.max(battleTick+46,p.crossbowReloadUntil||0),shot:0};
  post.archers[open]=a;
  watchRecruits.set(p.id,{p,post,archer:a,quietSince:null});players.delete(p);
@@ -874,6 +875,7 @@ function releaseQuietReserves(castleNeeds,watchNeeds){
   if(battleTick-entry.quietSince<300)continue;
   watchRecruits.delete(id);archer.dead=true;archer.shot=0;
   const dir=p.team===0?1:-1;
+  p.towerExit=[battleTick,post.x,archer.x,archer.perch];
   p.x=post.x+dir*24;p.y=floorAt(p.x);p.grounded=true;p.face=dir;
   p.vx=0;p.vy=0;p.input={};p[castle?'castlePerchRestUntil':'watchPerchRestUntil']=battleTick+240;
   if(p.unit==='crossbowman')p.crossbowReloadUntil=Math.max(p.crossbowReloadUntil||0,archer.nextShot||0);
