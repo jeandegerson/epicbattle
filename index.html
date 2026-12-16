@@ -83,7 +83,7 @@ body[data-game] #arenaKeys,body[data-game] #warKeys{pointer-events:none}
 #pagesConnect[hidden],#pagesConnect [hidden]{display:none}#pagesConnect button,#inviteDialog button{min-height:34px;font-size:13px}#pagesConnect button{margin:5px 0 0;display:block;width:100%}#endInvite{display:block;margin-top:8px;background:transparent;box-shadow:none}
 #queueDialog{width:min(86vw,350px);padding:14px;text-align:center;border:4px double #815538;background:#efd8a8;color:#563725}
 #queueDialog::backdrop{background:#30221985}#queueDialog p{margin:0 0 12px}#queueDialog button{display:inline-block;min-height:38px;font-size:14px}#queueDialog button[hidden]{display:none}
-</style><script src="./name-policy.js?v=0.2.67"></script><script src="./pages-config.js"></script><script src="./pages-online.js?v=0.3.103"></script><script src="./spell-motion.js?v=0.2.97"></script><script src="./field-fall.js?v=0.3.98"></script><script src="./tower-motion.js?v=0.3.99"></script><script src="./ranged-motion.js?v=0.3.101"></script><script src="./guard-recovery.js?v=0.3.103"></script><script src="./pages-matchmaking.js?v=0.2.86"></script></head><body><canvas id="c" tabindex="-1" aria-label="The Armed Man battlefield"></canvas><div id="arenaKeys" class="desktop-help">A/D or ←/→ move · Space jump · S crouch · Shift pass<br>J / left click attack · K / right click guard · W/S or mouse aim · M mount if available</div><output id="pagePerf" hidden></output><div id="version">v0.3.105 · Pages</div><button inert id="soundToggle" style="position:absolute;top:32px;right:10px;padding:5px 8px;font:12px Georgia;z-index:2">Sound on</button><button inert id="musicToggle" style="position:absolute;top:32px;right:90px;padding:5px 8px;font:12px Georgia;z-index:2">Music on</button><div id="status"></div><button id="pagesInvite" type="button" hidden>Match invite</button><dialog id="inviteDialog"><p>Share this link, then return to this tab. Your friend can wait here while you’re away.</p><input id="inviteUrl" readonly aria-label="Match invitation link"><button id="shareInvite" type="button" hidden>Share link</button> <button id="copyInvite" type="button">Copy link</button> <button id="closeInvite" type="button">Back to match</button><button id="endInvite" type="button">End this invite</button></dialog><dialog id="queueDialog" aria-labelledby="queueTitle"><h2 class="rubric" id="queueTitle">Online Conquest</h2><p id="queueStatus" role="status" aria-live="polite">Looking for an opponent…</p><button id="queueCancel" type="button">Cancel</button> <button id="queueCPU" type="button" hidden>Play vs CPU instead</button></dialog><div id="pagesConnect" hidden><span id="pagesConnectText" role="status" aria-live="polite"></span><button id="hostFromWaiting" type="button" hidden>Host instead</button><button id="leaveConnection" type="button">Back to menu</button></div><button id="addAI" style="display:none;position:absolute;top:62px;right:10px;padding:6px 9px;font:12px Georgia;z-index:2">Add AI character</button><div id="siegeResult" role="status" aria-live="polite" hidden><span id="siegeOutcome"></span><strong id="siegeHeadline"></strong></div><div id="fieldLedger" aria-label="Conquest army size" hidden>
+</style><script src="./name-policy.js?v=0.2.67"></script><script src="./pages-config.js"></script><script src="./pages-online.js?v=0.3.103"></script><script src="./spell-motion.js?v=0.2.97"></script><script src="./field-fall.js?v=0.3.98"></script><script src="./tower-motion.js?v=0.3.99"></script><script src="./ranged-motion.js?v=0.3.101"></script><script src="./guard-recovery.js?v=0.3.103"></script><script src="./pages-matchmaking.js?v=0.2.86"></script></head><body><canvas id="c" tabindex="-1" aria-label="The Armed Man battlefield"></canvas><div id="arenaKeys" class="desktop-help">A/D or ←/→ move · Space jump · S crouch · Shift pass<br>J / left click attack · K / right click guard · W/S or mouse aim · M mount if available</div><output id="pagePerf" hidden></output><div id="version">v0.3.106 · Pages</div><button inert id="soundToggle" style="position:absolute;top:32px;right:10px;padding:5px 8px;font:12px Georgia;z-index:2">Sound on</button><button inert id="musicToggle" style="position:absolute;top:32px;right:90px;padding:5px 8px;font:12px Georgia;z-index:2">Music on</button><div id="status"></div><button id="pagesInvite" type="button" hidden>Match invite</button><dialog id="inviteDialog"><p>Share this link, then return to this tab. Your friend can wait here while you’re away.</p><input id="inviteUrl" readonly aria-label="Match invitation link"><button id="shareInvite" type="button" hidden>Share link</button> <button id="copyInvite" type="button">Copy link</button> <button id="closeInvite" type="button">Back to match</button><button id="endInvite" type="button">End this invite</button></dialog><dialog id="queueDialog" aria-labelledby="queueTitle"><h2 class="rubric" id="queueTitle">Online Conquest</h2><p id="queueStatus" role="status" aria-live="polite">Looking for an opponent…</p><button id="queueCancel" type="button">Cancel</button> <button id="queueCPU" type="button" hidden>Play vs CPU instead</button></dialog><div id="pagesConnect" hidden><span id="pagesConnectText" role="status" aria-live="polite"></span><button id="hostFromWaiting" type="button" hidden>Host instead</button><button id="leaveConnection" type="button">Back to menu</button></div><button id="addAI" style="display:none;position:absolute;top:62px;right:10px;padding:6px 9px;font:12px Georgia;z-index:2">Add AI character</button><div id="siegeResult" role="status" aria-live="polite" hidden><span id="siegeOutcome"></span><strong id="siegeHeadline"></strong></div><div id="fieldLedger" aria-label="Conquest army size" hidden>
  <div class="ledger-tallies">
   <span id="armyLabel" role="group" aria-label="Army size"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l6-1.5L16 4l-.7 7c-.5 2.7-2.5 4.8-5.3 6.5-2.8-1.7-4.8-3.8-5.3-6.5z" fill="#456087" stroke="#6a4933" stroke-width="1.1"/><path d="M10 4.5v10M6.7 8.3h6.6" fill="none" stroke="#e7c885" stroke-width="1.3"/></svg><span id="fieldArmy">0/14</span></span>
  </div>
@@ -117,7 +117,7 @@ body[data-game] #arenaKeys,body[data-game] #warKeys{pointer-events:none}
  </div>
  <small class="treasury-income"><span id="goldIncome">+3/sec</span></small>
 </div>
-<div class="army-legend" aria-label="Army commanders"><span class="red" id="redCommander">Red army</span><span class="blue" id="blueCommander">Blue army</span></div></div><div class="recruits"><button data-recruit="knight" data-label="Knight">Knight 30</button> <button data-recruit="archer" data-label="Archer">Archer 25</button> <button data-recruit="crossbowman" data-label="Crossbow">Crossbow 40</button> <button data-recruit="spearman" data-label="Spear">Spear 30</button>  <button data-recruit="cavalry" data-label="Lancer">Lancer 90</button> <button data-recruit="dragon" data-label="Dragon">Dragon 200</button> <button data-recruit="axeman" data-label="Axeman">Axeman 45</button> <button data-recruit="giant" data-label="Giant">Giant 180</button> <button data-recruit="wizard" data-label="Wizard">Wizard 150</button></div><div><button id="restartWar" style="display:none">Rematch</button></div><div id="warKeys" class="desktop-help">1–9 recruit · A/D or ←/→ pan · W/S or ↑/↓ zoom · R rematch</div><div id="warMapControls"><button type="button" id="zoomOut" aria-label="Zoom out" title="Zoom out (S)">−</button><input id="warCamera" type="range" min="0" max="4800" value="0" aria-label="Scroll across the battlefield"><button type="button" id="zoomIn" aria-label="Zoom in" title="Zoom in (W)">+</button></div></div><div inert id="controls"><div id="stick" aria-label="Movement joystick"><span id="knob"></span></div><div><button data-k="pass" aria-label="Hold to pass through other fighters">Pass</button><button data-k="block">Shield</button><button data-k="hit">Sword</button></div></div><div id="join"><button id="menuMusicToggle" type="button" style="position:absolute;top:12px;right:12px;z-index:10;font:14px Georgia">Music on</button><div class="menu-marginalia" aria-hidden="true"><img class="margin-tree" src="./art/tree.webp?v=0.2.67" alt=""><img class="margin-castle" src="./art/melun.webp" alt=""><img class="margin-sprig" src="./art/sprig.webp" alt=""></div><h1 aria-label="The Armed Man"><span><span class="menu-initial">T</span>he Armed Man</span></h1><div style="font:12px Georgia;color:#69332c;position:relative;z-index:1">v0.3.105</div><div id="menuHome" class="menu-page"><button class="mode-card" data-menu="arena" disabled aria-disabled="true" style="opacity:.48;cursor:not-allowed"><span class="menu-miniature arena-miniature" aria-hidden="true"><img src="./art/oak.webp?v=0.2.67" alt=""><svg viewBox="0 0 100 80"><g stroke="#49372d" stroke-width="1.5" stroke-linejoin="round"><path fill="#b9b7a4" d="M45 12Q50 4 55 12L58 26 42 26Z"/><path fill="#a44236" d="M41 28L57 28 64 56 37 56Z"/><path fill="#a6a7a0" d="M42 56L48 56 46 73 39 73ZM54 56L60 56 64 73 57 73Z"/><path fill="#c6c5b6" d="M56 30L67 40 73 34 76 38 67 48 55 39Z"/><path fill="#d7d8cc" d="M72 36L85 9 88 6 88 12 77 39Z"/><path stroke="#b58a50" stroke-width="3" d="M68 33L81 40"/><path fill="#426b96" d="M27 32L45 32 44 49 36 61 28 49Z"/><path fill="none" stroke="#d2b16c" stroke-width="2" d="M36 34V55M29 42H43"/></g></svg></span><strong>Arena</strong><span>Temporarily unavailable</span></button><button class="mode-card" data-menu="conquest"><span class="menu-miniature conquest-miniature" aria-hidden="true"><img src="./art/melun.webp" alt=""></span><strong>Conquest</strong><span>Raise an army and besiege a castle</span></button></div><div id="menuArena" class="menu-page" hidden><p class="rubric" id="pagesArenaRubric">Choose your class</p><label id="pagesMode"><input id="pagesSolo" type="checkbox" checked> Practice with AI</label><input id="name" aria-label="Your name" maxlength="20" placeholder="Your name (optional)"><div class="class-options"><button data-class="knight">Knight <span>Sword and shield</span></button><button data-class="archer">Archer <span>Bow and arrows</span></button><button data-class="spearman">Spearman <span>Long spear</span></button></div><button class="menu-back" data-menu="home">‹ Back</button></div><div id="menuConquest" class="menu-page" hidden><p class="rubric" id="pagesConquestRubric">Choose your opponent</p><label class="conquest-name" for="conquestName">Commander name<input id="conquestName" maxlength="20" placeholder="Enter your name" required autocomplete="nickname" aria-describedby="conquestNameError"><small id="conquestNameError" role="status" hidden>Enter your name to join Conquest.</small></label><button class="mode-card" id="playOnline" type="button"><strong>Play online</strong><span>Find an opponent automatically</span></button><button class="mode-card" data-play="conquest-cpu"><strong>CPU</strong><span>Against the computer</span></button><button class="mode-card" data-play="conquest"><strong>Host a friend</strong><span>Create a match invite to share</span></button><button class="menu-back" id="hostFromInvite" type="button" hidden>Host instead</button><button class="menu-back" data-menu="home">‹ Back</button></div><input type="hidden" id="role" value="knight"><input type="hidden" id="mode" value="arena"><button id="enter" hidden>Enter</button><p id="pagesError" role="status" hidden></p><a class="credits" href="./art/credits.html" target="_blank" rel="noopener">Manuscript sources</a></div><button id="mount" style="display:none;position:absolute;right:18px;bottom:100px;z-index:6;touch-action:none">Mount / Dismount</button><script>
+<div class="army-legend" aria-label="Army commanders"><span class="red" id="redCommander">Red army</span><span class="blue" id="blueCommander">Blue army</span></div></div><div class="recruits"><button data-recruit="knight" data-label="Knight">Knight 30</button> <button data-recruit="archer" data-label="Archer">Archer 25</button> <button data-recruit="crossbowman" data-label="Crossbow">Crossbow 40</button> <button data-recruit="spearman" data-label="Spear">Spear 30</button>  <button data-recruit="cavalry" data-label="Lancer">Lancer 90</button> <button data-recruit="dragon" data-label="Dragon">Dragon 200</button> <button data-recruit="axeman" data-label="Axeman">Axeman 45</button> <button data-recruit="giant" data-label="Giant">Giant 180</button> <button data-recruit="wizard" data-label="Wizard">Wizard 150</button></div><div><button id="restartWar" style="display:none">Rematch</button></div><div id="warKeys" class="desktop-help">1–9 recruit · A/D or ←/→ pan · W/S or ↑/↓ zoom · R rematch</div><div id="warMapControls"><button type="button" id="zoomOut" aria-label="Zoom out" title="Zoom out (S)">−</button><input id="warCamera" type="range" min="0" max="4800" value="0" aria-label="Scroll across the battlefield"><button type="button" id="zoomIn" aria-label="Zoom in" title="Zoom in (W)">+</button></div></div><div inert id="controls"><div id="stick" aria-label="Movement joystick"><span id="knob"></span></div><div><button data-k="pass" aria-label="Hold to pass through other fighters">Pass</button><button data-k="block">Shield</button><button data-k="hit">Sword</button></div></div><div id="join"><button id="menuMusicToggle" type="button" style="position:absolute;top:12px;right:12px;z-index:10;font:14px Georgia">Music on</button><div class="menu-marginalia" aria-hidden="true"><img class="margin-tree" src="./art/tree.webp?v=0.2.67" alt=""><img class="margin-castle" src="./art/melun.webp" alt=""><img class="margin-sprig" src="./art/sprig.webp" alt=""></div><h1 aria-label="The Armed Man"><span><span class="menu-initial">T</span>he Armed Man</span></h1><div style="font:12px Georgia;color:#69332c;position:relative;z-index:1">v0.3.106</div><div id="menuHome" class="menu-page"><button class="mode-card" data-menu="arena" disabled aria-disabled="true" style="opacity:.48;cursor:not-allowed"><span class="menu-miniature arena-miniature" aria-hidden="true"><img src="./art/oak.webp?v=0.2.67" alt=""><svg viewBox="0 0 100 80"><g stroke="#49372d" stroke-width="1.5" stroke-linejoin="round"><path fill="#b9b7a4" d="M45 12Q50 4 55 12L58 26 42 26Z"/><path fill="#a44236" d="M41 28L57 28 64 56 37 56Z"/><path fill="#a6a7a0" d="M42 56L48 56 46 73 39 73ZM54 56L60 56 64 73 57 73Z"/><path fill="#c6c5b6" d="M56 30L67 40 73 34 76 38 67 48 55 39Z"/><path fill="#d7d8cc" d="M72 36L85 9 88 6 88 12 77 39Z"/><path stroke="#b58a50" stroke-width="3" d="M68 33L81 40"/><path fill="#426b96" d="M27 32L45 32 44 49 36 61 28 49Z"/><path fill="none" stroke="#d2b16c" stroke-width="2" d="M36 34V55M29 42H43"/></g></svg></span><strong>Arena</strong><span>Temporarily unavailable</span></button><button class="mode-card" data-menu="conquest"><span class="menu-miniature conquest-miniature" aria-hidden="true"><img src="./art/melun.webp" alt=""></span><strong>Conquest</strong><span>Raise an army and besiege a castle</span></button></div><div id="menuArena" class="menu-page" hidden><p class="rubric" id="pagesArenaRubric">Choose your class</p><label id="pagesMode"><input id="pagesSolo" type="checkbox" checked> Practice with AI</label><input id="name" aria-label="Your name" maxlength="20" placeholder="Your name (optional)"><div class="class-options"><button data-class="knight">Knight <span>Sword and shield</span></button><button data-class="archer">Archer <span>Bow and arrows</span></button><button data-class="spearman">Spearman <span>Long spear</span></button></div><button class="menu-back" data-menu="home">‹ Back</button></div><div id="menuConquest" class="menu-page" hidden><p class="rubric" id="pagesConquestRubric">Choose your opponent</p><label class="conquest-name" for="conquestName">Commander name<input id="conquestName" maxlength="20" placeholder="Enter your name" required autocomplete="nickname" aria-describedby="conquestNameError"><small id="conquestNameError" role="status" hidden>Enter your name to join Conquest.</small></label><button class="mode-card" id="playOnline" type="button"><strong>Play online</strong><span>Find an opponent automatically</span></button><button class="mode-card" data-play="conquest-cpu"><strong>CPU</strong><span>Against the computer</span></button><button class="mode-card" data-play="conquest"><strong>Host a friend</strong><span>Create a match invite to share</span></button><button class="menu-back" id="hostFromInvite" type="button" hidden>Host instead</button><button class="menu-back" data-menu="home">‹ Back</button></div><input type="hidden" id="role" value="knight"><input type="hidden" id="mode" value="arena"><button id="enter" hidden>Enter</button><p id="pagesError" role="status" hidden></p><a class="credits" href="./art/credits.html" target="_blank" rel="noopener">Manuscript sources</a></div><button id="mount" style="display:none;position:absolute;right:18px;bottom:100px;z-index:6;touch-action:none">Mount / Dismount</button><script>
 for(const event of ['gesturestart','gesturechange','gestureend'])document.addEventListener(event,e=>e.preventDefault(),{passive:false});document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});document.addEventListener('dblclick',e=>{if(!e.target.closest('input,select'))e.preventDefault()},{passive:false});
 
 const c=document.querySelector('#c'),keys={},status=document.querySelector('#status'),join=document.querySelector('#join');let conquest=false,war=null,ws,you,ps=[],horses=[],arrows=[],camera=0,active=false;const visual=new Map();let lastFrame=performance.now();
@@ -1175,7 +1175,7 @@ const terrainSections=[
  [2780,3110,'#727b5f',.17], [3155,3535,'#ad9566',.25],
  [3750,4270,'#344a35',.21]
 ];
-function paintTerrainSections(camera,w,h){
+function paintTerrainSections(camera,w,h,top=0){
   for(const [start,end,color,alpha] of terrainSections){
     const x=start-camera, width=end-start;
     if(x> w||x+width<0)continue;
@@ -1183,7 +1183,7 @@ function paintTerrainSections(camera,w,h){
     fade.addColorStop(0,'transparent');fade.addColorStop(.19,color);
     fade.addColorStop(.78,color);fade.addColorStop(1,'transparent');
     g.save();g.globalAlpha=alpha;g.fillStyle=fade;
-    g.fillRect(x,0,width,h);g.restore();
+    g.fillRect(x,top,width,h);g.restore();
   }
 }
 function terrainDetail(x){
@@ -1361,7 +1361,7 @@ function folioHash(n){
 // gilding of the Queen Mary Psalter. Cache the brushwork, not the viewport.
 const folioPatterns=new Map();
 let fullSward;
-const wideTexturePatterns=new WeakMap();
+const wideTexturePatterns=new WeakMap(),texturePatternScale=new WeakMap();
 function filteredWorldPattern(source,original){
  const density=Math.abs(g.getTransform().a)||1;
  if(zoomInMotion||density>=.72||typeof DOMMatrix==='undefined')return original;
@@ -1373,7 +1373,9 @@ function filteredWorldPattern(source,original){
   q.drawImage(source,0,0,mip.width,mip.height);
   pattern=g.createPattern(mip,'repeat');
   if(!pattern?.setTransform)return original;
-  pattern.setTransform(new DOMMatrix([w/mip.width,0,0,h/mip.height,0,0]));
+  const sx=w/mip.width,sy=h/mip.height;
+  pattern.setTransform(new DOMMatrix([sx,0,0,sy,0,0]));
+  texturePatternScale.set(pattern,[sx,sy]);
   wideTexturePatterns.set(source,pattern);
  }
  return pattern;
@@ -1656,6 +1658,30 @@ function riverValley(left,right,horizon,camera,offset){
   if(i%3!==1)draw(4,world+13,base-h*.73,w*.79,h*.80,.76);
  }
 }
+// The river, banks, mill and reeds share one parallax coordinate. Scroll
+// their raster together rather than building three clipped bands per frame.
+const rollingRiver={canvas:null,key:'',origin:NaN};
+function paintRollingRiver(left,right,horizon,camera,offset){
+ if(!conquest||!mobileRender||zoomInMotion||!riverAtlas?.naturalWidth)return false;
+ const scale=Math.abs(g.getTransform().a)||1,pad=300,head=96,depth=275,w=right-left,span=Math.ceil(w)+2*pad;
+ const width=Math.ceil(span*scale),height=Math.ceil(depth*scale);
+ if(width*height>520000)return false;
+ const view=left+camera*.55,f=rollingRiver,key=[width,height,scale,offset,artRevision].join(':');
+ if(f.key!==key||view<f.origin+12||view+w>f.origin+span-12){
+  f.origin=Math.floor((view-pad)*scale)/scale;
+  const tile=f.canvas||(f.canvas=document.createElement('canvas'));
+  if(tile.width!==width||tile.height!==height){tile.width=width;tile.height=height;}
+  const screen=g;
+  try{
+   g=tile.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,width,height);
+   g.setTransform(scale,0,0,scale,0,head*scale);
+   riverValley(0,span,0,f.origin/.55,offset);
+  }finally{g=screen;}
+  f.key=key;
+ }
+ g.drawImage(f.canvas,(view-f.origin)*scale,0,w*scale,height,left,horizon-head,w,height/scale);
+ return true;
+}
 // Two connected mountain registers: cropped Casanatense silhouettes in
 // the distance and manuscript footslopes below. Match seeds choose a whole
 // composition rather than scattering independent hills across the horizon.
@@ -1905,11 +1931,15 @@ const openMeadow=landscapeStyle?.family==='open grassland';
  }
  const texturedField=openMeadow||landscapeStyle?.family==='orchard'||landscapeStyle?.family==='river valley';
  const meadowNear=texturedField?preparedMeadowPattern(false):null;
- if(meadowNear?.setTransform)meadowNear.setTransform(new DOMMatrix([1,0,0,1,-nearShift % 600,horizon % 288]));
+ if(meadowNear?.setTransform){
+  const scale=texturePatternScale.get(meadowNear);
+  meadowNear.setTransform(new DOMMatrix([scale?.[0]??1,0,0,scale?.[1]??1,-nearShift%600,horizon%288]));
+ }
  earth(nearShift,32,openMeadow?8:21,384,meadowNear||'#9da176','#798060');
  if(landscapeStyle?.family==='rocky uplands')manuscriptUplands(left,right,horizon,camera,landscapeStyle.offset);
  if(landscapeStyle?.family==='village countryside')manuscriptVillages(left,right,horizon,camera,landscapeStyle.offset);
- if(landscapeStyle?.family==='river valley')riverValley(left,right,horizon,camera,landscapeStyle.offset);
+ if(landscapeStyle?.family==='river valley'&&!paintRollingRiver(left,right,horizon,camera,landscapeStyle.offset))
+  riverValley(left,right,horizon,camera,landscapeStyle.offset);
  if(landscapeStyle?.family==='orchard'){
   g.save();
   earth(farShift,14,22,423,null,null);g.clip();
@@ -1935,6 +1965,12 @@ function folioField(w,h,ground,camera,now=performance.now(),base=h-30,bleed=0){
   if(bleed){g.beginPath();g.rect(left,top-bleed,right-left,base-top+bleed*2);}else folioPanelPath(left,top,right,base);
   g.clip();
   paintedOutdoors(left,top,right,base,ground,camera,now,bleed);
+  if(!paintRollingGround(w,h,ground,camera,base,bleed))
+   folioGroundScenery(left,right,w,h,ground,camera,base);
+  g.restore();
+  if(!bleed)folioInkFrame(w,h,left,top,right,base);
+}
+function folioGroundScenery(left,right,w,h,ground,camera,base,textureTop=0){
   if(landscapeStyle?.family==='woodland')woodlandUnderstory(left,right,ground,camera,landscapeStyle.offset);
   for(const root of folioTrees){
     if(conquest&&cutGiantTrees.has(root.x))continue;
@@ -1951,7 +1987,7 @@ function folioField(w,h,ground,camera,now=performance.now(),base=h-30,bleed=0){
   }
   groundPath();g.save();g.clip();
   folioGroundFill(w,h,ground,camera);
-  if(landscapeStyle?.family!=='open grassland')paintTerrainSections(camera,w,h);
+  if(landscapeStyle?.family!=='open grassland')paintTerrainSections(camera,w,h,textureTop);
   if(!landscapeStyle)for(let j=Math.floor(camera/87)-1;j<(camera+w)/87+1;j++){
     const z=folioHash(j+35),wx=j*87+z*62,x=wx-camera,y=ground-floorAt(wx);
     const [tufts]=terrainDetail(wx);
@@ -1985,17 +2021,41 @@ function folioField(w,h,ground,camera,now=performance.now(),base=h-30,bleed=0){
     const [,threshold]=terrainDetail(wx);
     if(z>threshold)folioStamp('sprig',x,y+3,13+z*16,j%2===0,.92);
   }
-  g.restore();
-  if(!bleed)folioInkFrame(w,h,left,top,right,base);
+}
+const rollingGround={canvas:null,key:'',origin:NaN};
+function paintRollingGround(w,h,ground,view,base,bleed){
+ if(!conquest||!mobileRender||zoomInMotion)return false;
+ const m=g.getTransform(),scale=Math.abs(m.a)||1;
+ const margin=400,span=Math.ceil(w)+2*margin,head=496;
+ const foot=Math.ceil(Math.max(112,(base-83)*.28+32)/64)*64;
+ const width=Math.ceil(span*scale),height=Math.ceil((head+foot)*scale);
+ if(width*height>1900000||base+bleed-ground>foot-2)return false;
+ const f=rollingGround,key=[width,height,scale,artRevision].join(':');
+ if(f.key!==key||view<f.origin+22||view+w>f.origin+span-22){
+  // The raster is a fixed world-space band. Moving only its sampling
+  // window keeps the terrain edge, trees and actors in the same coordinates.
+  f.origin=Math.floor((view-margin)*scale)/scale;
+  const tile=f.canvas||(f.canvas=document.createElement('canvas'));
+  if(tile.width!==width||tile.height!==height){tile.width=width;tile.height=height;}
+  const screen=g;
+  try{
+   g=tile.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,width,height);
+   g.setTransform(scale,0,0,scale,0,head*scale);
+   folioGroundScenery(0,span,span,head+foot,0,f.origin,foot,-head);
+  }finally{g=screen;}
+  f.key=key;
+ }
+ // One clipped sample; never scale the foreground a second time.
+ g.drawImage(f.canvas,(view-f.origin)*scale,0,w*scale,height,0,ground-head,w,height/scale);
+ return true;
 }
 function folioInkFrame(w,h,left,top,right,base){
   folioFrame(w,h,left,top,right,base);
   g.fillStyle='#8a3d35';g.textAlign='center';
   g.font='12px Georgia';g.fillText(conquest?'✦   L E   S I È G E   ✦':'✦   L E   T O U R N O I   ✦',w/2,39);
 }
-// The manuscript backdrop is static except for subpixel cloud drift.
- // Cache it at full backing resolution while the camera rests; keep drawing
- // the live artwork directly when scrolling, with no tiles or seams.
+// At rest, reuse the entire backdrop. While panning, the rolling
+// world bands keep terrain and the river cached while the sky still moves.
 const restingScene={canvas:null,key:'',lastX:NaN,lastY:NaN,x:0,y:0,frames:0,at:0,cloudCheckAt:0,cloudPose:[]};
 function drawBattlefield(w,h,ground,view,now,scale,base=h-30,tremor=0,split=false){
  const f=restingScene,tolerance=.42/scale;
@@ -3413,7 +3473,7 @@ let wideRenderFloor=0,wideDetailRelief=false;
 const androidRender=/Android/i.test(navigator.userAgent),mobileRender=androidRender||/iPhone|iPad|iPod/i.test(navigator.userAgent);
 const maxRenderScale=androidRender?1:mobileRender?1.25:Math.min(devicePixelRatio,2),minRenderScale=androidRender?.85:1;
 let renderScale=maxRenderScale,renderCost=0,renderSamples=0,renderAdjustAt=0,previousPaint=0,frameDeadline=0,slowWindows=0,fastWindows=0;
-let targetFPS=androidRender?30:60,paintWork=0,paintCount=0;
+let targetFPS=androidRender?30:60,paintWork=0,paintCount=0,lastPanControl=NaN;
 function frame(){requestAnimationFrame(frame);const now=performance.now();
  if(document.hidden||join.style.display!=='none'){previousPaint=0;renderCost=0;renderSamples=0;slowWindows=fastWindows=0;frameDeadline=0;paintWork=paintCount=0;targetFPS=androidRender?30:60;wideDetailRelief=false;wideRenderFloor=0;wideInkScale=0;inkCrowded=false;overviewInkBudget.cost=0;overviewInkBudget.until=0;resetPagePerf();return;}
  if(mobileRender&&targetFPS<60){
@@ -3423,9 +3483,16 @@ function frame(){requestAnimationFrame(frame);const now=performance.now();
   frameDeadline+=interval;
   if(frameDeadline<now-interval)frameDeadline=now+interval;
  }
+ // Keep the backing size steady while the slider is moving and the
+ // camera is catching up. Small differences are subpixel, not a pan.
+ const desired=Number(warCamera.value),worldWidth=viewW/(conquest?warZoom:DEFAULT_ZOOM);
+ const cameraTarget=Math.max(0,Math.min(4800-worldWidth,desired-worldWidth/2));
+ const panning=conquest&&(held('panRight')||held('panLeft')||
+  Math.abs(desired-lastPanControl)>.25||Math.abs(camera-cameraTarget)>1.0);
+ lastPanControl=desired;
  if(previousPaint&&now-previousPaint<150){renderCost+=now-previousPaint;renderSamples++;}
  previousPaint=now;
- if(now>renderAdjustAt&&renderSamples>=45){
+ if(now>renderAdjustAt&&renderSamples>=45&&!panning){
   const average=renderCost/renderSamples,work=paintCount?paintWork/paintCount:0;
   const slow=average>1000/targetFPS*1.25||work>1000/targetFPS*.82;
   const fast=average<1000/targetFPS*1.12&&work<12;
@@ -3465,11 +3532,15 @@ function frame(){requestAnimationFrame(frame);const now=performance.now();
   warZoom+=(warZoomTarget-warZoom)*(1-Math.exp(-dt*16));if(Math.abs(warZoomTarget-warZoom)<.0005)warZoom=warZoomTarget;
  }
  const zoom=conquest?warZoom:DEFAULT_ZOOM;zoomInMotion=conquest&&Math.abs(zoom-lastFrameZoom)>.0001;lastFrameZoom=zoom;const sw=viewW,sh=viewH,w=sw/zoom,h=sh/zoom;
- if(!zoomInMotion)wideRenderFloor=wideDetailRelief?0:wideDetailFloor(mobileRender,androidRender,conquest,zoom,sw,sh);
+ if(!zoomInMotion&&!panning)wideRenderFloor=wideDetailRelief?0:wideDetailFloor(mobileRender,androidRender,conquest,zoom,sw,sh);
  if(!zoomInMotion){
-  inkCrowded=inkCrowded?ps.length>26:ps.length>=34;
-  const wanted=overviewInkScale(mobileRender,conquest,zoom,sw,sh,devicePixelRatio,wideDetailRelief,inkCrowded);
-  wideInkScale=allowOverviewInk(overviewInkBudget,frameInterval,now,targetFPS,!!wanted)?wanted:0;
+  if(!panning){
+   inkCrowded=inkCrowded?ps.length>26:ps.length>=34;
+   const wanted=overviewInkScale(mobileRender,conquest,zoom,sw,sh,devicePixelRatio,wideDetailRelief,inkCrowded);
+   wideInkScale=allowOverviewInk(overviewInkBudget,frameInterval,now,targetFPS,!!wanted)?wanted:0;
+  }else if(wideInkScale&&!allowOverviewInk(overviewInkBudget,frameInterval>=75?frameInterval:0,now,targetFPS,true)){
+   wideInkScale=0; // emergency fallback; never raise detail during the same pan
+  }
  }
  const sceneryDensity=Math.max(renderScale,wideRenderFloor),d=Math.max(sceneryDensity,wideInkScale);
  const splitInk=d>sceneryDensity;
