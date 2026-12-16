@@ -25,6 +25,42 @@
   v.points[i*2]=v.x+v.a*x+v.c*y;
   v.points[i*2+1]=v.y-v.b*x-v.d*y;
  }
+ // The tornado rig uses canvas-style y-down coordinates. These indices
+ // map its hips, ribs, head, knees, boots, elbows and hands to the field rig.
+ const windMap=[0,1,2,10,11,13,14,4,5,7,8];
+ function windPose(wind,p,now){
+  let view=wind.fieldView;
+  if(!view)view=wind.fieldView={nodes:radii.map(r=>({x:0,y:0,vx:0,vy:0,r})),face:1,last:-Infinity};
+  const gap=(now-view.last)/1000,sample=gap>=.004&&gap<=.10,weight=sample?1-Math.exp(-gap*24):1;
+  view.face=p.face||1;
+  for(let i=0;i<windMap.length;i++){
+   const q=view.nodes[i],a=wind.nodes[windMap[i]];
+   const vx=sample?clamp((a.x-q.x)/gap,-420,420):0;
+   const vy=sample?clamp((-a.y-q.y)/gap,-420,420):0;
+   q.vx+=(vx-q.vx)*weight;q.vy+=(vy-q.vy)*weight;
+   q.x=a.x;q.y=-a.y;
+  }
+  view.last=now;view.rootX=p.x;view.rootY=p.y;
+  return view;
+ }
+ function fromWind(p,view,now){
+  if(!view||now-view.last>155||Math.abs(p.x-view.rootX)>64||Math.abs(p.y-view.rootY)>92)return null;
+  const dir=p.downDir||p.impactDir||view.face;
+  const cx=clamp(view.nodes[0].vx,-155,155),cy=clamp(view.nodes[0].vy,-125,105);
+  const fall=snap(p,null,now);
+  fall.face=view.face;
+  for(let i=0;i<fall.nodes.length;i++){
+   const q=fall.nodes[i],a=view.nodes[i];
+   q.x=a.x;q.y=a.y;
+   // Retain rotation as velocity relative to the hip, but replace most
+   // of the sideways orbit with the impulse of the actual spell release.
+   const vx=dir*76+cx*.30+clamp(a.vx-view.nodes[0].vx,-192,192)*.75;
+   const vy=(p.grounded?-45:-102)+cy*.20+clamp(a.vy-view.nodes[0].vy,-192,192)*.75;
+   q.px=q.x-vx*STEP;q.py=q.y-vy*STEP;
+  }
+  fall.restLengths=links.map(([i,j])=>clamp(Math.hypot(fall.nodes[i].x-fall.nodes[j].x,fall.nodes[i].y-fall.nodes[j].y),10,42));
+  return fall;
+ }
  function snap(p,pose,now){
   const fresh=pose&&now-pose.at<=250&&Math.abs(p.x-pose.rootX)<112&&Math.abs(p.y-pose.rootY)<112;
   const face=fresh?pose.face:p.face||1;
@@ -116,5 +152,5 @@
   }
   return true;
  }
- return {STEP,capture,point,snap,tick};
+ return {STEP,capture,point,snap,tick,windPose,fromWind};
 });

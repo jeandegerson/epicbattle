@@ -43,3 +43,58 @@ test('settled corpses stop spending physics passes',()=>{
  F.tick(rig,p,shapes[0],.09);
  assert.equal(JSON.stringify(rig.nodes),settled);
 });
+
+function windSample(face=1){
+ const S=require('../spell-motion'),wind=S.start('crossbow-test',518,-154,face);
+ let sample;
+ for(let frame=0;frame<=46;frame++){
+  const now=frame*1000/60;
+  const p={x:500+29*Math.sin(frame/12),y:151+8*Math.cos(frame/7),face};
+  S.update(wind,1/60,{x:p.x,y:-p.y,face,caught:true,spin:Math.sin(frame/9)},x=>-shapes[1](x));
+  sample=F.windPose(wind,p,now);
+ }
+ return {wind,sample};
+}
+test('tornado release preserves the exact last painted joints and angular momentum',()=>{
+ for(const face of [-1,1]){
+  const {sample}=windSample(face);
+  const q=Object.freeze({...p,x:sample.rootX,y:sample.rootY,face,dead:0,down:1.5,downDir:face});
+  const rig=F.fromWind(q,sample,sample.last+17);
+  assert.equal(rig.face,face);
+  assert.deepEqual(rig.nodes.map(v=>[v.x,v.y]),sample.nodes.map(v=>[v.x,v.y]));
+  const vx=rig.nodes.map(v=>(v.x-v.px)/F.STEP);
+  assert.ok(Math.max(...vx)-Math.min(...vx)>30,'limbs keep independently moving');
+  assert.ok(Math.sign(vx[0])===face,'hips follow the release, not the old orbit');
+  assert.equal(F.fromWind(q,sample,sample.last+210),null);
+  assert.equal(F.fromWind({...q,x:q.x+120},sample,sample.last+17),null);
+ }
+});
+test('tornado casualties and survivors meet flat ground, both slopes and a crest',()=>{
+ for(const floor of shapes){
+  const {sample}=windSample();
+  const body={...p,x:sample.rootX,y:sample.rootY,dead:0,down:1.5,downDir:1};
+  for(const dead of [0,3]){
+   const q={...body,dead};
+   const land=fps=>{
+    const rig=F.fromWind(q,sample,sample.last+17);
+    for(let i=0;i<fps;i++)F.tick(rig,q,floor,1/fps);
+    assert.ok(rig.grounded);
+    assert.ok(rig.nodes.every(n=>n.y>=floor(n.x)+n.r-.001));
+    return rig;
+   };
+   const rig=land(60);
+   assert.deepEqual(land(30).nodes,rig.nodes);
+   assert.deepEqual(land(120).nodes,rig.nodes);
+   if(dead){
+    for(let i=0;i<80;i++)F.tick(rig,q,floor,1/60);
+    assert.ok(rig.frozen);
+   }else{
+    q.grounded=true;q.down=.18;
+    for(let i=0;i<12;i++)assert.ok(F.tick(rig,q,floor,1/60));
+    assert.ok(rig.nodes.every(n=>n.y>=floor(n.x)+n.r-.001));
+    for(let i=0;i<10;i++)F.tick(rig,q,floor,1/60);
+    assert.equal(F.tick(rig,q,floor,1/60),false);
+   }
+  }
+ }
+});
