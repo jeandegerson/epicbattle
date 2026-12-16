@@ -727,6 +727,10 @@ function wirePlayer(p){
   result.axeParryHeight=Math.round(p.axeParryHeight);
  }
  if(p.axeDeflectSeq)result.axeDeflectSeq=p.axeDeflectSeq;
+ // The presentation rig inherits the actual impact, without writing
+ // its local limb positions back into the battle or flooding normal frames.
+ if((p.dead||p.down>.04)&&!p.mounted&&p.unit!=='giant'&&p.unit!=='dragon'&&p.unit!=='wizard')
+  result.fallV=Math.round((p.vx||0)+(p.knock||0));
  return result;
 }
 const dt=1/30;
