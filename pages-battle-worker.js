@@ -727,6 +727,7 @@ function wirePlayer(p){
   result.axeParryHeight=Math.round(p.axeParryHeight);
  }
  if(p.axeDeflectSeq)result.axeDeflectSeq=p.axeDeflectSeq;
+ if(p.guardRecoil&&p.guardRecoil[0]===p.impactSeq&&battleTick-p.guardRecoil[3]<19)result.guardRecoil=p.guardRecoil;
  if(p.towerExit&&battleTick-p.towerExit[0]<26)result.towerExit=p.towerExit;
  // The presentation rig inherits the actual impact, without writing
  // its local limb positions back into the battle or flooding normal frames.
@@ -3400,7 +3401,8 @@ if(spearCheckedHorse&&q.mounted){
  const mind=minds.get(q.id);
  if(mind){mind.rideMode='withdraw';mind.rideTarget=Math.max(400,Math.min(W-400,q.x+p.face*155));mind.rideUntil=battleTick+46;}
 }
-q.impact=axeBash?.49:guard?.30:lightSpear?.23:[.36,.53,.72][p.power];q.impactDir=p.face;q.impactGuard=guard;q.impactStrength=[.45,.75,1][p.power];q.impactBounce=guard?0:p.power===2?2:1;q.impactSeq=(q.impactSeq||0)+1;if(strike.critical){q.criticalSeq=q.impactSeq;q.impactStrength=Math.min(1.2,q.impactStrength+.28);}q.stagger=caughtLance?.03:axeBash?[0,.19,.31][axeBash]:guard?.12:lightSpear?.15:[.22,.48,.75][p.power];q.staggerDir=p.face;if(!guard&&q.hitZone==='legs')q.stagger=Math.max(q.stagger,.48);if(!guard&&(p.power===2||(p.power===1&&q.hitZone==='legs'))&&!q.down){q.down=1.05;q.downDir=p.face}if(!guard){q.charging=false;q.charge=0;q.attack=0}else{p.knock=p.knock*.35-p.face*(axOpening?[19,24,33]:[40,67,98])[p.power];p.vx*=axOpening?.82:.57;
+q.impact=axeBash?.49:guard?.30:lightSpear?.23:[.36,.53,.72][p.power];q.impactDir=p.face;q.impactGuard=guard;q.impactStrength=[.45,.75,1][p.power];q.impactBounce=guard?0:p.power===2?2:1;q.impactSeq=(q.impactSeq||0)+1;if(strike.critical){q.criticalSeq=q.impactSeq;q.impactStrength=Math.min(1.2,q.impactStrength+.28);}if(guard&&p.power>=1&&!q.mounted&&!q.shieldBroken&&(q.role==='knight'||q.role==='standard'))q.guardRecoil=[q.impactSeq,q.impactStrength,q.impactDir,battleTick];
+q.stagger=caughtLance?.03:axeBash?[0,.19,.31][axeBash]:guard?.12:lightSpear?.15:[.22,.48,.75][p.power];q.staggerDir=p.face;if(!guard&&q.hitZone==='legs')q.stagger=Math.max(q.stagger,.48);if(!guard&&(p.power===2||(p.power===1&&q.hitZone==='legs'))&&!q.down){q.down=1.05;q.downDir=p.face}if(!guard){q.charging=false;q.charge=0;q.attack=0}else{p.knock=p.knock*.35-p.face*(axOpening?[19,24,33]:[40,67,98])[p.power];p.vx*=axOpening?.82:.57;
 p.impactSeq=(p.impactSeq||0)+1;p.impact=.17;p.impactGuard=true;p.impactDir=-p.face;p.impactStrength=.32;
 p.stagger=.14;p.staggerDir=-p.face}q.vy=Math.max(q.vy,caughtLance?0:axeBash?[0,73,138][axeBash]:guard?[0,52,92][p.power]:lightSpear?36:[110,205,330][p.power]*(q.hitZone==='legs'?.65:q.hitZone==='head'?1.12:1));if(guard)q.st=Math.max(0,q.st-[9,20,34][p.power]*(q.role==='archer'?1.8:q.role==='spearman'?1.4:1));if(!q.hp)awardDefeat(q,p,p.team);}}}}}for(let j=arrows.length-1;j>=0;j--){
  const a=arrows[j],ox=a.x,oy=a.y;a.life-=dt;a.vy-=380*dt;a.x+=a.vx*dt;a.y+=a.vy*dt;
