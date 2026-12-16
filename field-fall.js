@@ -97,6 +97,40 @@
   limb(9,7,5,15,14,.60+Math.sin(t+.45)*.92*flex,.31+flex*.66);
   return recordMotion(view,now,p,620,540);
  }
+ // The mounted painter records the saddle transform and its actual
+ // limb endpoints. The horse continues in its own renderer after separation.
+ function ridePose(p,now,x,y,face,lean,horse,rightElbow,rightHand,guard,headShift=0){
+  const v=p.riderPose||(p.riderPose={points:new Float32Array(rest.length)});
+  const c=Math.cos(lean),s=Math.sin(lean);
+  v.x=x;v.y=y;v.rootX=p.x;v.rootY=p.y;v.face=face;v.at=now;
+  v.a=face*c;v.b=s;v.c=-face*s;v.d=c;
+  v.horseId=horse.id;v.speed=Number.isFinite(horse.vx)?horse.vx:p.vx||0;
+  point(v,0,-3,0);point(v,1,1,-25);point(v,2,2,-40+headShift);
+  point(v,3,8,16);point(v,4,-2,30);
+  point(v,5,14,19);point(v,6,4,37);
+  point(v,7,guard?.elbowX??-8,guard?.elbowY??-20);
+  point(v,8,guard?.handX??23,guard?.handY??-12);
+  point(v,9,rightElbow,-15);point(v,10,...rightHand);
+  return v;
+ }
+ function fromSaddle(p,pose,now,horse){
+  if(!pose||p.mounted||p.wizardCaught||p.hurled||p.grabbedBy||
+   now-pose.at>200||Math.abs(p.x-pose.rootX)>110||Math.abs(p.y-pose.rootY)>100)return null;
+  const horseDown=horse?.id===pose.horseId&&horse.hp===0;
+  // A manual dismount is not an injury. Do not replay an ejection from
+  // an unrelated recent pose or make the horse's death kill its rider.
+  if(!horseDown&&!p.dead)return null;
+  const rig=snap(p,pose,now),speed=clamp(pose.speed,-460,460);
+  const dir=horseDown?(Math.abs(speed)>55?Math.sign(speed):pose.face):(p.impactDir||-pose.face);
+  for(let i=0;i<rig.nodes.length;i++){
+   const q=rig.nodes[i],height=i===2?1.35:i===1?1.08:i===0?.62:i===3||i===5?.28:i===4||i===6?-.30:.82;
+   const vx=horseDown?speed*.53+dir*(28+55*height):speed*.29+dir*(22+53*height);
+   const vy=horseDown?38+(p.vy||0)*.30+height*13:3-height*32;
+   q.px=q.x-vx*STEP;q.py=q.y-vy*STEP;
+  }
+  rig.rider=true;rig.horseDown=horseDown;rig.saddleSpeed=speed;
+  return rig;
+ }
  function fromWind(p,view,now){
   return fromMotion(p,view,now,false);
  }
@@ -138,6 +172,11 @@
    restLengths:links.map(([i,j])=>clamp(Math.hypot(nodes[i].x-nodes[j].x,nodes[i].y-nodes[j].y),10,42)),
    recover:0,grounded:false};
  }
+ function rigTether(state,p,hip){
+  if(!state.rider)return clamp((p.x-hip.x)*.045,-2,2);
+  const lead=clamp(state.saddleSpeed*.12,-42,42)*Math.max(0,1-state.age/.46);
+  return clamp((p.x+lead-hip.x)*.105,-4.6,4.6);
+ }
  function settle(state,p,floorAt){
   const n=state.nodes;let motion=0;
   for(const q of n){
@@ -146,7 +185,7 @@
   // A knocked-down survivor stays close to its authoritative collision
   // body. A corpse can settle independently and never blocks gameplay.
   if(!p.dead){
-   const shift=clamp((p.x-n[0].x)*.045,-2.0,2.0);
+   const shift=rigTether(state,p,n[0]);
    for(const q of n){q.x+=shift;q.px+=shift;}
   }
   for(let pass=0;pass<5;pass++){
@@ -166,7 +205,7 @@
      q.px=q.x-clamp(vx*.55,-4.2,4.2);
      q.py=q.y+Math.min(0,vy)*.07;
     }else if(q.py>q.y+.45)q.py=q.y+.45;
-    if(i<=1)state.grounded=true;
+    if(i<=1&&!state.grounded){state.grounded=true;state.contactAge=state.age;}
    }
   }
   for(const q of n)motion=Math.max(motion,Math.abs(q.x-q.px)+Math.abs(q.y-q.py));
@@ -206,7 +245,8 @@
   // A steep slope can stop the authoritative feet while the torso is
   // still rotating. Give a thrown body a brief chance to meet the slope
   // before transitioning to the hand-braced recovery.
-  else if(p.grounded&&(p.down||0)<=.24&&(!state.thrown||state.grounded||state.age>=.28))
+  else if(p.grounded&&(p.down||0)<=.24&&(!state.thrown||state.grounded||state.age>=.28)&&
+   (!state.rider||state.grounded&&state.age-state.contactAge>=.10||state.age>=.88))
    return getUp(state,p,floorAt,delta);
   else if(state.getUpFrom){state.getUpFrom=null;state.recover=0;}
   if(state.frozen)return true;
@@ -216,5 +256,5 @@
   }
   return true;
  }
- return {STEP,capture,point,snap,tick,windPose,fromWind,throwPose,fromThrow};
+ return {STEP,capture,point,snap,tick,windPose,fromWind,throwPose,fromThrow,ridePose,fromSaddle};
 });

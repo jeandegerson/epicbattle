@@ -147,3 +147,44 @@ test('authoritative footing does not straighten a thrown body before contact',()
  for(let i=0;i<35;i++)F.tick(rig,p,floor,1/60);
  assert.ok(rig.getUpFrom);
 });
+
+function saddle(face,speed){
+ const q={x:500,y:60,face,vx:speed,mounted:true};
+ const horse={id:'mount',vx:speed,hp:160};
+ return {q,horse,pose:F.ridePose(q,100,500,133,face,.2,horse,12,[21,-22],{elbowX:0,elbowY:-22,handX:-10,handY:-13})};
+}
+test('a horse going down carries the exact saddle pose and gallop into the fall',()=>{
+ for(const face of [-1,1]){
+  const {q,horse,pose}=saddle(face,face*290),p={...q,mounted:false,vy:175,dead:0};
+  const rig=F.fromSaddle(p,pose,119,{...horse,hp:0});
+  assert.ok(rig.rider&&rig.horseDown);
+  assert.deepEqual(rig.nodes.flatMap(n=>[n.x,n.y]),Array.from(pose.points));
+  assert.ok((rig.nodes[1].x-rig.nodes[1].px)*face>3);
+  assert.ok((rig.nodes[2].x-rig.nodes[2].px)*face>(rig.nodes[6].x-rig.nodes[6].px)*face);
+  assert.equal(F.fromSaddle({...p,wizardCaught:true},pose,119,{...horse,hp:0}),null);
+  assert.equal(F.fromSaddle(p,pose,119,horse),null,'voluntary dismount');
+  assert.equal(F.fromSaddle(p,pose,320,{...horse,hp:0}),null,'stale mounted image');
+ }
+});
+test('surviving rider contacts the slope before rising, while a dead rider stays down',()=>{
+ const {q,horse,pose}=saddle(1,295);
+ for(const floor of shapes){
+  const p={...q,mounted:false,grounded:true,vy:165,dead:0,down:0};
+  const rig=F.fromSaddle(p,pose,119,{...horse,hp:0});
+  F.tick(rig,p,floor,1/60);
+  assert.ok(!rig.getUpFrom);
+  let touched=false,done=false;
+  for(let i=0;i<100;i++){
+   const live=F.tick(rig,p,floor,1/60);touched||=rig.grounded;
+   assert.ok(rig.nodes.every(n=>n.y>=floor(n.x)+n.r-.001));
+   if(!live){done=true;break;}
+  }
+  assert.ok(touched&&done);
+  const corpse={...p,impactDir:-1,dead:3};
+  const separate=F.fromSaddle(corpse,pose,119,horse);
+  assert.ok(separate.rider&&!separate.horseDown);
+  for(let i=0;i<140;i++)assert.ok(F.tick(separate,corpse,floor,1/60));
+  assert.ok(separate.frozen&&!separate.getUpFrom);
+  assert.equal(horse.hp,160);
+ }
+});
