@@ -19,7 +19,9 @@ test('ordinary arrow damage and reload remain unchanged',()=>{
  assert.match(worker,/crossbowman'\?CROSSBOW_RELOAD_TICKS\*dt:\.80/);
 });
 test('infantry renderer recognizes crossbowman',()=>{
- assert.match(html,/if\(p.unit==='crossbowman'\)\{line\(-5,0,52,0/);
+ assert.match(html,/const bolt=p.unit==='crossbowman',charge=/);
+ assert.match(html,/paintRangedMotion\(bolt,p.attack\?p.attackClock/);
+ assert.match(html,/g.drawImage\(crossbowCut,-5,-25,57,50\)/);
 });
 
 test('crossbow tactical AI prioritizes heavy targets and retreats from close threats',()=>{

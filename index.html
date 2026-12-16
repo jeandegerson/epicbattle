@@ -2011,23 +2011,24 @@ function folioPennon(x,y,team,time,phase){
 // Scratch pose: consumed synchronously so crowded volleys don't allocate
 // an object per soldier or introduce a new particle/update loop.
 const rangedPose={};
-function paintRangedMotion(bolt,age,total,aim,draw,gallery=false){
+function paintRangedMotion(bolt,age,total,aim,draw,gallery=false,dx=0,dy=0){
  const q=ArmedRangedMotion.sample(rangedPose,bolt,age,total,aim,draw,gallery);
  const c=Math.cos(q.angle),s=Math.sin(q.angle);
  const stockX=bolt?18:21,pullX=bolt?27:18-30*q.draw+q.snap;
- const ax=q.x+stockX*c,ay=q.y+stockX*s;
- const hx=q.stockHand?q.x+pullX*c:q.hx,hy=q.stockHand?q.y+pullX*s:q.hy;
+ const x=q.x+dx,y=q.y+dy,ax=x+stockX*c,ay=y+stockX*s;
+ const hx=q.stockHand?x+pullX*c:q.hx+dx,hy=q.stockHand?y+pullX*s:q.hy+dy;
  if(bolt)cbLimb('arm',4,-51,ax,ay,13);
  else limb(4,-51,ax,ay,.78,'#526b43','#a99b79');
- g.save();g.translate(q.x,q.y);g.rotate(q.angle);
+ g.save();g.translate(x,y);g.rotate(q.angle);
  if(bolt){
   if(crossbowCut.naturalWidth)g.drawImage(crossbowCut,-5,-25,57,50);
   if(q.seated)line(19,-2,52,-2,'#d4bb91',1.8);
  }else{
   g.strokeStyle='#c39a61';g.lineWidth=4;g.beginPath();
   g.moveTo(15,-29);g.quadraticCurveTo(40,0,15,29);g.stroke();
-  line(15,-29,pullX,0,'#ddd3b5',1);line(pullX,0,15,29,'#ddd3b5',1);
-  if(q.seated)line(pullX,0,49,0,'#cbb18a',2);
+  g.strokeStyle='#ddd3b5';g.lineWidth=1;g.beginPath();
+  g.moveTo(15,-29);g.lineTo(pullX,0);g.lineTo(15,29);g.stroke();
+  if(q.seated)line(pullX,0,49,0,'#cbb18a',1.6);
  }
  g.restore();
  if(bolt)cbLimb('arm',-7,-49,hx,hy,13);
@@ -3453,8 +3454,6 @@ g.translate(0,-29);g.rotate(torsoAngle);g.translate(0,29);drawCharacterTorso(p,b
  const targetDraw=Math.max(0,charge);
  p.bowDraw=(p.bowDraw||0)+(targetDraw-(p.bowDraw||0))*(p.attack?1-Math.exp(-dt*48):smooth);
  if(!bolt)line(-12,-56,-20,-24,'#785a3c',9);
- g.save();g.translate(-armShock*8,breath*.35);
- paintRangedMotion(bolt,p.attack?p.attackClock:Infinity,total,aim,charge>=0?p.bowDraw:-1);
- g.restore();
+ paintRangedMotion(bolt,p.attack?p.attackClock:Infinity,total,aim,charge>=0?p.bowDraw:-1,false,-armShock*8,breath*.35);
 }else if(p.role==='axeman'){drawAxeman(p,dt,breath,weaponLag,armShock);}else{const t=p.attack?p.attackClock:0,ease=x=>x*x*(3-2*x),mix=(a,b,t)=>a+(b-a)*t;const rest=mix(1.15,-1.85,p.poseGuard),wind=p.windup||.055,swing=p.swing||.12,peak=[-1.2,-2.05,-2.8][p.power||0],end=[.8,1.25,1.65][p.power||0];p.poseCharge=(p.poseCharge||0)+((p.charging?Math.min(1,(p.charge||0)/.8):0)-(p.poseCharge||0))*smooth;let angle=mix(rest,-2.8,p.poseCharge)+breath*.025+weight*.018;if(p.attack&&!p.wasAttacking)p.attackStartAngle=p.drawSword??angle;p.wasAttacking=!!p.attack;if(p.attack){if(t<wind)angle=mix(p.attackStartAngle??rest,peak,ease(t/wind));else if(t<wind+swing)angle=mix(peak,end,ease((t-wind)/swing));else angle=mix(end,rest,ease(Math.min(1,(t-wind-swing)/Math.max(.01,p.attackTotal-wind-swing))))}p.drawSword=(p.drawSword??angle)+Math.atan2(Math.sin(angle-(p.drawSword??angle)),Math.cos(angle-(p.drawSword??angle)))*(1-Math.exp(-dt*(p.attack?48:24)));angle=p.drawSword+weaponLag;p.armGuard=(p.armGuard||0)+((p.attack?0:p.poseGuard)-(p.armGuard||0))*(1-Math.exp(-dt*25));const guardBlend=p.armGuard;let shoulderX=mix(-7,-8,guardBlend),bladeLength=55,cutPose=null;let hx=12+Math.cos(angle)*17,hy=-48+Math.sin(angle)*17;if(p.attack){const start=swordPose(p.power,0),finish=swordPose(p.power,1);let pose;if(t<wind){const u=ease(Math.min(1,t/wind));pose={a:mix(p.attackStartAngle??rest,start.a,u),x:mix(15,start.x,u),y:mix(-38,start.y,u)}}else if(t<wind+swing){pose=swordPose(p.power,(t-wind)/swing);cutPose=pose;shoulderX=pose.sx;bladeLength=pose.length;}else{const u=ease(Math.min(1,(t-wind-swing)/Math.max(.01,p.attackTotal-wind-swing)));pose={a:mix(finish.a,rest,u),x:mix(finish.x,15,u),y:mix(finish.y,-38,u)}}angle=pose.a+weaponLag;hx=pose.x;hy=pose.y}const handX=mix(hx,-17,guardBlend)-armShock*8,handY=mix(hy,-35,guardBlend)+Math.abs(armShock)*5;if(cutPose&&cutAtlas.naturalWidth){cutSegment('mail',[shoulderX,-50],[cutPose.ex,cutPose.ey],11,3);cutSegment('mail',[cutPose.ex,cutPose.ey],[handX,handY],8,3)}else if(cutPose){line(shoulderX,-50,cutPose.ex,cutPose.ey,'#30383c',10);line(shoulderX,-50,cutPose.ex,cutPose.ey,'#879195',7);line(cutPose.ex,cutPose.ey,handX,handY,'#343c40',9);line(cutPose.ex,cutPose.ey,handX,handY,'#b4bcbf',6)}else limb(shoulderX,-50,handX,handY,mix(1,-1,guardBlend),'#a7a395','#c9c1a8');if(false){g.save();g.strokeStyle='rgba(225,228,223,.16)';g.lineWidth=4;g.beginPath();g.arc(handX,handY,48,angle-.22,angle);g.stroke();g.restore()}{line(handX,handY,handX+Math.cos(angle)*bladeLength,handY+Math.sin(angle)*bladeLength,'#493b32',7);line(handX,handY,handX+Math.cos(angle)*bladeLength,handY+Math.sin(angle)*bladeLength,'#b9c3c4',4);line(handX-Math.sin(angle)*7,handY+Math.cos(angle)*7,handX+Math.sin(angle)*7,handY-Math.cos(angle)*7,'#bc9957',4);g.fillStyle='#6e6250';g.strokeStyle='#c6b48d';g.lineWidth=3;g.beginPath();let aim=p.shieldAngle||0;if(p.id===you){if(keys.block&&p.block){if(localShield===null){localShield=aim;localRetreat=!!p.retreatAim;}const {axis:ax,aimY:ay,aimX}=arenaInput();if(ax*p.face<-.15)localRetreat=true;else if(ax*p.face>.15||Math.hypot(ax,ay)<.12)localRetreat=false;if(aimX!==undefined||Math.hypot(ax,ay)>.15&&(!localRetreat||Math.abs(ay)>.12))localShield=Math.atan2(aimX===undefined&&localRetreat?-ay:ay,p.face*(aimX??Math.abs(ax)));aim=localShield}else localShield=null}const targetAngle=Math.atan2(-Math.sin(aim),Math.cos(aim)*p.face);const old=p.drawShield??targetAngle;p.drawShield=old+Math.atan2(Math.sin(targetAngle-old),Math.cos(targetAngle-old))*(1-Math.exp(-dt*35));const a=p.drawShield+weaponLag*.45,sx=mix(p.attack?9:-12,Math.cos(a)*29,p.poseGuard)-Math.abs(armShock)*12*p.poseGuard,sy=mix(p.attack?-34:-23,-39+Math.sin(a)*29,p.poseGuard)+breath*.7;limb(8,-49,p.shieldBroken?14:sx,p.shieldBroken?-24:sy,-1,'#a7a395','#c9c1a8');if(!p.shieldBroken){g.save();g.translate(sx,sy);g.rotate(mix(-.25,a,p.poseGuard));g.scale(mix(.7,1,p.poseGuard),1);if(!cutting(p.team===0?'red-shield':'shield',-18,-22,36,45)){g.beginPath();g.moveTo(-13,-18);g.lineTo(13,-18);g.quadraticCurveTo(14,5,0,22);g.quadraticCurveTo(-14,5,-13,-18);g.closePath();g.fillStyle=p.team!==undefined?(p.team===0?'#a44236':'#426b96'):p.id===you?'#8e3f35':'#3c5572';g.fill();g.strokeStyle='#b99548';g.lineWidth=2;g.stroke();g.save();g.clip();line(0,-18,0,22,'#e5c56e',4);line(-13,-7,13,-7,'#e5c56e',4);g.strokeStyle='#e7c986a8';g.lineWidth=.9;for(const [x,y] of [[-7,-12],[7,-12],[-6,3],[6,3]]){g.beginPath();g.moveTo(x,y-2);g.lineTo(x+2,y);g.lineTo(x,y+2);g.lineTo(x-2,y);g.closePath();g.stroke()}g.restore();}if(p.shieldHealth<72){line(-12,-12,-2,-5,'#513122',1.7);line(-2,-5,-5,2,'#513122',1.7);if(p.shieldHealth<36){line(-5,2,6,6,'#513122',1.7);line(6,6,10,14,'#513122',1.7);}}lodgedShield(p);g.restore();}}}g.restore();g.restore();if(p.dead)continue;g.textAlign='center';g.font='14px Georgia';g.strokeStyle='#ecdbb6';g.lineWidth=3;if(!conquest)g.strokeText(p.name,x,y-99);g.fillStyle='#3e2922';if(!conquest)g.fillText(p.name,x,y-99);if(p.honor)drawHonorStars(p.honor,x,y-(conquest?89:115))}if(conquest){drawWizardLightning(ground,camera,now,w,h);g.restore();}g.save();g.globalCompositeOperation='soft-light';g.globalAlpha=.85;g.fillStyle=pigmentPattern;g.translate(-((camera*.25)%256),0);g.fillRect(0,0,w+256,h);g.restore();if(me)status.textContent=me.dead?'Respawning in '+Math.ceil(me.dead)+'…':'Kills '+me.kills+(me.honor?' · Honor '+me.honor:'')+(ws?.invite||pageInvite?.mode==='arena'?' · Players '+ps.filter(p=>!p.bot).length:' · Practice')}
 document.getElementById('addAI').onclick=()=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({addAI:true}))};for(const b of document.querySelectorAll('[data-recruit],[data-order]'))b.onclick=()=>{if(ws?.readyState===1)ws.send(JSON.stringify(b.dataset.recruit?{recruit:b.dataset.recruit}:{order:b.dataset.order}))};document.querySelector('#restartWar').onclick=()=>ws?.send(JSON.stringify({restart:true}));frame();</script></body></html>
