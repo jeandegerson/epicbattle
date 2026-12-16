@@ -3,11 +3,12 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),vm=requir
 const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
 const block=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 function fixture(mobileRender=false){
- const calls={terrain:0,scene:0,blit:0,created:0};
- const tile={setTransform(){},clearRect(){}},screen={drawImage(){calls.blit++},getTransform(){return {a:1.16}}};
+ const calls={terrain:0,scene:0,blit:0,created:0,clip:[],copy:[],frame:[],ground:[]};
+ const tile={setTransform(){},clearRect(){}},screen={drawImage(...args){calls.blit++;calls.copy.push(args.slice(1));},getTransform(){return {a:1.16}},save(){},restore(){},clip(){},fillRect(){}};
  const ctx=vm.createContext({zoomInMotion:false,mobileRender,performance:{now:()=>0},outdoorAtlas:{naturalWidth:1024},artRevision:0,conquest:true,c:{width:780,height:1688},g:screen,
    document:{createElement(){calls.created++;return {getContext:()=>tile}}},
-   paintGroundScenery(){calls.terrain++},folioField(){calls.scene++}});
+   paintGroundScenery(){calls.terrain++},folioField(w,h,ground,view,now,base,bleed){calls.scene++;calls.ground.push([ground,bleed]);},
+   folioPattern(){return 'paper';},folioPanelPath(...box){calls.clip.push(box);},folioInkFrame(...box){calls.frame.push(box);}});
  vm.runInContext(block('const folioSkyStart=','const folioSkyPalettes=')+block('function visibleFolioClouds(','function paintedOutdoors('),ctx);
  vm.runInContext(block('const restingScene=','function folioPennon('),ctx);
  return {calls,ctx,view:vm.runInContext('drawBattlefield',ctx)};
@@ -85,4 +86,21 @@ test('the visible-cloud cache detects entry, exit and changes at backing-pixel s
  assert.equal(vm.runInContext('cloudPoseChanged([0,20,30],[0,20.7,30],1)',f.ctx),true);
  assert.equal(vm.runInContext('cloudPoseChanged([0,20,30],[],1)',f.ctx),true);
  assert.equal(vm.runInContext('cloudPoseChanged([],[2,100,30],1)',f.ctx),true);
+});
+
+test('footfalls and stomps shift only the sampled battlefield, not the fixed frame or the cache key',()=>{
+ const f=fixture(true);
+ const w=360,h=780,base=580;
+ for(let i=0;i<4;i++)f.view(w,h,450,1550,i*17,1.16,base,0);
+ const before=f.calls.scene,view=f.calls.copy.at(-1);
+ for(let i=0;i<120;i++)f.view(w,h,450,1550,68+i*17,1.16,base,i%2?-7.33:7.33);
+ assert.equal(f.calls.scene,before,'tremors do not rasterize the unshaken backdrop');
+ const shifted=f.calls.copy.at(-1);
+ assert.ok(Math.abs(shifted[1]-view[1]-7.33*(1688/h))<1e-9);
+ assert.deepEqual(shifted.slice(4),view.slice(4));
+ assert.deepEqual(f.calls.clip.at(-1),[25,83,335,base]);
+ assert.deepEqual(f.calls.frame.at(-1),[w,h,25,83,335,base]);
+ assert.deepEqual(f.calls.ground.at(-1),[450,10]);
+ f.view(w,h,451,1570,2140,1.16,base,2);
+ assert.deepEqual(f.calls.ground.at(-1),[453,undefined],'panning still uses the original live painter');
 });

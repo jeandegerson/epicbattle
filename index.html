@@ -83,7 +83,7 @@ body[data-game] #arenaKeys,body[data-game] #warKeys{pointer-events:none}
 #pagesConnect[hidden],#pagesConnect [hidden]{display:none}#pagesConnect button,#inviteDialog button{min-height:34px;font-size:13px}#pagesConnect button{margin:5px 0 0;display:block;width:100%}#endInvite{display:block;margin-top:8px;background:transparent;box-shadow:none}
 #queueDialog{width:min(86vw,350px);padding:14px;text-align:center;border:4px double #815538;background:#efd8a8;color:#563725}
 #queueDialog::backdrop{background:#30221985}#queueDialog p{margin:0 0 12px}#queueDialog button{display:inline-block;min-height:38px;font-size:14px}#queueDialog button[hidden]{display:none}
-</style><script src="./name-policy.js?v=0.2.67"></script><script src="./pages-config.js"></script><script src="./pages-online.js?v=0.3.99"></script><script src="./spell-motion.js?v=0.2.97"></script><script src="./field-fall.js?v=0.3.98"></script><script src="./tower-motion.js?v=0.3.99"></script><script src="./ranged-motion.js?v=0.3.101"></script><script src="./pages-matchmaking.js?v=0.2.86"></script></head><body><canvas id="c" tabindex="-1" aria-label="The Armed Man battlefield"></canvas><div id="arenaKeys" class="desktop-help">A/D or ←/→ move · Space jump · S crouch · Shift pass<br>J / left click attack · K / right click guard · W/S or mouse aim · M mount if available</div><output id="pagePerf" hidden></output><div id="version">v0.3.101 · Pages</div><button inert id="soundToggle" style="position:absolute;top:32px;right:10px;padding:5px 8px;font:12px Georgia;z-index:2">Sound on</button><button inert id="musicToggle" style="position:absolute;top:32px;right:90px;padding:5px 8px;font:12px Georgia;z-index:2">Music on</button><div id="status"></div><button id="pagesInvite" type="button" hidden>Match invite</button><dialog id="inviteDialog"><p>Share this link, then return to this tab. Your friend can wait here while you’re away.</p><input id="inviteUrl" readonly aria-label="Match invitation link"><button id="shareInvite" type="button" hidden>Share link</button> <button id="copyInvite" type="button">Copy link</button> <button id="closeInvite" type="button">Back to match</button><button id="endInvite" type="button">End this invite</button></dialog><dialog id="queueDialog" aria-labelledby="queueTitle"><h2 class="rubric" id="queueTitle">Online Conquest</h2><p id="queueStatus" role="status" aria-live="polite">Looking for an opponent…</p><button id="queueCancel" type="button">Cancel</button> <button id="queueCPU" type="button" hidden>Play vs CPU instead</button></dialog><div id="pagesConnect" hidden><span id="pagesConnectText" role="status" aria-live="polite"></span><button id="hostFromWaiting" type="button" hidden>Host instead</button><button id="leaveConnection" type="button">Back to menu</button></div><button id="addAI" style="display:none;position:absolute;top:62px;right:10px;padding:6px 9px;font:12px Georgia;z-index:2">Add AI character</button><div id="siegeResult" role="status" aria-live="polite" hidden><span id="siegeOutcome"></span><strong id="siegeHeadline"></strong></div><div id="fieldLedger" aria-label="Conquest army size" hidden>
+</style><script src="./name-policy.js?v=0.2.67"></script><script src="./pages-config.js"></script><script src="./pages-online.js?v=0.3.99"></script><script src="./spell-motion.js?v=0.2.97"></script><script src="./field-fall.js?v=0.3.98"></script><script src="./tower-motion.js?v=0.3.99"></script><script src="./ranged-motion.js?v=0.3.101"></script><script src="./pages-matchmaking.js?v=0.2.86"></script></head><body><canvas id="c" tabindex="-1" aria-label="The Armed Man battlefield"></canvas><div id="arenaKeys" class="desktop-help">A/D or ←/→ move · Space jump · S crouch · Shift pass<br>J / left click attack · K / right click guard · W/S or mouse aim · M mount if available</div><output id="pagePerf" hidden></output><div id="version">v0.3.102 · Pages</div><button inert id="soundToggle" style="position:absolute;top:32px;right:10px;padding:5px 8px;font:12px Georgia;z-index:2">Sound on</button><button inert id="musicToggle" style="position:absolute;top:32px;right:90px;padding:5px 8px;font:12px Georgia;z-index:2">Music on</button><div id="status"></div><button id="pagesInvite" type="button" hidden>Match invite</button><dialog id="inviteDialog"><p>Share this link, then return to this tab. Your friend can wait here while you’re away.</p><input id="inviteUrl" readonly aria-label="Match invitation link"><button id="shareInvite" type="button" hidden>Share link</button> <button id="copyInvite" type="button">Copy link</button> <button id="closeInvite" type="button">Back to match</button><button id="endInvite" type="button">End this invite</button></dialog><dialog id="queueDialog" aria-labelledby="queueTitle"><h2 class="rubric" id="queueTitle">Online Conquest</h2><p id="queueStatus" role="status" aria-live="polite">Looking for an opponent…</p><button id="queueCancel" type="button">Cancel</button> <button id="queueCPU" type="button" hidden>Play vs CPU instead</button></dialog><div id="pagesConnect" hidden><span id="pagesConnectText" role="status" aria-live="polite"></span><button id="hostFromWaiting" type="button" hidden>Host instead</button><button id="leaveConnection" type="button">Back to menu</button></div><button id="addAI" style="display:none;position:absolute;top:62px;right:10px;padding:6px 9px;font:12px Georgia;z-index:2">Add AI character</button><div id="siegeResult" role="status" aria-live="polite" hidden><span id="siegeOutcome"></span><strong id="siegeHeadline"></strong></div><div id="fieldLedger" aria-label="Conquest army size" hidden>
  <div class="ledger-tallies">
   <span id="armyLabel" role="group" aria-label="Army size"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l6-1.5L16 4l-.7 7c-.5 2.7-2.5 4.8-5.3 6.5-2.8-1.7-4.8-3.8-5.3-6.5z" fill="#456087" stroke="#6a4933" stroke-width="1.1"/><path d="M10 4.5v10M6.7 8.3h6.6" fill="none" stroke="#e7c885" stroke-width="1.3"/></svg><span id="fieldArmy">0/14</span></span>
  </div>
@@ -117,7 +117,7 @@ body[data-game] #arenaKeys,body[data-game] #warKeys{pointer-events:none}
  </div>
  <small class="treasury-income"><span id="goldIncome">+3/sec</span></small>
 </div>
-<div class="army-legend" aria-label="Army commanders"><span class="red" id="redCommander">Red army</span><span class="blue" id="blueCommander">Blue army</span></div></div><div class="recruits"><button data-recruit="knight" data-label="Knight">Knight 30</button> <button data-recruit="archer" data-label="Archer">Archer 25</button> <button data-recruit="crossbowman" data-label="Crossbow">Crossbow 40</button> <button data-recruit="spearman" data-label="Spear">Spear 30</button>  <button data-recruit="cavalry" data-label="Lancer">Lancer 90</button> <button data-recruit="dragon" data-label="Dragon">Dragon 200</button> <button data-recruit="axeman" data-label="Axeman">Axeman 45</button> <button data-recruit="giant" data-label="Giant">Giant 180</button> <button data-recruit="wizard" data-label="Wizard">Wizard 150</button></div><div><button id="restartWar" style="display:none">Rematch</button></div><div id="warKeys" class="desktop-help">1–9 recruit · A/D or ←/→ pan · W/S or ↑/↓ zoom · R rematch</div><div id="warMapControls"><button type="button" id="zoomOut" aria-label="Zoom out" title="Zoom out (S)">−</button><input id="warCamera" type="range" min="0" max="4800" value="0" aria-label="Scroll across the battlefield"><button type="button" id="zoomIn" aria-label="Zoom in" title="Zoom in (W)">+</button></div></div><div inert id="controls"><div id="stick" aria-label="Movement joystick"><span id="knob"></span></div><div><button data-k="pass" aria-label="Hold to pass through other fighters">Pass</button><button data-k="block">Shield</button><button data-k="hit">Sword</button></div></div><div id="join"><button id="menuMusicToggle" type="button" style="position:absolute;top:12px;right:12px;z-index:10;font:14px Georgia">Music on</button><div class="menu-marginalia" aria-hidden="true"><img class="margin-tree" src="./art/tree.webp?v=0.2.67" alt=""><img class="margin-castle" src="./art/melun.webp" alt=""><img class="margin-sprig" src="./art/sprig.webp" alt=""></div><h1 aria-label="The Armed Man"><span><span class="menu-initial">T</span>he Armed Man</span></h1><div style="font:12px Georgia;color:#69332c;position:relative;z-index:1">v0.3.101</div><div id="menuHome" class="menu-page"><button class="mode-card" data-menu="arena" disabled aria-disabled="true" style="opacity:.48;cursor:not-allowed"><span class="menu-miniature arena-miniature" aria-hidden="true"><img src="./art/oak.webp?v=0.2.67" alt=""><svg viewBox="0 0 100 80"><g stroke="#49372d" stroke-width="1.5" stroke-linejoin="round"><path fill="#b9b7a4" d="M45 12Q50 4 55 12L58 26 42 26Z"/><path fill="#a44236" d="M41 28L57 28 64 56 37 56Z"/><path fill="#a6a7a0" d="M42 56L48 56 46 73 39 73ZM54 56L60 56 64 73 57 73Z"/><path fill="#c6c5b6" d="M56 30L67 40 73 34 76 38 67 48 55 39Z"/><path fill="#d7d8cc" d="M72 36L85 9 88 6 88 12 77 39Z"/><path stroke="#b58a50" stroke-width="3" d="M68 33L81 40"/><path fill="#426b96" d="M27 32L45 32 44 49 36 61 28 49Z"/><path fill="none" stroke="#d2b16c" stroke-width="2" d="M36 34V55M29 42H43"/></g></svg></span><strong>Arena</strong><span>Temporarily unavailable</span></button><button class="mode-card" data-menu="conquest"><span class="menu-miniature conquest-miniature" aria-hidden="true"><img src="./art/melun.webp" alt=""></span><strong>Conquest</strong><span>Raise an army and besiege a castle</span></button></div><div id="menuArena" class="menu-page" hidden><p class="rubric" id="pagesArenaRubric">Choose your class</p><label id="pagesMode"><input id="pagesSolo" type="checkbox" checked> Practice with AI</label><input id="name" aria-label="Your name" maxlength="20" placeholder="Your name (optional)"><div class="class-options"><button data-class="knight">Knight <span>Sword and shield</span></button><button data-class="archer">Archer <span>Bow and arrows</span></button><button data-class="spearman">Spearman <span>Long spear</span></button></div><button class="menu-back" data-menu="home">‹ Back</button></div><div id="menuConquest" class="menu-page" hidden><p class="rubric" id="pagesConquestRubric">Choose your opponent</p><label class="conquest-name" for="conquestName">Commander name<input id="conquestName" maxlength="20" placeholder="Enter your name" required autocomplete="nickname" aria-describedby="conquestNameError"><small id="conquestNameError" role="status" hidden>Enter your name to join Conquest.</small></label><button class="mode-card" id="playOnline" type="button"><strong>Play online</strong><span>Find an opponent automatically</span></button><button class="mode-card" data-play="conquest-cpu"><strong>CPU</strong><span>Against the computer</span></button><button class="mode-card" data-play="conquest"><strong>Host a friend</strong><span>Create a match invite to share</span></button><button class="menu-back" id="hostFromInvite" type="button" hidden>Host instead</button><button class="menu-back" data-menu="home">‹ Back</button></div><input type="hidden" id="role" value="knight"><input type="hidden" id="mode" value="arena"><button id="enter" hidden>Enter</button><p id="pagesError" role="status" hidden></p><a class="credits" href="./art/credits.html" target="_blank" rel="noopener">Manuscript sources</a></div><button id="mount" style="display:none;position:absolute;right:18px;bottom:100px;z-index:6;touch-action:none">Mount / Dismount</button><script>
+<div class="army-legend" aria-label="Army commanders"><span class="red" id="redCommander">Red army</span><span class="blue" id="blueCommander">Blue army</span></div></div><div class="recruits"><button data-recruit="knight" data-label="Knight">Knight 30</button> <button data-recruit="archer" data-label="Archer">Archer 25</button> <button data-recruit="crossbowman" data-label="Crossbow">Crossbow 40</button> <button data-recruit="spearman" data-label="Spear">Spear 30</button>  <button data-recruit="cavalry" data-label="Lancer">Lancer 90</button> <button data-recruit="dragon" data-label="Dragon">Dragon 200</button> <button data-recruit="axeman" data-label="Axeman">Axeman 45</button> <button data-recruit="giant" data-label="Giant">Giant 180</button> <button data-recruit="wizard" data-label="Wizard">Wizard 150</button></div><div><button id="restartWar" style="display:none">Rematch</button></div><div id="warKeys" class="desktop-help">1–9 recruit · A/D or ←/→ pan · W/S or ↑/↓ zoom · R rematch</div><div id="warMapControls"><button type="button" id="zoomOut" aria-label="Zoom out" title="Zoom out (S)">−</button><input id="warCamera" type="range" min="0" max="4800" value="0" aria-label="Scroll across the battlefield"><button type="button" id="zoomIn" aria-label="Zoom in" title="Zoom in (W)">+</button></div></div><div inert id="controls"><div id="stick" aria-label="Movement joystick"><span id="knob"></span></div><div><button data-k="pass" aria-label="Hold to pass through other fighters">Pass</button><button data-k="block">Shield</button><button data-k="hit">Sword</button></div></div><div id="join"><button id="menuMusicToggle" type="button" style="position:absolute;top:12px;right:12px;z-index:10;font:14px Georgia">Music on</button><div class="menu-marginalia" aria-hidden="true"><img class="margin-tree" src="./art/tree.webp?v=0.2.67" alt=""><img class="margin-castle" src="./art/melun.webp" alt=""><img class="margin-sprig" src="./art/sprig.webp" alt=""></div><h1 aria-label="The Armed Man"><span><span class="menu-initial">T</span>he Armed Man</span></h1><div style="font:12px Georgia;color:#69332c;position:relative;z-index:1">v0.3.102</div><div id="menuHome" class="menu-page"><button class="mode-card" data-menu="arena" disabled aria-disabled="true" style="opacity:.48;cursor:not-allowed"><span class="menu-miniature arena-miniature" aria-hidden="true"><img src="./art/oak.webp?v=0.2.67" alt=""><svg viewBox="0 0 100 80"><g stroke="#49372d" stroke-width="1.5" stroke-linejoin="round"><path fill="#b9b7a4" d="M45 12Q50 4 55 12L58 26 42 26Z"/><path fill="#a44236" d="M41 28L57 28 64 56 37 56Z"/><path fill="#a6a7a0" d="M42 56L48 56 46 73 39 73ZM54 56L60 56 64 73 57 73Z"/><path fill="#c6c5b6" d="M56 30L67 40 73 34 76 38 67 48 55 39Z"/><path fill="#d7d8cc" d="M72 36L85 9 88 6 88 12 77 39Z"/><path stroke="#b58a50" stroke-width="3" d="M68 33L81 40"/><path fill="#426b96" d="M27 32L45 32 44 49 36 61 28 49Z"/><path fill="none" stroke="#d2b16c" stroke-width="2" d="M36 34V55M29 42H43"/></g></svg></span><strong>Arena</strong><span>Temporarily unavailable</span></button><button class="mode-card" data-menu="conquest"><span class="menu-miniature conquest-miniature" aria-hidden="true"><img src="./art/melun.webp" alt=""></span><strong>Conquest</strong><span>Raise an army and besiege a castle</span></button></div><div id="menuArena" class="menu-page" hidden><p class="rubric" id="pagesArenaRubric">Choose your class</p><label id="pagesMode"><input id="pagesSolo" type="checkbox" checked> Practice with AI</label><input id="name" aria-label="Your name" maxlength="20" placeholder="Your name (optional)"><div class="class-options"><button data-class="knight">Knight <span>Sword and shield</span></button><button data-class="archer">Archer <span>Bow and arrows</span></button><button data-class="spearman">Spearman <span>Long spear</span></button></div><button class="menu-back" data-menu="home">‹ Back</button></div><div id="menuConquest" class="menu-page" hidden><p class="rubric" id="pagesConquestRubric">Choose your opponent</p><label class="conquest-name" for="conquestName">Commander name<input id="conquestName" maxlength="20" placeholder="Enter your name" required autocomplete="nickname" aria-describedby="conquestNameError"><small id="conquestNameError" role="status" hidden>Enter your name to join Conquest.</small></label><button class="mode-card" id="playOnline" type="button"><strong>Play online</strong><span>Find an opponent automatically</span></button><button class="mode-card" data-play="conquest-cpu"><strong>CPU</strong><span>Against the computer</span></button><button class="mode-card" data-play="conquest"><strong>Host a friend</strong><span>Create a match invite to share</span></button><button class="menu-back" id="hostFromInvite" type="button" hidden>Host instead</button><button class="menu-back" data-menu="home">‹ Back</button></div><input type="hidden" id="role" value="knight"><input type="hidden" id="mode" value="arena"><button id="enter" hidden>Enter</button><p id="pagesError" role="status" hidden></p><a class="credits" href="./art/credits.html" target="_blank" rel="noopener">Manuscript sources</a></div><button id="mount" style="display:none;position:absolute;right:18px;bottom:100px;z-index:6;touch-action:none">Mount / Dismount</button><script>
 for(const event of ['gesturestart','gesturechange','gestureend'])document.addEventListener(event,e=>e.preventDefault(),{passive:false});document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});document.addEventListener('dblclick',e=>{if(!e.target.closest('input,select'))e.preventDefault()},{passive:false});
 
 const c=document.querySelector('#c'),keys={},status=document.querySelector('#status'),join=document.querySelector('#join');let conquest=false,war=null,ws,you,ps=[],horses=[],arrows=[],camera=0,active=false;const visual=new Map();let lastFrame=performance.now();
@@ -1787,16 +1787,16 @@ const folioSkyPalettes=[
  ['#62788b','#9a9db2','#c3a8a1','#d4b99b'],['#929e9e','#b6c1bd','#d0d4c9','#e0dfd0']
 ];
 let paintedSkyStamp=null;
-function paintSkyDirect(ctx,left,top,width,height,light,grain){
+function paintSkyDirect(ctx,left,top,width,height,light,grain,bleed=0){
  const sky=ctx.createLinearGradient(0,top,0,top+height*.69);
  [0,.52,.85,1].forEach((v,i)=>sky.addColorStop(v,folioSkyPalettes[light][i]));
- ctx.fillStyle=sky;ctx.fillRect(left,top,width,height);
+ ctx.fillStyle=sky;ctx.fillRect(left,top-bleed,width,height+bleed*2);
  if(grain){
   ctx.save();ctx.globalAlpha=.53;ctx.globalCompositeOperation='multiply';ctx.fillStyle=grain;
-  ctx.fillRect(left,top,width,height);ctx.restore();
+  ctx.fillRect(left,top-bleed,width,height+bleed*2);ctx.restore();
  }
 }
-function paintFolioSky(left,top,width,height,light){
+function paintFolioSky(left,top,width,height,light,bleed=0){
  const grain=skyPigment();
  if(grain&&!zoomInMotion&&typeof DOMMatrix!=='undefined'){
   // Bake the full-height manuscript wash at the actual backing density,
@@ -1817,11 +1817,18 @@ function paintFolioSky(left,top,width,height,light){
     }
    }
    if(paintedSkyStamp?.key===key){
-    g.fillStyle=paintedSkyStamp.pattern;g.fillRect(left,top,width,height);return;
+    g.fillStyle=paintedSkyStamp.pattern;g.fillRect(left,top,width,height);
+    // The sky stamp repeats horizontally only. Extend the unseen rows
+    // with edge pigment instead of shifting the visible sky gradient.
+    if(bleed){
+     g.fillStyle=folioSkyPalettes[light][0];g.fillRect(left,top-bleed,width,bleed);
+     g.fillStyle=folioSkyPalettes[light][3];g.fillRect(left,top+height,width,bleed);
+    }
+    return;
    }
   }
  }
- paintSkyDirect(g,left,top,width,height,light,grain);
+ paintSkyDirect(g,left,top,width,height,light,grain,bleed);
 }
 // Sample the same cloud positions for painting and cache invalidation.
 function visibleFolioClouds(left,top,right,base,camera,now,visit){
@@ -1848,9 +1855,9 @@ function cloudPoseChanged(a,b,scale){
  }
  return false;
 }
-function paintedOutdoors(left,top,right,base,ground,camera,now){
+function paintedOutdoors(left,top,right,base,ground,camera,now,bleed=0){
  const width=right-left,height=base-top;
- paintFolioSky(left,top,width,height,landscapeStyle?.light||0);
+ paintFolioSky(left,top,width,height,landscapeStyle?.light||0,bleed);
  visibleFolioClouds(left,top,right,base,camera,now,(p,i,_id,x,y)=>{
   g.save();g.globalAlpha=.34+(i%3)*.048;
   landscapeCut(p.art,x,y,p.w,p.h,i%2!==0);g.restore();
@@ -1903,12 +1910,14 @@ const openMeadow=landscapeStyle?.family==='open grassland';
  }
 
 }
-function folioField(w,h,ground,camera,now=performance.now(),base=h-30){
-  g.fillStyle=folioPattern('vellum');g.fillRect(0,0,w,h);
+function folioField(w,h,ground,camera,now=performance.now(),base=h-30,bleed=0){
+  if(!bleed){g.fillStyle=folioPattern('vellum');g.fillRect(0,0,w,h);}
   const top=83,left=25,right=w-25;
   if(base-top<8||right-left<8)return;
-  g.save();folioPanelPath(left,top,right,base);g.clip();
-  paintedOutdoors(left,top,right,base,ground,camera,now);
+  g.save();
+  if(bleed){g.beginPath();g.rect(left,top-bleed,right-left,base-top+bleed*2);}else folioPanelPath(left,top,right,base);
+  g.clip();
+  paintedOutdoors(left,top,right,base,ground,camera,now,bleed);
   if(landscapeStyle?.family==='woodland')woodlandUnderstory(left,right,ground,camera,landscapeStyle.offset);
   for(const root of folioTrees){
     if(conquest&&cutGiantTrees.has(root.x))continue;
@@ -1960,6 +1969,9 @@ function folioField(w,h,ground,camera,now=performance.now(),base=h-30){
     if(z>threshold)folioStamp('sprig',x,y+3,13+z*16,j%2===0,.92);
   }
   g.restore();
+  if(!bleed)folioInkFrame(w,h,left,top,right,base);
+}
+function folioInkFrame(w,h,left,top,right,base){
   folioFrame(w,h,left,top,right,base);
   g.fillStyle='#8a3d35';g.textAlign='center';
   g.font='12px Georgia';g.fillText(conquest?'✦   L E   S I È G E   ✦':'✦   L E   T O U R N O I   ✦',w/2,39);
@@ -1968,13 +1980,13 @@ function folioField(w,h,ground,camera,now=performance.now(),base=h-30){
  // Cache it at full backing resolution while the camera rests; keep drawing
  // the live artwork directly when scrolling, with no tiles or seams.
 const restingScene={canvas:null,key:'',lastX:NaN,lastY:NaN,x:0,y:0,frames:0,at:0,cloudCheckAt:0,cloudPose:[]};
-function drawBattlefield(w,h,ground,view,now,scale,base=h-30){
+function drawBattlefield(w,h,ground,view,now,scale,base=h-30,tremor=0){
  const f=restingScene,tolerance=.42/scale;
- if(zoomInMotion||c.width*c.height>4800000){f.key='';f.frames=0;folioField(w,h,ground,view,now,base);return;}
+ if(zoomInMotion||c.width*c.height>4800000||w<58||base<91){f.key='';f.frames=0;folioField(w,h,ground+tremor,view,now,base);return;}
  const moving=Math.abs(view-f.lastX)>tolerance||Math.abs(ground-f.lastY)>tolerance;
  f.lastX=view;f.lastY=ground;
  f.frames=moving?0:f.frames+1;
- if(f.frames<3){f.key='';folioField(w,h,ground,view,now,base);return}
+ if(f.frames<3){f.key='';folioField(w,h,ground+tremor,view,now,base);return}
  const key=[c.width,c.height,w,h,base,scale,artRevision,conquest].join(':');
  const invalidate=key!==f.key||Math.abs(view-f.x)>tolerance||Math.abs(ground-f.y)>tolerance;
  const mobileConquest=conquest&&mobileRender;
@@ -1991,11 +2003,22 @@ function drawBattlefield(w,h,ground,view,now,scale,base=h-30){
   const screen=g;
   try{
    g=tile.getContext('2d',{alpha:false});g.setTransform(scale,0,0,scale,0,0);
-   folioField(w,h,ground,view,now,base);
+   folioField(w,h,ground,view,now,base,conquest?10:0);
   }finally{g=screen}
   f.key=key;f.at=now;f.x=view;f.y=ground;if(pose)f.cloudPose=pose;
  }
- g.drawImage(f.canvas,0,0,w,h);
+ if(!conquest){g.drawImage(f.canvas,0,0,w,h);return;}
+ drawShakenBackdrop(f.canvas,w,h,base,tremor);
+}
+function drawShakenBackdrop(tile,w,h,base,tremor){
+ const left=25,top=83,right=w-25;
+ g.fillStyle=folioPattern('vellum');g.fillRect(0,0,w,h);
+ g.save();folioPanelPath(left,top,right,base);g.clip();
+ // Crop to the inner scene, placing it back inside the unshaken frame.
+ const sx=tile.width/w,sy=tile.height/h,span=right-left,depth=base-top;
+ g.drawImage(tile,left*sx,(top-tremor)*sy,span*sx,depth*sy,left,top,span,depth);
+ g.restore();
+ folioInkFrame(w,h,left,top,right,base);
 }
 function folioPennon(x,y,team,time,phase){
   g.save();g.translate(x,y);
@@ -3372,13 +3395,16 @@ function frame(){requestAnimationFrame(frame);const now=performance.now();
  }
  const zoom=conquest?warZoom:DEFAULT_ZOOM;zoomInMotion=conquest&&Math.abs(zoom-lastFrameZoom)>.0001;lastFrameZoom=zoom;const sw=viewW,sh=viewH,w=sw/zoom,h=sh/zoom,d=renderScale;if(c.width!==Math.round(sw*d)||c.height!==Math.round(sh*d)){c.width=Math.round(sw*d);c.height=Math.round(sh*d)}g.setTransform(d*zoom,0,0,d*zoom,0,0);for(const [id,state] of dragonBodies)if(now-state.last>5000)dragonBodies.delete(id);const blend=1-Math.exp(-dt*(conquest?13:20));const predict=conquest?Math.min(.12,Math.max(0,(now-lastUnitSnapshot)/1000)):0;const rendered=ps.map(p=>{let v=visual.get(p.id);if(!v||(!p.dead&&v.dead)||Math.abs(v.x-p.x)>180){v={...p};visual.set(p.id,v)}else{for(const k of renderBlendFields)v[k]=(v[k]||0)+((p[k]||0)+(k==='x'&&!p.dead&&!p.attack&&!p.grabbedBy&&!p.hurled?Math.max(-24,Math.min(24,(p.vx||0)*predict)):0)-(v[k]||0))*blend;if(p.unit==='dragon'){if(v.dragonMode!==p.dragonMode)v.dragonAge=p.dragonAge||0;for(const k of dragonBlendFields)v[k]=(v[k]||0)+((p[k]||0)-(v[k]||0))*blend;}if(p.unit==='giant'&&Number.isFinite(p.giantStride))
  v.giantStride=v.face!==p.face||p.giantStride<(v.giantStride??0)?p.giantStride:(v.giantStride??p.giantStride)+(p.giantStride-(v.giantStride??p.giantStride))*blend;
- v.grabbedBy=p.grabbedBy;v.hurled=p.hurled;v.giantCarry=p.giantCarry;v.giantReach=p.giantReach;v.giantLine=p.giantLine;v.giantPropHeld=p.giantPropHeld;if(p.role==='axeman'||p.role==='spearman')v.axeParry=p.axeParry||0;if(p.role==='knight'){v.shieldBroken=p.shieldBroken;v.shieldHealth=p.shieldHealth;}for(const k of renderCopyFields.get(p))v[k]=p[k]}return v});audioViewWidth=w;const me=rendered.find(p=>p.id===you);let ground=h*.72+Math.max(0,(me?.y||0)-100)*.65;const base=conquest?conquestFrameBottom(h,zoom,warPanelTop):h-30;if(conquest){
+ v.grabbedBy=p.grabbedBy;v.hurled=p.hurled;v.giantCarry=p.giantCarry;v.giantReach=p.giantReach;v.giantLine=p.giantLine;v.giantPropHeld=p.giantPropHeld;if(p.role==='axeman'||p.role==='spearman')v.axeParry=p.axeParry||0;if(p.role==='knight'){v.shieldBroken=p.shieldBroken;v.shieldHealth=p.shieldHealth;}for(const k of renderCopyFields.get(p))v[k]=p[k]}return v});audioViewWidth=w;const me=rendered.find(p=>p.id===you);let tremor=0,ground=h*.72+Math.max(0,(me?.y||0)-100)*.65;const base=conquest?conquestFrameBottom(h,zoom,warPanelTop):h-30;if(conquest){
  const pan=Number(held('panRight'))-Number(held('panLeft'));
  if(pan)warCamera.value=Math.max(0,Math.min(4800,Number(warCamera.value)+pan*1450*dt));
  camera+=(Math.max(0,Math.min(4800-w,Number(warCamera.value)-w/2))-camera)*(1-Math.exp(-dt*12));
- ground=conquestGroundLine(base,camera,w)+giantTremor(rendered,camera,w,now,zoom);
+ ground=conquestGroundLine(base,camera,w);
+ tremor=giantTremor(rendered,camera,w,now,zoom);
 }else if(me)camera+=(Math.max(0,Math.min(Math.max(0,4800-w),me.x-w/2+(me.vx||0)*.32))-camera)*(1-Math.exp(-dt*9));if(!conquest&&document.body.dataset.game==='arena'){const canMount=me&&!me.dead&&(me.mounted||horses.some(h=>h.hp&&!h.rider&&h.team===me.team&&Math.abs(h.x-me.x)<70&&Math.abs(h.y-me.y)<35));const display=canMount?'':'none';if(mount.style.display!==display)mount.style.display=display}
- aimOrigin=me?{x:(me.x-camera)*zoom,y:(ground-me.y-(me.mounted?103:me.crouch?24:44))*zoom}:null;drawBattlefield(w,h,ground,camera,now,d*zoom,base);
+ drawBattlefield(w,h,ground,camera,now,d*zoom,base,tremor);
+ ground+=tremor;
+ aimOrigin=me?{x:(me.x-camera)*zoom,y:(ground-me.y-(me.mounted?103:me.crouch?24:44))*zoom}:null;
  if(conquest){
   if(base<91||w<58)return;
   g.save();folioPanelPath(25,83,w-25,base);g.clip();
