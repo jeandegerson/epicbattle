@@ -28,34 +28,94 @@
  // The tornado rig uses canvas-style y-down coordinates. These indices
  // map its hips, ribs, head, knees, boots, elbows and hands to the field rig.
  const windMap=[0,1,2,10,11,13,14,4,5,7,8];
- function windPose(wind,p,now){
-  let view=wind.fieldView;
-  if(!view)view=wind.fieldView={nodes:radii.map(r=>({x:0,y:0,vx:0,vy:0,r})),face:1,last:-Infinity};
+ function recordMotion(view,now,p,limitX=420,limitY=420){
   const gap=(now-view.last)/1000,sample=gap>=.004&&gap<=.10,weight=sample?1-Math.exp(-gap*24):1;
-  view.face=p.face||1;
-  for(let i=0;i<windMap.length;i++){
-   const q=view.nodes[i],a=wind.nodes[windMap[i]];
-   const vx=sample?clamp((a.x-q.x)/gap,-420,420):0;
-   const vy=sample?clamp((-a.y-q.y)/gap,-420,420):0;
+  for(const q of view.nodes){
+   const vx=sample?clamp((q.x-q.prevX)/gap,-limitX,limitX):0;
+   const vy=sample?clamp((q.y-q.prevY)/gap,-limitY,limitY):0;
    q.vx+=(vx-q.vx)*weight;q.vy+=(vy-q.vy)*weight;
-   q.x=a.x;q.y=-a.y;
+   q.prevX=q.x;q.prevY=q.y;
   }
   view.last=now;view.rootX=p.x;view.rootY=p.y;
   return view;
  }
+ function motionView(){return {nodes:radii.map(r=>({x:0,y:0,vx:0,vy:0,r})),face:1,last:-Infinity};}
+ function windPose(wind,p,now){
+  const view=wind.fieldView||(wind.fieldView=motionView());
+  view.face=p.face||1;
+  for(let i=0;i<windMap.length;i++){
+   const q=view.nodes[i],a=wind.nodes[windMap[i]];
+   q.x=a.x;q.y=-a.y;
+  }
+  return recordMotion(view,now,p);
+ }
+ // Hold the victim by their rib cage; the giant's authoritative grip
+ // already tracks that point at root+34. Animate around the same anchor
+ // during flight, then hand the current pose and its momentum to the fall.
+ function throwPose(view,p,now,floorAt){
+  const held=!!p.grabbedBy;
+  const fresh=!view||now-view.last>180||Math.abs(p.x-view.rootX)>155;
+  if(fresh){
+   view=motionView();view.face=p.face||1;view.start=now;
+   view.angle=0;view.spin=0;view.flex=0;view.held=held;
+   view.dir=p.downDir||Math.sign(p.vx)||view.face;
+   const prior=p.infantryPose;
+   if(held&&prior&&now-prior.at<95&&Math.abs(p.x-prior.rootX)<70){
+    const n=prior.points,neckX=n[2]-n[0],neckY=n[3]-n[1];
+    view.angle=-Math.atan2(neckX,neckY);
+   }
+  }
+  const dt=clamp((now-view.last)/1000,0,.05),age=(now-view.start)/1000;
+  if(!held&&view.held){view.dir=p.downDir||Math.sign(p.vx)||view.dir;}
+  view.held=held;
+  if(held){
+   view.spin=0;
+   view.angle+=(view.face*(.32+.24*Math.sin(age*7))-view.angle)*(1-Math.exp(-dt*9));
+  }else{
+   const fast=clamp(Math.abs(p.vx||0)/380,0,1),target=-view.dir*(.45+fast*7.4);
+   view.spin+=(target-view.spin)*(1-Math.exp(-dt*9));
+   view.angle+=view.spin*dt;
+  }
+  const squash=held?.85:clamp(.68+Math.abs(view.spin)*.06,0,1);
+  view.flex+=(squash-view.flex)*(1-Math.exp(-dt*8));
+  const r=Math.cos(view.angle),s=Math.sin(view.angle),face=view.face;
+  const anchorX=p.x,anchorY=p.y+34,t=age*(held?7.4:8.8),flex=view.flex;
+  function joint(i,x,y){
+   const n=view.nodes[i];x*=face;
+   n.x=anchorX+x*r-y*s;n.y=anchorY+x*s+y*r;
+   n.y=Math.max(n.y,floorAt(n.x)+n.r);
+  }
+  function limb(i,x,y,upper,lower,a,b){
+   x+=Math.sin(a)*upper;y-=Math.cos(a)*upper;joint(i,x,y);
+   joint(i+1,x+Math.sin(a+b)*lower,y-Math.cos(a+b)*lower);
+  }
+  joint(0,0,-17);joint(1,0,7);
+  joint(2,1+Math.sin(t-1.2)*3*flex,22);
+  limb(3,-4,-17,16,13,-.35+Math.sin(t-.8)*.62*flex,-.24-flex*.20);
+  limb(5,4,-17,16,13,.30+Math.sin(t+1.2)*.74*flex,.22+flex*.32);
+  limb(7,-7,5,15,14,-.48+Math.sin(t-1.9)*.93*flex,-.24-flex*.64);
+  limb(9,7,5,15,14,.60+Math.sin(t+.45)*.92*flex,.31+flex*.66);
+  return recordMotion(view,now,p,620,540);
+ }
  function fromWind(p,view,now){
+  return fromMotion(p,view,now,false);
+ }
+ function fromThrow(p,view,now){
+  return fromMotion(p,view,now,true);
+ }
+ function fromMotion(p,view,now,thrown){
   if(!view||now-view.last>155||Math.abs(p.x-view.rootX)>64||Math.abs(p.y-view.rootY)>92)return null;
   const dir=p.downDir||p.impactDir||view.face;
-  const cx=clamp(view.nodes[0].vx,-155,155),cy=clamp(view.nodes[0].vy,-125,105);
+  const cx=clamp(view.nodes[0].vx,thrown?-440:-155,thrown?440:155),cy=clamp(view.nodes[0].vy,thrown?-390:-125,105);
   const fall=snap(p,null,now);
-  fall.face=view.face;
+  fall.face=view.face;fall.thrown=thrown;
   for(let i=0;i<fall.nodes.length;i++){
    const q=fall.nodes[i],a=view.nodes[i];
    q.x=a.x;q.y=a.y;
    // Retain rotation as velocity relative to the hip, but replace most
    // of the sideways orbit with the impulse of the actual spell release.
-   const vx=dir*76+cx*.30+clamp(a.vx-view.nodes[0].vx,-192,192)*.75;
-   const vy=(p.grounded?-45:-102)+cy*.20+clamp(a.vy-view.nodes[0].vy,-192,192)*.75;
+   const vx=(thrown?cx*.66:dir*76+cx*.30)+clamp(a.vx-view.nodes[0].vx,-192,192)*.75;
+   const vy=(thrown?Math.min(-28,cy*.64):p.grounded?-45+cy*.20:-102+cy*.20)+clamp(a.vy-view.nodes[0].vy,-192,192)*.75;
    q.px=q.x-vx*STEP;q.py=q.y-vy*STEP;
   }
   fall.restLengths=links.map(([i,j])=>clamp(Math.hypot(fall.nodes[i].x-fall.nodes[j].x,fall.nodes[i].y-fall.nodes[j].y),10,42));
@@ -143,7 +203,11 @@
    if(!state.dead){state.age=0;state.quiet=0;state.frozen=false;}
    state.dead=true;state.getUpFrom=null;
   }
-  else if(p.grounded&&(p.down||0)<=.24)return getUp(state,p,floorAt,delta);
+  // A steep slope can stop the authoritative feet while the torso is
+  // still rotating. Give a thrown body a brief chance to meet the slope
+  // before transitioning to the hand-braced recovery.
+  else if(p.grounded&&(p.down||0)<=.24&&(!state.thrown||state.grounded||state.age>=.28))
+   return getUp(state,p,floorAt,delta);
   else if(state.getUpFrom){state.getUpFrom=null;state.recover=0;}
   if(state.frozen)return true;
   state.acc+=delta;
@@ -152,5 +216,5 @@
   }
   return true;
  }
- return {STEP,capture,point,snap,tick,windPose,fromWind};
+ return {STEP,capture,point,snap,tick,windPose,fromWind,throwPose,fromThrow};
 });

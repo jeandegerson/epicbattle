@@ -98,3 +98,52 @@ test('tornado casualties and survivors meet flat ground, both slopes and a crest
   }
  }
 });
+
+function thrownSample(dir,floor,fps=60){
+ let view,angle=0,flex=0;
+ const x=500-dir*180;
+ for(let i=0;i<=fps;i++){
+  const t=i/fps,held=i<fps/2,flight=Math.max(0,t-.5);
+  const p={x:x+dir*(held?0:455*flight),y:floor(x)+50+12*Math.min(1,2*t)+132*flight-515*flight**2,face:-dir,
+   grabbedBy:held?'giant':null,vx:held?0:455*dir,downDir:dir};
+  const next=F.throwPose(view,p,t*1000,floor);
+  if(view&&i===fps/2)assert.ok(Math.abs(angle-next.angle)<.25,'no flip on release');
+  if(held)assert.ok(Math.hypot(next.nodes[1].x-p.x,next.nodes[1].y-p.y-34)<8);
+  assert.ok(next.nodes.every(n=>Number.isFinite(n.x)&&n.y>=floor(n.x)+n.r-1e-6));
+  view=next;angle=view.angle;flex=view.flex;
+ }
+ assert.ok(Math.abs(angle)>1.9&&flex>.7,'fast throws rotate with independently flexed limbs');
+ return view;
+}
+test('giant grip, release and slope landings retain pose and directional momentum',()=>{
+ for(const floor of shapes)for(const dir of [-1,1]){
+  const view=thrownSample(dir,floor);
+  const p={x:view.rootX,y:floor(view.rootX),face:-dir,dead:0,down:.4,downDir:dir,grounded:true};
+  assert.equal(F.fromThrow(p,view,1250),null);
+  const land=fps=>{
+   const rig=F.fromThrow(p,view,1015);
+   assert.deepEqual(rig.nodes.map(({x,y})=>[x,y]),view.nodes.map(({x,y})=>[x,y]));
+   assert.ok((rig.nodes[0].x-rig.nodes[0].px)*dir>2);
+   for(let i=0;i<Math.floor(fps*.25);i++)F.tick(rig,p,floor,1/fps);
+   assert.ok(rig.nodes.every(n=>n.y>=floor(n.x)+n.r-.001));
+   return rig.nodes;
+  };
+  // Common quarter of a second to compare both frame rates.
+  assert.deepEqual(land(60),land(120));
+ }
+});
+test('a dropped captive does not spin like a full-speed throw',()=>{
+ const floor=()=>0,p={x:200,y:75,face:1,vx:0};
+ let rig=F.throwPose(null,{...p,grabbedBy:'giant'},0,floor);
+ for(let i=1;i<=35;i++)rig=F.throwPose(rig,{...p,y:75-i},i*1000/60,floor);
+ assert.ok(Math.abs(rig.angle)<.4);
+});
+test('authoritative footing does not straighten a thrown body before contact',()=>{
+ const floor=()=>60,view=thrownSample(1,floor);
+ const p={x:view.rootX,y:60,face:-1,dead:0,down:.20,downDir:1,grounded:true};
+ const rig=F.fromThrow(p,view,1015);
+ F.tick(rig,p,floor,1/60);
+ assert.equal(rig.getUpFrom,undefined);
+ for(let i=0;i<35;i++)F.tick(rig,p,floor,1/60);
+ assert.ok(rig.getUpFrom);
+});
