@@ -39,5 +39,7 @@ test('the torso atlas is a compact alpha-bearing manuscript cut; watchtower uses
  assert.ok(tex.length<24576);
  const tower=html.slice(html.indexOf('function folioTowerArcher('),html.indexOf('function drawHonorStars('));
  assert.match(tower,/drawCharacterTorso\(/);
- assert.match(tower,/cutSegment\('mail'/);
+ assert.match(tower,/paintRangedMotion\(crossbow,/);
+ const painter=html.slice(html.indexOf('function paintRangedMotion('),html.indexOf('function folioTowerArcher('));
+ assert.match(painter,/else limb\(/);
 });
