@@ -2063,6 +2063,7 @@ function dragonTick(p){
    p.dragonNextPulse=battleTick+3;
    const angle=dragonClamp(p.dragonBreathPitch??.58,p.dragonLandedAttack?-.61:.11,1.30),cos=Math.cos(angle),sin=Math.sin(angle);
    dragonScorchGallery(p,galleryPass?.post,aim,cos,sin);
+   dragonScorchTrees(p,aim,cos,sin);
    const gateX=(c.door-p.x)*aim;
    if(!galleryPass&&!tower&&!p.dragonGateHit&&c.gate>0&&gateX>64&&gateX<239&&height<114){
     hurtGate(c,34);p.dragonGateHit=true;
@@ -2139,6 +2140,24 @@ const giantFlights=new WeakMap();
 // These are the exact foreground cutouts, not the parallax trees.
 const GIANT_TREES=[[626,118,0],[1170,69,0],[1775,101,1],[2142,117,0],[2612,121,0],[3095,83,1],[3536,115,1],[4054,126,1]];
 const giantProps=[];
+// The existing breath sweep can singe real battlefield props, never
+// decorative parallax trees. Check only on a released fire pulse.
+const TREE_SCORCH_LEVELS=[.78,.53,.26];
+function dragonScorchTrees(p,aim,cos,sin){
+ for(const tree of giantProps){
+  if(tree.kind!=='tree'||tree.burnAt!==undefined||(tree.state!=='ready'&&tree.state!=='fallen')
+     ||Math.abs(tree.x-p.x)>270)continue;
+  const fallen=tree.state==='fallen',tilt=fallen?tree.turn||0:0;
+  const sx=Math.sin(tilt),sy=Math.cos(tilt);
+  for(const level of TREE_SCORCH_LEVELS){
+   const lift=tree.h*(level-(fallen?.53:0)),d=(tree.x+sx*lift-p.x)*aim;
+   if(d<53||d>218)continue;
+   const dy=p.y+48-tree.y-sy*lift,along=(d-59)*cos+dy*sin,off=dy*cos-(d-59)*sin;
+   if(along<4||along>156||Math.abs(off)>27+along*.22)continue;
+   tree.burnAt=battleTick;tree.burnLevel=Math.round(level*100);break;
+  }
+ }
+}
 function resetGiantProps(){
  giantProps.length=0;
  const add=(kind,x,h,oak=0,tower=null)=>giantProps.push({id:giantProps.length+1,kind,root:x,x,y:floorAt(x),h,oak,tower,state:'ready'});
@@ -2228,14 +2247,17 @@ function tickGiantProps(){
  }
 }
 function wireGiantProps(){
- const cut=[],draw=[];
+ const cut=[],draw=[],fire=[];
  for(const a of giantProps){
+  if(a.kind==='tree'&&a.state==='ready'&&a.burnAt!==undefined)fire.push([a.root,a.burnAt,a.burnLevel]);
   if(a.kind==='tree'&&a.state!=='ready')cut.push(a.root);
   if(a.kind==='tree'&&a.state==='ready'||a.state==='ready'&&!propReady(a))continue;
   if(a.state==='spent'&&battleTick-(a.land||0)>16)continue;
-  draw.push([a.id,a.kind,Math.round(a.x),Math.round(a.y),a.h,a.oak,a.state,Math.round((a.turn||0)*100),a.land||0]);
+  const sprite=[a.id,a.kind,Math.round(a.x),Math.round(a.y),a.h,a.oak,a.state,Math.round((a.turn||0)*100),a.land||0];
+  if(a.burnAt!==undefined)sprite.push(a.burnAt,a.burnLevel);
+  draw.push(sprite);
  }
- return {cut,draw};
+ return fire.length?{cut,draw,fire}:{cut,draw};
 }
 const giantEase=v=>{const u=Math.max(0,Math.min(1,v));return u*u*(3-2*u)};
 function giantGrip(age,reach=48,lined=false){

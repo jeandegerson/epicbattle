@@ -78,6 +78,10 @@ test('both seats receive identical roots and giant prop data through a rematch',
  assert.deepEqual(new Set(local.war.landscapeTrees.map(r=>r[2])),new Set([2,3]));
  for(const p of rooted) assert.equal(p.y,h.engine.floorAt(p.x));
  const a=rooted[0];
+ Object.assign(a,{burnAt:1,burnLevel:78});
+ const burning=h.packet();
+ assert.deepEqual(burning.local.giantProps.fire,[[a.root,1,78]]);
+ assert.deepEqual(burning.local.giantProps,burning.guest.giantProps);
  Object.assign(a,{x:a.x+120,state:'fallen',land:1});
  const fallen=h.packet();
  assert.deepEqual(fallen.local.giantProps,fallen.guest.giantProps);
@@ -85,11 +89,13 @@ test('both seats receive identical roots and giant prop data through a rematch',
  const t=fallen.local.giantProps.draw.find(row=>row[0]===a.id);
  assert.equal(t[2],a.x);
  assert.equal(t[5],a.oak);
+ assert.deepEqual(t.slice(9),[1,78]);
  h.reset(orchardSeed+178233);
  const rematch=h.packet();
  assert.notEqual(rematch.local.war.terrainSeed,local.war.terrainSeed);
  assert.deepEqual(rematch.local.war.landscapeTrees,rematch.guest.war.landscapeTrees);
  assert.equal(rematch.local.giantProps.cut.length,0);
+ assert.equal(rematch.local.giantProps.fire,undefined);
 });
 
 test('rendering uses the authoritative atlas variant and matches a thrown tree',()=>{
@@ -103,7 +109,7 @@ test('rendering uses the authoritative atlas variant and matches a thrown tree',
  assert.deepEqual(initial.roots.map(({kind,flip})=>[kind,flip]),[['fig',false],['fig',true],['pomegranate',false]]);
  view.applyConquestLandscape(w);
  assert.deepEqual(plain(view.view()),initial);
- assert.match(html,/folioStamp\(treeArt\[oak\]\|\|'tree',0,h\*\.53,h,id%2===0\)/);
+ assert.match(html,/folioStamp\(treeArt\[oak\]\|\|'tree',0,h\*\.53,h,id%2===0,1,burnTick!==undefined\)/);
 });
 
 test('the river valley family is sent to both seats and keeps siege geometry',()=>{
