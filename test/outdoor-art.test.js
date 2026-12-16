@@ -256,7 +256,7 @@ test('meadow precomposes each pigment register once rather than blending the scr
  const g={save(){},restore(){},translate(){},fillRect(){counts.paint++;},createPattern(){counts.pattern++;return {tag:counts.pattern};}};
  const meadow={naturalWidth:600,naturalHeight:288};
  const render=vm.runInNewContext(code+'\n({preparedMeadowPattern,folioGroundFill})',{
-   g,landscapeSprite:()=>meadow,folioArt:{sward:{naturalWidth:1272,naturalHeight:740}},
+   g,filteredWorldPattern:(_tile,pattern)=>pattern,landscapeSprite:()=>meadow,folioArt:{sward:{naturalWidth:1272,naturalHeight:740}},
    landscapeStyle:{family:'open grassland'},folioSward(){throw Error('unexpected ground fallback');},
    document:{createElement(){counts.tile++;return {getContext:()=>ctx};}}
  });

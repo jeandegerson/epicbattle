@@ -1,0 +1,27 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+const slice=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
+test('wide textures filter once, keep their world repeat, and restore the native scan close up',()=>{
+ let density=.51,paint=0,created=0,mapped=[];
+ const ctx={zoomInMotion:false,DOMMatrix:class{constructor(v){this.v=Array.from(v);}},g:{getTransform(){return {a:density};},createPattern(){return {setTransform(m){mapped.push(m.v);}};}},
+  document:{createElement(){created++;return {getContext(){return {drawImage(){paint++;}};}};}}};
+ const f=vm.runInNewContext(slice('const wideTexturePatterns=','function folioSward(')+'\nfilteredWorldPattern',ctx);
+ const source={naturalWidth:1000,naturalHeight:600},native={};
+ const a=f(source,native);assert.notEqual(a,native);
+ for(let i=0;i<40;i++)assert.equal(f(source,native),a);
+ assert.equal(created,1);assert.equal(paint,1);
+ assert.ok(Math.abs(mapped[0][0]*650-1000)<.001&&Math.abs(mapped[0][3]*390-600)<.001);
+ density=1;assert.equal(f(source,native),native);
+ ctx.zoomInMotion=true;density=.51;assert.equal(f(source,native),native);
+ assert.equal(created,1);
+});
+test('wide mobile density is bounded and does not change the close or desktop view',()=>{
+ const floor=vm.runInNewContext(slice('function wideDetailFloor(', 'let wideRenderFloor=')+'\nwideDetailFloor');
+ assert.equal(floor(true,false,true,.45,393,844),1.125);
+ assert.equal(floor(true,true,true,.45,393,844),1);
+ assert.equal(floor(true,false,true,1.05,393,844),0);
+ assert.equal(floor(true,false,true,.5,1800,1000),0);
+ assert.equal(floor(false,false,true,.45,393,844),0);
+ assert.match(html,/if\(!zoomInMotion\)wideRenderFloor=/);
+});
