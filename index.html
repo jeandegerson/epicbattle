@@ -2011,8 +2011,51 @@ function folioPennon(x,y,team,time,phase){
 // Scratch pose: consumed synchronously so crowded volleys don't allocate
 // an object per soldier or introduce a new particle/update loop.
 const rangedPose={};
+// At battlefield zoom the middle of a reload is independent of aim.
+ // Cache these small composites of the existing manuscript cutouts.
+const rangedStamps=new Map();
+function paintReloadStamp(bolt,age,total,dx,dy){
+ const u=age/total;
+ if(!(u>=(bolt?.25:.40)&&u<.88)||!cutAtlas.naturalWidth||bolt&&!crossbowCut.naturalWidth)return false;
+ const steps=bolt?24:18,slot=Math.floor(u*steps),key=(bolt?32:0)+slot;
+ let stamp=rangedStamps.get(key);
+ if(!stamp){
+  stamp=document.createElement('canvas');stamp.width=112;stamp.height=128;
+  const ctx=stamp.getContext('2d'),q=ArmedRangedMotion.sample({},bolt,slot/steps*total,total,0,-1,false);
+  ctx.translate(32,87);
+  const stroke=(x,y,X,Y,color,w)=>{
+   ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y);ctx.stroke();
+  };
+  const arm=(x,y,X,Y)=>{
+   const len=Math.hypot(X-x,Y-y);if(len<.2)return;
+   ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(Y-y,X-x)-Math.PI/2);
+   ctx.drawImage(cutAtlas,...CUT_TILES.mail,-4,-1,8,len+2);ctx.restore();
+  };
+  const c=Math.cos(q.angle),r=Math.sin(q.angle),support=bolt?18:21,work=bolt?27:18;
+  arm(4,-51,q.x+support*c,q.y+support*r);
+  ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.angle);
+  if(bolt){
+   ctx.drawImage(crossbowCut,-5,-25,57,50);
+   if(q.seated)stroke(19,-2,52,-2,'#d4bb91',1.8);
+  }else{
+   ctx.strokeStyle='#c39a61';ctx.lineWidth=4;ctx.beginPath();
+   ctx.moveTo(15,-29);ctx.quadraticCurveTo(40,0,15,29);ctx.stroke();
+   ctx.strokeStyle='#ddd3b5';ctx.lineWidth=1;ctx.beginPath();
+   ctx.moveTo(15,-29);ctx.lineTo(18,0);ctx.lineTo(15,29);ctx.stroke();
+   if(q.seated)stroke(18,0,49,0,'#cbb18a',1.6);
+  }
+  ctx.restore();
+  const hx=q.stockHand?q.x+work*c:q.hx,hy=q.stockHand?q.y+work*r:q.hy;
+  arm(-7,-49,hx,hy);
+  if(q.carry)stroke(hx-7,hy+3,hx+(bolt?19:25),hy-4,'#d4bb91',1.7);
+  rangedStamps.set(key,stamp);
+ }
+ g.drawImage(stamp,dx-32,dy-87);
+ return true;
+}
 function paintRangedMotion(bolt,age,total,aim,draw,gallery=false,dx=0,dy=0){
  const distant=conquest&&!gallery&&warZoom<.73;
+ if(distant&&paintReloadStamp(bolt,age,total,dx,dy))return;
  const q=ArmedRangedMotion.sample(rangedPose,bolt,age,total,aim,draw,gallery);
  const c=Math.cos(q.angle),s=Math.sin(q.angle);
  const stockX=bolt?18:21,pullX=bolt?27:18-30*q.draw+q.snap;

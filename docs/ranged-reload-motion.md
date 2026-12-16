@@ -9,3 +9,10 @@ The same artwork stays full size in galleries.
 This is presentation only: the Worker, shot timing, damage, movement and
 network packets are unchanged. Keyframes reuse existing manuscript cutouts,
 one scratch pose, and the existing frame rate, with no extra loops or assets.
+
+At normal battle zoom, the middle of each reload uses a bounded cache of
+small composites, so the repeated action needs only one draw per soldier.
+With 50 ranged units in a phone-sized Chromium fixture, the optimized
+candidate and baseline both had about 133–167 ms p95 frame intervals in
+this software-rendered test. These measurements compare the builds but
+are not physical iPhone frame rates.
