@@ -4,7 +4,7 @@ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'
 const between=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b));
 function fixture(mobileRender=true){
  const requested=[];
- const env=vm.createContext({conquest:true,mobileRender,warZoomTarget:.58,artRevision:0,Image:class{
+ const env=vm.createContext({conquest:true,awaitingConquest:false,mobileRender,navigator:{},warZoomTarget:.58,artRevision:0,Image:class{
   set src(url){this.url=url;requested.push(this);}
   finish(width,height){Object.assign(this,{naturalWidth:width,naturalHeight:height,width,height});this.onload();}
  }});
@@ -23,6 +23,11 @@ test('mobile opens with only the compact ground and promotes once for close-up',
  assert.equal(source.wideImage,null);
  env.warZoomTarget=.58;assert.equal(select(),full);assert.equal(requested.length,2);
  assert.equal(env.artRevision,2);
+});
+test('a Conquest connection drawing before its first snapshot still starts wide on iPad',()=>{
+ const {env,requested,select}=fixture(false);
+ Object.assign(env,{conquest:false,awaitingConquest:true,navigator:{platform:'MacIntel',maxTouchPoints:5}});
+ select();assert.match(requested[0].url,/sward-wide/);
 });
 test('desktop starts native and a missing compact image retries native once',()=>{
  const desktop=fixture(false);
