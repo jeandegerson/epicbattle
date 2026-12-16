@@ -38,3 +38,13 @@ test('the overview ink pass respects handset pixel budget and never affects clos
  assert.equal(ink(true,true,.58,390,844,3,false,true),1.375);
  assert.match(html,/inkCrowded=inkCrowded\?ps.length>26:ps.length>=34/);
 });
+
+test('wide ink backs off quickly during sustained stutter and does not bounce between densities',()=>{
+ const allow=vm.runInNewContext(slice('function allowOverviewInk(','const overviewInkBudget=')+'\nallowOverviewInk');
+ const state={cost:0,until:0};
+ for(let i=0;i<8;i++)assert.equal(allow(state,40,40*i,60,true),true);
+ assert.equal(allow(state,40,320,60,true),false);
+ for(let t=335;t<18000;t+=16)assert.equal(allow(state,16,t,60,true),false);
+ assert.equal(allow(state,16,18400,60,true),true);
+ for(let i=0;i<40;i++)assert.equal(allow(state,i%3===0?50:16,18500+i*22,60,true),true);
+});

@@ -3396,6 +3396,18 @@ function overviewInkScale(mobile,conquest,zoom,w,h,dpr,relief,crowded=false){
  const scale=Math.floor(Math.min(dpr,crowded?1.375:1.625,budget)*8)/8;
  return scale>=(crowded?1.375:1.5)?scale:0;
 }
+function allowOverviewInk(state,interval,now,target,enabled){
+ if(!enabled){state.cost=0;return now>=state.until;}
+ // Protect frame pacing before the ordinary long-window resolution
+ // controller reacts. Don't keep flipping quality during a hard fight.
+ const slow=interval>1000/target*1.55;
+ if(now<state.until)return false;
+ state.cost=Math.max(0,state.cost+(slow?1:-.55));
+ if(state.cost<9)return true;
+ state.cost=0;state.until=now+18000;
+ return false;
+}
+const overviewInkBudget={cost:0,until:0};
 let wideInkScale=0,inkCrowded=false;
 let wideRenderFloor=0,wideDetailRelief=false;
 const androidRender=/Android/i.test(navigator.userAgent),mobileRender=androidRender||/iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -3403,7 +3415,7 @@ const maxRenderScale=androidRender?1:mobileRender?1.25:Math.min(devicePixelRatio
 let renderScale=maxRenderScale,renderCost=0,renderSamples=0,renderAdjustAt=0,previousPaint=0,frameDeadline=0,slowWindows=0,fastWindows=0;
 let targetFPS=androidRender?30:60,paintWork=0,paintCount=0;
 function frame(){requestAnimationFrame(frame);const now=performance.now();
- if(document.hidden||join.style.display!=='none'){previousPaint=0;renderCost=0;renderSamples=0;slowWindows=fastWindows=0;frameDeadline=0;paintWork=paintCount=0;targetFPS=androidRender?30:60;wideDetailRelief=false;wideRenderFloor=0;wideInkScale=0;inkCrowded=false;resetPagePerf();return;}
+ if(document.hidden||join.style.display!=='none'){previousPaint=0;renderCost=0;renderSamples=0;slowWindows=fastWindows=0;frameDeadline=0;paintWork=paintCount=0;targetFPS=androidRender?30:60;wideDetailRelief=false;wideRenderFloor=0;wideInkScale=0;inkCrowded=false;overviewInkBudget.cost=0;overviewInkBudget.until=0;resetPagePerf();return;}
  if(mobileRender&&targetFPS<60){
   const interval=1000/targetFPS;
   if(!frameDeadline||now-frameDeadline>150)frameDeadline=now;
@@ -3437,7 +3449,7 @@ function frame(){requestAnimationFrame(frame);const now=performance.now();
   renderCost=0;renderSamples=0;paintWork=paintCount=0;renderAdjustAt=now+4000;
  }
  const started=performance.now();queueMicrotask(()=>{paintWork+=Math.min(100,performance.now()-started);paintCount++;});
- const dt=Math.min(.1,(now-lastFrame)/1000);lastFrame=now;
+ const frameInterval=now-lastFrame,dt=Math.min(.1,frameInterval/1000);lastFrame=now;
  if(document.hidden||join.style.display!=='none'){resetPagePerf();return;}
  samplePageFrame(now);
  if(viewportDirty){
@@ -3456,7 +3468,8 @@ function frame(){requestAnimationFrame(frame);const now=performance.now();
  if(!zoomInMotion)wideRenderFloor=wideDetailRelief?0:wideDetailFloor(mobileRender,androidRender,conquest,zoom,sw,sh);
  if(!zoomInMotion){
   inkCrowded=inkCrowded?ps.length>26:ps.length>=34;
-  wideInkScale=overviewInkScale(mobileRender,conquest,zoom,sw,sh,devicePixelRatio,wideDetailRelief,inkCrowded);
+  const wanted=overviewInkScale(mobileRender,conquest,zoom,sw,sh,devicePixelRatio,wideDetailRelief,inkCrowded);
+  wideInkScale=allowOverviewInk(overviewInkBudget,frameInterval,now,targetFPS,!!wanted)?wanted:0;
  }
  const sceneryDensity=Math.max(renderScale,wideRenderFloor),d=Math.max(sceneryDensity,wideInkScale);
  const splitInk=d>sceneryDensity;
