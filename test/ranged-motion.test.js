@@ -27,3 +27,20 @@ test('both field and tower poses stay finite throughout every cooldown',()=>{
   }
  }
 });
+
+test('hand and weapon pass through key poses without a snap or an artificial stop',()=>{
+ for(const bolt of [false,true])for(const gallery of [false,true]){
+  const total=bolt?2.4:.8;
+  const f=t=>M.sample({},bolt,t*total,total,-.28,-1,gallery);
+  for(const key of ['x','y','angle','hx','hy']){
+   for(let i=1;i<1000;i++){
+    const t=i/1000,eps=.00001;
+    const l=f(t-eps)[key],m=f(t)[key],r=f(t+eps)[key];
+    assert.ok(Math.abs((r-m)-(m-l))<.006,key+' near '+t);
+   }
+  }
+  const v=(t,key)=>(f(t+.00001)[key]-f(t-.00001)[key])/.00002;
+  assert.ok(Math.abs(v(bolt?.80:.68,'y'))>7,'weapon is still moving through this key');
+  for(const key of ['x','y','angle','hx','hy'])assert.ok(Math.abs(f(.99999)[key]-f(1)[key])<.04);
+ }
+});

@@ -16,3 +16,12 @@ With 50 ranged units in a phone-sized Chromium fixture, the optimized
 candidate and baseline both had about 133–167 ms p95 frame intervals in
 this software-rendered test. These measurements compare the builds but
 are not physical iPhone frame rates.
+
+## Smoothness correction
+
+The previous far-zoom cache rounded a moving pose to 24 positions per
+crossbow cooldown and 18 per bow cooldown. Whole-pose stamps are no
+longer used. Normal zoom caches only the still weapon artwork and a
+sleeve cutout, while each part moves continuously. A monotone cubic
+curve carries speed through intermediate keys and the working hand
+blends back to the weapon grip without a positional jump.
