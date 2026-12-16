@@ -87,7 +87,7 @@ const outposts=[[1850,0],[2950,1],[1155,0],[3645,1]].map(([x,team],slot)=>{
  const id='watch-'+team+'-'+(slot<2?'front':'rear');
  return {id,x,team,hp:OUTPOST_HP,max:OUTPOST_HP,renderHeight:290,renderWidth:146,archers:garrison(x,team,id,134,slot*16)};
 });
-const WATCH_ARCHER_CAP=3;
+const TOWER_RANGED_SLOTS=2;
 // Recruits leave the marching roster while on duty, but still use an army slot.
 const watchRecruits=new Map();
 const originalWatchArchers=new Map(outposts.map(t=>[t,t.archers.slice()]));
@@ -123,14 +123,14 @@ function watchArcherOrder(p,allies,enemies,needs){
   const dx=t.x-p.x,d=Math.abs(dx),need=needs.get(t);
   if(t.team!==p.team||!t.hp||!need?.threatened||dir*dx< -32||d>300||d>=nearest)continue;
   const guards=t.archers.filter(a=>!a.dead).length;
-  if(guards>=WATCH_ARCHER_CAP)continue;
+  if(guards>=TOWER_RANGED_SLOTS||!t.archers.some(a=>a.dead))continue;
   // Keep the only nearby ranged fighter with an advancing screen unless
   // the watch itself is in immediate danger and has lost a defender.
   const ahead=q=>q!==p&&!q.dead&&!q.down&&!q.moraleRetreat&&dir*(q.x-p.x)>12&&dir*(q.x-p.x)<450;
   const escort=allies.some(q=>ahead(q)&&q.role!=='archer'&&q.unit!=='wizard'&&q.unit!=='dragon'&&
     (dir*(q.vx||0)>14||dir*(q.x-t.x)>28));
   const cover=allies.some(q=>ahead(q)&&(q.unit==='archer'||q.unit==='crossbowman'));
-  if(escort&&!cover&&(!need.urgent||guards>=2))continue;
+  if(escort&&!cover&&!need.urgent)continue;
   post=t;nearest=d;
  }
  if(!post)return;
@@ -144,10 +144,11 @@ function watchArcherOrder(p,allies,enemies,needs){
 }
 function occupyRangedPerch(p,post){
  const open=post.archers.findIndex(a=>a.dead);
- const pos=open>=0?post.archers[open]:{x:post.x,perch:132};
+ if(open<0||open>=TOWER_RANGED_SLOTS)return;
+ const pos=post.archers[open];
  const a={id:p.id,team:p.team,x:pos.x,perch:pos.perch,offset:46,recruited:true,unit:p.unit,
   face:p.team===0?1:-1,hp:p.hp,honor:p.honor,nextShot:Math.max(battleTick+46,p.crossbowReloadUntil||0),shot:0};
- if(open>=0)post.archers[open]=a;else post.archers.push(a);
+ post.archers[open]=a;
  watchRecruits.set(p.id,{p,post,archer:a,quietSince:null});players.delete(p);
  p.input={};p.vx=0;p.vy=0;p.knock=0;
  return {};
@@ -168,7 +169,7 @@ function castleRangedNeed(team,allies,enemies){
  const alive=castle.towers.reduce((n,t)=>n+t.archers.filter(a=>!a.dead).length,0);
  const support=allies.filter(a=>!a.dead&&(a.unit==='archer'||a.unit==='crossbowman')&&dir*(a.x-castle.door)>285).length;
  const attack=allies.some(a=>!a.dead&&dir*(a.x-castle.door)>575);
- const desired=!underPressure?0:emergency?6:attack&&support===0?0:4;
+ const desired=underPressure&&(emergency||!attack||support>0)?castle.towers.length*TOWER_RANGED_SLOTS:0;
  return {castle,nearest,target,desired,alive};
 }
 function castleArcherOrder(p,enemies,need){
@@ -245,7 +246,6 @@ for(let t=0;t<castles.length;t++){
   const renderHeight=perch+93,renderWidth=Math.round((perch+57)*.57);
   const id='castle-'+t+'-'+i, gallery=Math.round(renderHeight*.465);
   const archers=garrison(x,t,id,gallery,i*16,36);
-  archers.push({x,team:t,id:id+'-center',perch:gallery+3,offset:17+i*16});
   // Keep reset templates off the wire; the live slots are the existing archers array.
   const tower={x,team:t,perch,renderHeight,renderWidth,archers};
   Object.defineProperty(tower,'castlePerches',{value:archers.slice()});

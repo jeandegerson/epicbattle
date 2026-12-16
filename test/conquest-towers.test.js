@@ -24,7 +24,7 @@ function game(){
   a.recruit(command[t],role);const p=[...a.players.values()].at(-1);p.x=x;p.y=a.floorAt(x);p.inv=0;return p;
  }};
 }
-test('castle towers have three distinct archers and watches have two, not recruited units',()=>{
+test('castle towers and watches both have two distinct garrison archers',()=>{
  const a=game();
  assert.deepEqual(Array.from(a.outposts,t=>t.team),[0,1,0,1]);
  assert.deepEqual(Array.from(a.outposts,t=>t.x),[1850,2950,1155,3645]);
@@ -33,15 +33,15 @@ test('castle towers have three distinct archers and watches have two, not recrui
   assert.equal(c.towers.length,2);
   assert.ok(c.towers[0].x<c.door&&c.towers[1].x>c.door);
   for(const tower of [...c.towers,...a.outposts.filter(q=>q.team===t)]){
-   assert.equal(tower.archers.length,c.towers.includes(tower)?3:2);
+   assert.equal(tower.archers.length,2);
    assert.ok(tower.archers[0].x!==tower.archers[1].x);
    for(const archer of tower.archers){assert.equal(archer.team,t);ids.add(archer.id);}
   }
  }
- assert.equal(ids.size,20);
+ assert.equal(ids.size,16);
  assert.equal(a.players.size,0);
 });
-test('all six castle archers actually shoot, with staggered timing',()=>{
+test('all four castle archers actually shoot, with staggered timing',()=>{
  const a=game();
  const intruder=a.deploy(1,'spearman',573),shots=new Map();
  intruder.bot=false;intruder.last=1e8;
@@ -49,9 +49,9 @@ test('all six castle archers actually shoot, with staggered timing',()=>{
   a.tick();
   for(const arrow of a.arrows)if(arrow.owner.startsWith('castle-0-')&&!shots.has(arrow.owner))shots.set(arrow.owner,tick);
  }
- assert.equal(shots.size,6);
+ assert.equal(shots.size,4);
  for(const tower of a.castles[0].towers){
-  const [rear,front,center]=tower.archers;assert.ok(shots.get(front.id)<shots.get(center.id)&&shots.get(center.id)<shots.get(rear.id));
+  const [rear,front]=tower.archers;assert.ok(shots.get(front.id)<shots.get(rear.id));
   assert.ok(shots.get(rear.id)-shots.get(front.id)>=20);
  }
  assert.ok(intruder.hp<90);
