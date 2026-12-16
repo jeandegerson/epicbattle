@@ -1121,8 +1121,8 @@ function paintedDragon(p,a,fire,jaw,view){
  g.restore();
  return true;
 }
-const folioArt=Object.fromEntries(['melun','gatehouse','ruling','tree','oak','sprig','parchment','sward','stone-cuttings'].map(name=>{
-  const img=new Image();img.onload=()=>artRevision++; img.src='./art/'+name+'.webp'+(['tree','oak','sward'].includes(name)?'?v=0.2.67':''); return [name,img];
+const folioArt=Object.fromEntries(['melun','gatehouse','ruling','tree','oak','sprig','parchment','stone-cuttings'].map(name=>{
+  const img=new Image();img.onload=()=>artRevision++; img.src='./art/'+name+'.webp'+(['tree','oak'].includes(name)?'?v=0.2.67':''); return [name,img];
 }));
 // Actual painted edges and shading, alpha-masked from CMA 1951.446
 // and the Melun scan. Never substitute a drawn rock silhouette.
@@ -1360,7 +1360,31 @@ function folioHash(n){
 // Two hand-painted grounds: the red diaper of Melun and the stippled
 // gilding of the Queen Mary Psalter. Cache the brushwork, not the viewport.
 const folioPatterns=new Map();
-let fullSward;
+const swardSource={full:'./art/sward.webp?v=0.2.67',wide:'./art/sward-wide.webp',width:1272,height:740};
+function backgroundTexture(source){
+ // Preserve the full scans on desktop and for close-ups. Once requested,
+ // keep the full source for this page; zooming out doesn't start another load.
+ function load(url){
+  const image=new Image();image.onload=()=>artRevision++;image.src=url;return image;
+ }
+ if(source.fullImage?.naturalWidth){source.wideImage=null;return source.fullImage;}
+ const wide=conquest&&mobileRender&&warZoomTarget<.74&&!source.wideFailed;
+ if(!wide&&!source.fullImage)source.fullImage=load(source.full);
+ if(wide&&!source.wideImage){
+  source.wideImage=load(source.wide);
+  source.wideImage.onerror=()=>{source.wideFailed=true;artRevision++;};
+ }
+ return source.fullImage?.naturalWidth?source.fullImage:source.wideImage?.naturalWidth?source.wideImage:null;
+}
+function worldTexturePattern(source,width,height){
+ const pattern=g.createPattern(source,'repeat');
+ if(pattern?.setTransform&&(width!==source.width||height!==source.height)){
+  const sx=width/source.width,sy=height/source.height;
+  pattern.setTransform(new DOMMatrix([sx,0,0,sy,0,0]));
+ }
+ return pattern;
+}
+let fullSward,swardPatternSource;
 const wideTexturePatterns=new WeakMap(),texturePatternScale=new WeakMap();
 function filteredWorldPattern(source,original){
  const density=Math.abs(g.getTransform().a)||1;
@@ -1382,9 +1406,14 @@ function filteredWorldPattern(source,original){
 }
 function folioSward(){
  // World period, texture colors and near-zoom source all stay unchanged.
- const img=folioArt.sward;
- if(!fullSward&&img.naturalWidth)fullSward=g.createPattern(img,'repeat');
- return fullSward?filteredWorldPattern(img,fullSward):folioPattern('sward');
+ const img=backgroundTexture(swardSource);
+ if(!img)return folioPattern('sward');
+ if(swardPatternSource!==img){
+  fullSward=worldTexturePattern(img,swardSource.width,swardSource.height);
+  swardPatternSource=img;
+ }
+ if(!fullSward)return folioPattern('sward');
+ return img===swardSource.fullImage?filteredWorldPattern(img,fullSward):fullSward;
 }
 function folioPattern(kind){
   if(folioPatterns.has(kind))return folioPatterns.get(kind);
@@ -1445,12 +1474,13 @@ function folioPattern(kind){
   const pattern=g.createPattern(tile,'repeat');
   folioPatterns.set(kind,pattern||wash);return pattern||wash;
 }
-let meadowGroundPattern,meadowHorizonPattern,meadowGroundTile,meadowHorizonTile;
+let meadowGroundPattern,meadowHorizonPattern,meadowGroundTile,meadowHorizonTile,meadowSwardSource;
 function preparedMeadowPattern(groundLayer){
- const pigment=landscapeSprite('meadow-pigment'),sward=folioArt.sward;
- if(!pigment.naturalWidth||groundLayer&&!sward.naturalWidth)return null;
- const saved=groundLayer?meadowGroundPattern:meadowHorizonPattern;
- if(saved)return filteredWorldPattern(groundLayer?meadowGroundTile:meadowHorizonTile,saved);
+ const pigment=landscapeSprite('meadow-pigment'),sward=groundLayer?backgroundTexture(swardSource):null;
+ if(!pigment.naturalWidth||groundLayer&&!sward)return null;
+ const reduced=groundLayer&&sward!==swardSource.fullImage;
+ const saved=groundLayer?(sward===meadowSwardSource?meadowGroundPattern:null):meadowHorizonPattern;
+ if(saved)return reduced?saved:filteredWorldPattern(groundLayer?meadowGroundTile:meadowHorizonTile,saved);
  // Bake the two original layers once, not as a full-frame blend on every
  // camera movement. Fit an integral number of texture repeats to the ground.
  const tile=document.createElement('canvas');
@@ -1465,10 +1495,10 @@ function preparedMeadowPattern(groundLayer){
   q.fillStyle='#9da176';q.fillRect(0,0,tile.width,tile.height);q.globalAlpha=.20;
   q.drawImage(pigment,0,0);
  }
- const pattern=g.createPattern(tile,'repeat');
- if(groundLayer){meadowGroundTile=tile;meadowGroundPattern=pattern;}
+ const pattern=reduced?worldTexturePattern(tile,swardSource.width,swardSource.height):g.createPattern(tile,'repeat');
+ if(groundLayer){meadowGroundTile=tile;meadowGroundPattern=pattern;meadowSwardSource=sward;}
  else{meadowHorizonTile=tile;meadowHorizonPattern=pattern;}
- return filteredWorldPattern(tile,pattern);
+ return reduced?pattern:filteredWorldPattern(tile,pattern);
 }
 function folioGroundFill(w,h,ground,camera){
   // Shift the pigment with the roots, not with the viewport or camera zoom.
@@ -1592,14 +1622,20 @@ const riverMeadows=[[128,272,65,5],[405,218,58,6],[721,295,76,5],[1116,259,70,6]
  [1470,342,76,5],[1894,235,66,6],[2210,306,78,5],[2622,310,64,6],[3090,290,72,5]];
 const riverRushes=[[160,24],[391,31],[610,22],[885,29],[1160,27],[1475,28],
  [1755,23],[2100,29],[2351,22],[2596,26],[2890,30],[3210,24]];
-let riverAtlas;
-function riverValley(left,right,horizon,camera,offset){
- if(!riverAtlas){
-  riverAtlas=new Image();
-  riverAtlas.onload=()=>artRevision++;
-  riverAtlas.src='./art/landscapes/river-atlas.webp?v=3';
+const riverSource={full:'./art/landscapes/river-atlas.webp?v=3',wide:'./art/landscapes/river-atlas-wide.webp',width:956,height:405};
+let riverAtlas,riverCuts;
+function prepareRiverTexture(){
+ const image=backgroundTexture(riverSource);
+ if(!image)return false;
+ if(image!==riverAtlas){
+  const sx=image.naturalWidth/riverSource.width,sy=image.naturalHeight/riverSource.height;
+  riverCuts=riverAtlasCuts.map(([x,y,w,h])=>[x*sx,y*sy,w*sx,h*sy]);
+  riverAtlas=image;
  }
- if(!riverAtlas.naturalWidth)return;
+ return true;
+}
+function riverValley(left,right,horizon,camera,offset){
+ if(!prepareRiverTexture())return;
  const phase=offset%257,shift=camera*.55,step=164;
  const first=Math.floor((left+shift)/step)-1,last=Math.ceil((right+shift)/step)+1;
  const wave=x=>horizon+43+25*Math.sin((x+phase)*.00335)+8*Math.sin((x-phase)*.0073);
@@ -1610,7 +1646,7 @@ function riverValley(left,right,horizon,camera,offset){
  function draw(piece,world,y,w,h,opacity){
   const x=world-shift;
   if(x+w<=left||x>=right)return;
-  g.save();g.globalAlpha=opacity;g.drawImage(riverAtlas,...riverAtlasCuts[piece],x,y,w,h);g.restore();
+  g.save();g.globalAlpha=opacity;g.drawImage(riverAtlas,...riverCuts[piece],x,y,w,h);g.restore();
  }
  function band(edgeA,edgeB,piece,tile,thickness,alpha,inset){
   g.save();g.globalAlpha=alpha;g.beginPath();g.moveTo(first*step-shift,lineAt(first*step,edgeA));
@@ -1627,7 +1663,7 @@ function riverValley(left,right,horizon,camera,offset){
    const x=i*tile,top=lineAt(x+tile/2,edgeA);
    // Follow the local strip instead of stretching one thin cut across the
    // entire height of the meander. There is no low-res intermediate canvas.
-   g.drawImage(riverAtlas,...riverAtlasCuts[piece],x-shift,top-inset,tile+.5,thickness);
+   g.drawImage(riverAtlas,...riverCuts[piece],x-shift,top-inset,tile+.5,thickness);
   }
   g.restore();
  }
@@ -1662,7 +1698,7 @@ function riverValley(left,right,horizon,camera,offset){
 // their raster together rather than building three clipped bands per frame.
 const rollingRiver={canvas:null,key:'',origin:NaN};
 function paintRollingRiver(left,right,horizon,camera,offset){
- if(!conquest||!mobileRender||zoomInMotion||!riverAtlas?.naturalWidth)return false;
+ if(!conquest||!mobileRender||zoomInMotion||!prepareRiverTexture())return false;
  const scale=Math.abs(g.getTransform().a)||1,pad=300,head=96,depth=275,w=right-left,span=Math.ceil(w)+2*pad;
  const width=Math.ceil(span*scale),height=Math.ceil(depth*scale);
  if(width*height>520000)return false;

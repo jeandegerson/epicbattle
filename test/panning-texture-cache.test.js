@@ -5,7 +5,7 @@ const block=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 function fixture(){
  const calls={ground:[],river:[],blits:[],tiles:0};
  const ctx=vm.createContext({
-  conquest:true,mobileRender:true,zoomInMotion:false,artRevision:0,riverAtlas:{naturalWidth:1024},
+  conquest:true,mobileRender:true,zoomInMotion:false,artRevision:0,prepareRiverTexture:()=>true,
   g:{getTransform:()=>({a:.68}),drawImage(...v){calls.blits.push(v);}},
   document:{createElement(){calls.tiles++;return {getContext:()=>({setTransform(){},clearRect(){}})};}},
   folioGroundScenery(...args){calls.ground.push(args);},riverValley(...args){calls.river.push(args);}
