@@ -25,3 +25,15 @@ test('wide mobile density is bounded and does not change the close or desktop vi
  assert.equal(floor(false,false,true,.45,393,844),0);
  assert.match(html,/if\(!zoomInMotion\)wideRenderFloor=/);
 });
+
+test('the overview ink pass respects handset pixel budget and never affects close zoom',()=>{
+ const ink=vm.runInNewContext(slice('function overviewInkScale(','let wideInkScale=')+'\noverviewInkScale');
+ assert.equal(ink(true,true,.58,390,844,3,false),1.75);
+ assert.equal(ink(true,true,.58,390,844,2,false),1.75);
+ assert.equal(ink(true,true,1.05,390,844,3,false),0);
+ assert.equal(ink(true,true,.58,390,844,3,true),0);
+ assert.equal(ink(true,true,.58,834,1194,2,false),0);
+ assert.equal(ink(true,true,.58,390,844,1,false),0);
+ assert.ok(ink(true,true,.58,390,844,3,false)**2*390*844<=1040000);
+ assert.match(html,/if\(!zoomInMotion\)wideInkScale=/);
+});

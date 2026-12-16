@@ -104,3 +104,18 @@ test('footfalls and stomps shift only the sampled battlefield, not the fixed fra
  f.view(w,h,451,1570,2140,1.16,base,2);
  assert.deepEqual(f.calls.ground.at(-1),[453,undefined],'panning still uses the original live painter');
 });
+
+test('sharper overview ink keeps the same small scenery tile when resting or panning',()=>{
+ const f=fixture(true);
+ f.ctx.c.width=690;f.ctx.c.height=1404;
+ const w=680,h=1400,d=.66,b=1100;
+ for(let i=0;i<5;i++)f.view(w,h,900,1550,i*16,d,b,0,true);
+ const tile=()=>Array.from(vm.runInContext('[restingScene.canvas.width,restingScene.canvas.height]',f.ctx));
+ assert.deepEqual(tile(),[449,924]);
+ assert.equal(f.calls.created,1);
+ const unchanged=f.calls.scene;
+ f.view(w,h,900,1570,96,d,b,0,true);
+ assert.equal(f.calls.scene,unchanged+1,'panning does one scenery paint');
+ assert.equal(f.calls.created,1);
+ assert.deepEqual(tile(),[449,924]);
+});
