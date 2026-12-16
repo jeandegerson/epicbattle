@@ -1608,7 +1608,7 @@ function orchardFields(left,right,horizon,camera,offset){
 }
 // Paint the river from two manuscript water cuts at native-scale density.
 // Bank models, water, and reeds follow the same world-anchored bend.
-const riverAtlasCuts=[[2,2,396,133],[2,139,254,65],[2,214,350,58],[460,2,474,286],[368,221,48,121],[460,293,342,110],[2,274,305,130]];
+const riverAtlasCuts=[[2,2,396,133],[2,139,254,65],[2,214,350,58],[414,2,540,270],[368,221,48,121],[460,293,342,110],[2,274,305,130]];
 const riverMeadows=[[128,272,65,5],[405,218,58,6],[721,295,76,5],[1116,259,70,6],
  [1470,342,76,5],[1894,235,66,6],[2210,306,78,5],[2622,310,64,6],[3090,290,72,5]];
 const riverRushes=[[160,24],[391,31],[610,22],[885,29],[1160,27],[1475,28],
@@ -1618,7 +1618,7 @@ function riverValley(left,right,horizon,camera,offset){
  if(!riverAtlas){
   riverAtlas=new Image();
   riverAtlas.onload=()=>artRevision++;
-  riverAtlas.src='./art/landscapes/river-atlas.webp?v=3';
+  riverAtlas.src='./art/landscapes/river-atlas.webp?v=4';
  }
  if(!riverAtlas.naturalWidth)return;
  const phase=offset%257,shift=camera*.55,step=164;
@@ -1660,11 +1660,12 @@ function riverValley(left,right,horizon,camera,offset){
   draw(cut,world,wave(world+w*.5)-h*.25,w,h*.55,.42);
  }
  band(0,4,2,255,125,.64,44);
- band(1,3,1,194,100,.88,26);
- band(2,3,0,280,78,.59,18);
- // A single actual mill; the wheel is seated in the near shallows.
- const mw=151,mh=mw*286/474,wheel=mx+mw*.45;
- draw(3,mx,wave(wheel)+span(wheel)*.51-mh,mw,mh,1);
+ band(1,3,1,194,100,.92,26);
+ band(2,3,0,280,78,.77,18);
+ // Seat the surviving manuscript millrace on the channel, not the bottom
+ // of the cutout. Its original timbers extend forward onto the low bank.
+ const mw=181,mh=mw*270/540,join=mx+mw*.86;
+ draw(3,mx,wave(join)+3-mw*.157,mw,mh,1);
  for(const [i,[at,w,h,cut]] of riverMeadows.entries()){
   if(i%3===0)continue;
   const world=at+spread-34;

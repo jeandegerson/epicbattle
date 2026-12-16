@@ -101,9 +101,9 @@ test('river uses only visible atlas cuts, a single stable mill and a lazily load
   assert.equal(depth,0);
   assert.ok(draws.length>=4&&draws.length<=30);
   assert.ok(draws.every(d=>d[4]<=730&&d[4]+d[6]>=24));
-  const mill=draws.find(d=>d[0]===460&&d[1]===2);
+  const mill=draws.find(d=>d[0]===414&&d[1]===2);
   if(mill)mills.add(offset+':'+Math.round(mill[4]+camera*.55));
-  assert.ok(draws.filter(d=>d[0]===460&&d[1]===2).length<=1);
+  assert.ok(draws.filter(d=>d[0]===414&&d[1]===2).length<=1);
   const previous=draws;draws=[];
   render(24,730,455,camera,offset);
   assert.deepEqual(draws,previous);

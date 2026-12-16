@@ -360,3 +360,16 @@ using the original whole-folio scans linked in credits. The WebP still
 loads only in river matches. Tower art is taller without moving
 defenders out of the lower gallery or shrinking them; siege health,
 reach rules and capture rules are unchanged.
+
+## Millrace and blue current
+
+The visible channel beside the wheel is assembled from the public-domain
+Luttrell folio 181r scan. The main channel now uses the original painted blue
+curl marks, replacing a nearly green patch which made the river read as a
+smudged band of grass. The newly unmasked second finial and stretch of millrace
+were attached to the existing building, ending before the fish traps, with
+a footing cut from unoccupied ground on the same page. The scene aligns that
+painted channel to the river bend rather than lining up the bottom of the mill.
+A single compact atlas keeps the loading, culling and rolling-cache paths.
+Interactive trees, random map generation, siege positions and the Worker are
+unchanged. Original files are linked in the river credits.
